@@ -1,0 +1,285 @@
+"""Hourly trend snapshots: cluster → score → synthesise → publish (§6.4 step 5, AC-11/12).
+
+Clustering is committed first (it is durable evidence, never a public artefact), then the
+snapshot row and its items are written together in one transaction, so readers never see half a
+trending block. A synthesis failure is contained to the one item — it keeps a deterministic
+heading built from the cluster label and no synthesis text (TREND-06), because inventing analysis
+is worse than showing a bare source list. A *token budget* pause is not contained: it is systemic,
+so it is re-raised, the run is recorded as a ``failed`` snapshot with that diagnostic, and the
+queue parks the job until the budget window rolls over. If the job dies for any other reason the
+same failed snapshot is recorded while the public API keeps serving the last published one
+(TREND-07); nothing here pretends success.
+
+There is no caching of synthesis across snapshots: each window is its own calculation and the
+model call is recorded in ``processing_runs`` with its input hash, so re-running the same window
+twice writes two runs and two equivalent snapshots (no duplicate work is claimed as a cache hit).
+"""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+
+from cain import db, ids, log
+from cain.config import pipeline_config
+from cain.db import Jsonb
+from cain.jobs.runner import BudgetPaused
+from cain.pipeline.runs import run_model
+from cain.pipeline.schemas import TrendSynthesisOutput
+from cain.prompts import load as load_prompt
+from cain.prompts import render, wrap_untrusted
+from cain.trends import cluster as clustering
+from cain.trends import score as scoring
+
+logger = log.get("trends.snapshot")
+
+__all__ = ["compute", "window_hours_default"]
+
+MAX_SYNTHESIS_MEMBERS = 12
+DIAGNOSTIC_LIMIT = 2000
+DEFAULT_WINDOW_HOURS = 72
+
+
+def _cfg() -> dict[str, Any]:
+    return pipeline_config().get("trends") or {}
+
+
+def window_hours_default() -> int:
+    window = _cfg().get("default_window_hours", DEFAULT_WINDOW_HOURS)
+    try:
+        return int(window)
+    except (TypeError, ValueError):
+        return DEFAULT_WINDOW_HOURS
+
+
+def algorithm_version() -> str:
+    return str(_cfg().get("algorithm_version") or "trend-1")
+
+
+def max_items() -> int:
+    try:
+        return max(1, int(_cfg().get("max_items", 8)))
+    except (TypeError, ValueError):
+        return 8
+
+
+def set_state(key: str, value: dict[str, Any]) -> None:
+    with db.conn() as c:
+        c.execute(
+            """
+            INSERT INTO kv_state (key, value, updated_at) VALUES (%s, %s, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            """,
+            (key, Jsonb(value)),
+        )
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z") if moment else None
+
+
+def _synthesis_input(state: dict[str, Any]) -> str:
+    """The summaries the synthesis may be grounded in (untrusted, delimited — SEC-01)."""
+    members = sorted(
+        state["mentions"], key=lambda r: r["effective_at"] or datetime.min.replace(tzinfo=UTC), reverse=True
+    )[:MAX_SYNTHESIS_MEMBERS]
+    blocks: list[str] = []
+    for row in members:
+        claims = [
+            f"- {claim.get('text')} [{claim.get('claim_type')}]"
+            for claim in (row["data"].get("tldr") or [])
+            if claim.get("text")
+        ]
+        date = _iso(row["effective_at"]) or "date unknown"
+        body = "\n".join(claims) or f"- summary title: {row['title_en']}"
+        text = f"Source: {row['source_name']} ({row['source_type']}); published: {date}\n{body}"
+        blocks.append(wrap_untrusted(f"{row['article_id']}|{row['summary_id']}", text))
+    return "\n\n".join(blocks)
+
+
+def _heading(state: dict[str, Any]) -> str:
+    """Deterministic heading for a cluster: its label, never an invented one (TREND-06)."""
+    return (state.get("label") or f"Cluster {state['id']}")[:120]
+
+
+def _synthesize(state: dict[str, Any], prompt: Any) -> tuple[str | None, dict[str, Any]]:
+    """Returns (run_id, {title_en, title_zh, synthesis}); synthesis None on *any* failure.
+
+    The fallback title is the deterministic cluster label, so a dead model still yields an
+    explainable heading plus its source list rather than invented analysis (TREND-06).
+    """
+    try:
+        user = render(prompt, kind=state["kind"], summaries=_synthesis_input(state))
+        run_id, data, _result = run_model(
+            stage="trend_synthesis",
+            role="trend_synthesis",
+            schema=TrendSynthesisOutput,
+            prompt=prompt,
+            user=user,
+            input_artifact_ids=[row["summary_id"] for row in state["mentions"] if row["summary_id"]],
+        )
+        return run_id, {
+            "title_en": data.title_en,
+            "title_zh": data.title_zh,
+            "synthesis": data.synthesis,
+        }
+    except BudgetPaused:
+        raise  # a paused budget affects every item; retry the whole window later (PIPE-07)
+    except Exception as exc:  # noqa: BLE001 - TREND-06: fall back, never fail the block
+        logger.warning(
+            "trend_synthesis_failed",
+            extra={"cluster_id": state["id"], "error": type(exc).__name__, "detail": str(exc)[:300]},
+        )
+        return None, {"title_en": _heading(state), "title_zh": None, "synthesis": None}
+
+
+def _publishable_ids(state: dict[str, Any]) -> list[str]:
+    rows = sorted(state["mentions"], key=lambda r: r["effective_at"] or datetime.min.replace(tzinfo=UTC),
+                  reverse=True)
+    return [row["article_id"] for row in rows]
+
+
+def _strong(row: dict[str, Any]) -> bool:
+    return (
+        row["relationship"] in clustering.PRIMARY_RELATIONSHIPS
+        and not row["is_rumor"]
+    )
+
+
+def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
+    with db.conn() as c:
+        detail = clustering.assign_detailed(c, window_hours, now=now)
+    states = detail["clusters"]
+
+    candidates: list[dict[str, Any]] = []
+    for state in states:
+        members = [dict(row, strong_evidence=_strong(row)) for row in state["members"]]
+        result = scoring.score_cluster(
+            members=members,
+            window_hours=window_hours,
+            now=now,
+            has_primary=state["has_primary"],
+            renewed_discussion=state["renewed_discussion"],
+            rumor_only=state["rumor_only"],
+            independent_groups=state["independent_groups"],
+            total_mentions=state["total_mentions"],
+        )
+        result["cluster"] = state
+        candidates.append(result)
+
+    eligible = [
+        item for item in candidates
+        if item["qualifies"] and not item["cluster"]["stale_discovery"] and item["total_mentions"] > 0
+    ]
+    eligible.sort(key=lambda item: (-item["score"], -item["total_mentions"], item["cluster"]["id"]))
+    chosen = eligible[: max_items()]
+
+    outputs: list[dict[str, Any]] = []
+    prompt = load_prompt("trend_synthesis") if chosen else None
+    for item in chosen:
+        run_id, synthesis = _synthesize(item["cluster"], prompt)
+        outputs.append(
+            {
+                "item": item,
+                "run_id": run_id,
+                "title_en": (synthesis["title_en"] or _heading(item["cluster"]))[:120],
+                "title_zh": synthesis["title_zh"],
+                "synthesis": synthesis["synthesis"],
+            }
+        )
+
+    status = "published" if outputs else "empty"
+    snapshot_id = ids.new_id("trs")
+    with db.conn() as c:
+        c.execute(
+            """
+            INSERT INTO trend_snapshots (id, calculated_at, window_hours, algorithm_version, status)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (snapshot_id, now, window_hours, algorithm_version(), status),
+        )
+        for rank, out in enumerate(outputs, start=1):
+            state, result = out["item"]["cluster"], out["item"]
+            c.execute(
+                """
+                INSERT INTO trend_items
+                    (id, snapshot_id, cluster_id, rank, kind, label, title_en, title_zh, synthesis,
+                     synthesis_run_id, score, components, independent_sources, total_mentions,
+                     first_seen_at, last_seen_at, article_ids)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    ids.new_id("tri"), snapshot_id, state["id"], rank, state["kind"], result["label"],
+                    out["title_en"], out["title_zh"], out["synthesis"], out["run_id"],
+                    result["score"], Jsonb(result["components"]), result["independent_sources"],
+                    result["total_mentions"], result["first_seen_at"], result["last_seen_at"],
+                    _publishable_ids(state),
+                ),
+            )
+    return {
+        "snapshot_id": snapshot_id,
+        "status": status,
+        "window_hours": window_hours,
+        "algorithm_version": algorithm_version(),
+        "calculated_at": now,
+        "clusters": len(states),
+        "eligible": len(eligible),
+        "items": [
+            {
+                "rank": rank,
+                "cluster_id": out["item"]["cluster"]["id"],
+                "kind": out["item"]["cluster"]["kind"],
+                "label": out["item"]["label"],
+                "confirmation": out["item"]["cluster"]["confirmation"],
+                "title_en": out["title_en"],
+                "synthesis": out["synthesis"],
+                "score": out["item"]["score"],
+                "components": out["item"]["components"],
+                "independent_sources": out["item"]["independent_sources"],
+                "total_mentions": out["item"]["total_mentions"],
+                "article_ids": _publishable_ids(out["item"]["cluster"]),
+            }
+            for rank, out in enumerate(outputs, start=1)
+        ],
+        "evidence": len(detail["evidence"]),
+    }
+
+
+def compute(window_hours: int | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """One trend calculation → a published/empty snapshot; re-raises after recording a failure."""
+    window = int(window_hours) if window_hours else window_hours_default()
+    moment = now or datetime.now(UTC)
+    try:
+        result = _compute(window, moment)
+    except Exception as exc:
+        diagnostics = f"{type(exc).__name__}: {exc}"[:DIAGNOSTIC_LIMIT]
+        failed_id = ids.new_id("trs")
+        try:
+            with db.conn() as c:
+                c.execute(
+                    """
+                    INSERT INTO trend_snapshots (id, calculated_at, window_hours, algorithm_version,
+                                                status, diagnostics)
+                    VALUES (%s, %s, %s, %s, 'failed', %s)
+                    """,
+                    (failed_id, datetime.now(UTC), window, algorithm_version(), diagnostics),
+                )
+        except Exception:  # the failure record must not mask the original error
+            logger.exception("could not record the failed trend snapshot")
+        set_state("last_trend_run", {
+            "status": "failed", "snapshot_id": failed_id, "window_hours": window,
+            "calculated_at": _iso(datetime.now(UTC)), "diagnostics": diagnostics,
+        })
+        logger.error("trend computation failed", extra={"window_hours": window, "error": diagnostics})
+        raise
+    result["calculated_at"] = _iso(moment)
+    set_state("last_trend_run", {
+        "status": result["status"], "snapshot_id": result["snapshot_id"],
+        "window_hours": window, "items": len(result["items"]),
+        "calculated_at": result["calculated_at"],
+    })
+    logger.info(
+        "trend snapshot",
+        extra={"snapshot_id": result["snapshot_id"], "status": result["status"],
+               "items": len(result["items"]), "window_hours": window},
+    )
+    return result
