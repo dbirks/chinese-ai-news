@@ -33,7 +33,8 @@ FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "fixtures"
 #: article_basic.html declares 2026-05-01T09:30+08:00
 BASIC_PUBLISHED = datetime(2026, 5, 1, 1, 30, tzinfo=UTC)
 BASIC_RFC822 = "Fri, 01 May 2026 09:30:00 +0800"
-ROBOTS_BODY = b"User-agent: *\nAllow: /\nDisallow: /secret\n"
+# Disallow first: same answer under first-match (older CPython) and RFC 9309 longest-match parsers.
+ROBOTS_BODY = b"User-agent: *\nDisallow: /secret\nAllow: /\n"
 
 
 # ───────────────────────────── environment guards ─────────────────────────────
