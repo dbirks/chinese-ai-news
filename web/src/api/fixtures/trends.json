@@ -1,0 +1,148 @@
+{
+  "calculated_at": "2026-11-28T20:40:00Z",
+  "window_hours": 72,
+  "stale": false,
+  "status": "ok",
+  "items": [
+    {
+      "id": "sample-trend-1",
+      "rank": 1,
+      "kind": "event",
+      "label": "established",
+      "confirmation": "independently_reported",
+      "title_en": "Sample chip cluster publishes an inference reference stack",
+      "title_zh": "示例芯片集群发布推理参考栈",
+      "synthesis": "Fixture synthesis: several sample sources describe the same reference stack, and two of them link the repository itself. Nothing here is real reporting — this is synthetic fixture content.",
+      "independent_sources": 7,
+      "total_mentions": 23,
+      "first_seen_at": "2026-11-26T09:00:00Z",
+      "last_seen_at": "2026-11-28T20:10:00Z",
+      "articles": [
+        {
+          "id": "sample-1002",
+          "title_en": "Reference stack walkthrough (sample)",
+          "source": "Sample Engineer Notes",
+          "published_at": "2026-11-27T08:30:00Z"
+        },
+        {
+          "id": "sample-1003",
+          "title_en": "Community notes on the reference stack (sample)",
+          "source": "示例社区",
+          "published_at": "2026-11-28T06:15:00Z"
+        },
+        {
+          "id": "sample-1001",
+          "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+          "source": "Example Lab Blog",
+          "published_at": "2026-11-28T17:45:00Z"
+        }
+      ]
+    },
+    {
+      "id": "sample-trend-2",
+      "rank": 2,
+      "kind": "topic",
+      "label": "emerging",
+      "confirmation": "primary_announcement",
+      "title_en": "Sub-one-billion open models for phones",
+      "title_zh": "面向手机的十亿参数以下开放模型",
+      "synthesis": null,
+      "independent_sources": 3,
+      "total_mentions": 5,
+      "first_seen_at": "2026-11-28T11:20:00Z",
+      "last_seen_at": "2026-11-28T19:05:00Z",
+      "articles": [
+        {
+          "id": "sample-1004",
+          "title_en": "Tiny phone model release notes (sample)",
+          "source": "Prototype Weekly",
+          "published_at": "2026-11-28T11:20:00Z"
+        },
+        {
+          "id": "sample-1005",
+          "title_en": "What tiny on-device models still cannot do (sample)",
+          "source": "示例社区",
+          "published_at": "2026-11-28T14:05:00Z"
+        }
+      ]
+    },
+    {
+      "id": "sample-trend-3",
+      "rank": 3,
+      "kind": "discussion",
+      "label": "renewed_discussion",
+      "confirmation": "corroborated by 5 monitored sources",
+      "title_en": "Labelling rules for generated text, again",
+      "title_zh": "再次讨论生成文本的标注规则",
+      "synthesis": "Fixture synthesis: sample columns and forum threads argue about badge placement. The disagreement is the story; no single claim is settled.",
+      "independent_sources": 5,
+      "total_mentions": 14,
+      "first_seen_at": "2026-11-20T10:00:00Z",
+      "last_seen_at": "2026-11-28T15:40:00Z",
+      "articles": [
+        {
+          "id": "sample-1005",
+          "title_en": "A sample column on labelling badges",
+          "source": "示例社区",
+          "published_at": "2026-11-28T15:40:00Z"
+        },
+        {
+          "id": "sample-2002",
+          "title_en": "Sample column: inside a sparse attention rewrite, and what its 内卷 talk means",
+          "source": "Example Lab Blog",
+          "published_at": "2026-11-28T09:30:00Z"
+        }
+      ]
+    },
+    {
+      "id": "sample-trend-4",
+      "rank": 4,
+      "kind": "event",
+      "label": "single_source",
+      "confirmation": "rumor",
+      "title_en": "Claim of cheaper long-context training on sample hardware",
+      "title_zh": null,
+      "synthesis": null,
+      "independent_sources": 1,
+      "total_mentions": 1,
+      "first_seen_at": "2026-11-28T18:55:00Z",
+      "last_seen_at": "2026-11-28T18:55:00Z",
+      "articles": [
+        {
+          "id": "sample-1006",
+          "title_en": "Single-source note on training costs (sample)",
+          "source": "Fixture Review Digest",
+          "published_at": "2026-11-28T18:55:00Z"
+        }
+      ]
+    },
+    {
+      "id": "sample-trend-5",
+      "rank": 5,
+      "kind": "topic",
+      "label": "established",
+      "confirmation": "unconfirmed",
+      "title_en": "Regional data-centre power limits, quoted without numbers",
+      "title_zh": "区域数据中心用电限制，未见具体数字",
+      "synthesis": "Fixture synthesis: two sample items repeat a claim about power limits without naming a figure. The quotes are preserved and the missing numbers are stated as missing.",
+      "independent_sources": 2,
+      "total_mentions": 6,
+      "first_seen_at": "2026-11-27T02:00:00Z",
+      "last_seen_at": "2026-11-28T12:30:00Z",
+      "articles": [
+        {
+          "id": "sample-1007",
+          "title_en": "Grid notes from the sample industrial park",
+          "source": "示例园区周报",
+          "published_at": "2026-11-27T02:00:00Z"
+        },
+        {
+          "id": "sample-1008",
+          "title_en": "Another sample note on the same queue",
+          "source": "Prototype Weekly",
+          "published_at": "2026-11-28T12:30:00Z"
+        }
+      ]
+    }
+  ]
+}

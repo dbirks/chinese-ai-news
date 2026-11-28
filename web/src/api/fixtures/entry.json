@@ -1,0 +1,87 @@
+{
+  "id": "gl_tuili",
+  "simplified": "推理",
+  "traditional": "推理",
+  "pinyin": "tuīlǐ",
+  "category": "technical",
+  "senses": [
+    {
+      "id": "gl_tuili_s1",
+      "english": "inference: running a trained model to produce outputs",
+      "note": "in Chinese AI coverage, 推理成本 is the cost per token served, not the model's thinking quality",
+      "example_zh": "示例：这批推理请求全部超时了。",
+      "example_en": "Sample: this whole batch of inference requests timed out.",
+      "example_kind": "generated_example"
+    },
+    {
+      "id": "gl_tuili_s2",
+      "english": "reasoning; step-by-step problem solving by a model",
+      "note": "推理模型 is sold as a \"reasoning model\"; the same two characters cover both ideas, so read the surrounding sentence",
+      "example_zh": "示例实验室说它的推理能力提升了一倍。",
+      "example_en": "The sample lab said its reasoning ability doubled.",
+      "example_kind": "sourced_quote"
+    },
+    {
+      "id": "gl_tuili_s3",
+      "english": "(logic) inference, deduction in the philosophical sense",
+      "note": "appears in translated academic writing, rarely in industry posts",
+      "example_zh": null,
+      "example_en": null,
+      "example_kind": null
+    }
+  ],
+  "status": "approved",
+  "redirect_to": null,
+  "related_articles": [
+    {
+      "id": "sample-1001",
+      "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+      "title_zh": "示例研究：稀疏注意力改写为何降低服务成本",
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": ["analysis", "research"],
+      "section": "models_research",
+      "topics": ["inference", "attention"],
+      "published_at": "2026-11-28T17:45:00Z",
+      "discovered_at": "2026-11-28T18:02:00Z",
+      "is_archival": false,
+      "teaser": ["The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs."],
+      "mode": "summary_only",
+      "original_url": "https://example.org/lab-blog/sparse-attention-sample",
+      "why_selected": null,
+      "score": 0.91,
+      "dither_seed": 7
+    },
+    {
+      "id": "sample-2002",
+      "title_en": "Sample column: inside a sparse attention rewrite, and what its 内卷 talk means",
+      "title_zh": "示例专栏：一次稀疏注意力改写的内部，以及“内卷”说法的含义",
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Columnist",
+      "forms": ["opinion"],
+      "section": "voices",
+      "topics": ["inference"],
+      "published_at": "2026-11-28T09:30:00Z",
+      "discovered_at": "2026-11-28T10:00:00Z",
+      "is_archival": false,
+      "teaser": ["A sample engineer explains the cache budget behind the rewrite."],
+      "mode": "full",
+      "original_url": "https://example.org/lab-blog/sparse-attention-column-sample",
+      "why_selected": null,
+      "score": 0.66,
+      "dither_seed": 12
+    }
+  ]
+}
