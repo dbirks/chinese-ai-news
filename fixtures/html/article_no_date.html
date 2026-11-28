@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- 合成测试文章（synthetic fixture）：页面没有声明任何日期。 -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>合成文章：无日期评测记录（示例内容）</title>
+</head>
+<body>
+<article class="post">
+<h1>无日期评测记录（合成示例）</h1>
+<p>这篇文章故意不写发布日期，用来验证系统会把“未知时间”保持为未知，而不是用抓取时间代替。以下是评测说明。</p>
+<p>评测使用了两个合成基准：一个考察算术，一个考察长文检索。两个基准的分数都不能推广到真实模型，因为整段文本是虚构的。</p>
+<pre>```python
+def score(items, weights):
+    total = 0.0
+    for item in items:
+        total += item * weights.get(item, 1)
+    return round(total, 3)
+```</pre>
+<p>代码块用围栏标记，抽取时必须保持 ``` 内的每一行原样不变。</p>
+<ul>
+<li>算术基准：平均 61.4 分（合成）</li>
+<li>长文检索：平均 0.82 命中率（合成）</li>
+</ul>
+<p>结论：没有日期就没有日期。请勿把本文的抓取时间当作文本的发布时间。</p>
+</article>
+</body>
+</html>

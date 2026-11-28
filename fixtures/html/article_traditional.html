@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- 合成測試文章（synthetic test fixture, Traditional Chinese）。Example Lab 為虛構機構。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>合成文章：傳統中文模型訓練說明（示例內容）</title>
+<meta name="author" content="Example Lab 合成作者">
+<meta property="article:published_time" content="2026-05-03T14:00:00+08:00">
+</head>
+<body>
+<article class="post">
+<h1>傳統中文的模型訓練說明（合成示例）</h1>
+<p>我們在過去幾個月裡訓練了一個小型語言模型，這篇文章記錄了整個過程：資料清理、訓練、驗證，以及最後的部署決策。說明如下，內容全部為合成資料，不對應任何真實事件。</p>
+<h2>為什麼要公開訓練細節</h2>
+<p>我們的觀察是，若只發布結果而不公開方法，外界無法判斷結論是否可靠。因此我們記錄了資料配比、硬體成本與失敗實驗，並把觀測到的問題逐條列出。</p>
+<pre><code>config = {
+    "_learning_rate": 3e-4,
+    "epochs": 2,
+}
+print(config["epochs"])</code></pre>
+<p>這段程式碼必須逐字保留，包括底線開頭的欄位名稱與縮排。</p>
+<blockquote>觀點：開放訓練紀錄比開放權重更難，也更少人願意做。</blockquote>
+<p>結尾說明：本文沒有對應的真實機構、真實人物或真實模型，僅供抽取與翻譯流程測試使用。</p>
+</article>
+</body>
+</html>

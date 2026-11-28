@@ -1,0 +1,66 @@
+# Synthetic source-registry fixture (tests only — these hosts do not exist).
+# Shape mirrors config/sources.yaml so registry tests exercise the real key set,
+# including the non-schema keys (verified_at / verification) that must not be lost.
+
+sources:
+  - id: src_fixture_alpha
+    name: Alpha Synthetic Blog
+    name_zh: 阿尔法合成博客
+    homepage: http://example.test/alpha/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [models, open_weights]
+    section_hint: models_research
+    adapter: rss
+    adapter_config:
+      feed_url: http://example.test/alpha/feed.xml
+    enabled: true
+    poll_interval_s: 3600
+    priority: 80
+    rights_mode: summary_only
+    rights_basis: owned_fixture
+    allow_model_processing: true
+    attribution: "© Example Lab (synthetic)"
+    terms_notes: "Fixture row — never polled in production."
+    verified_at: "2026-05-01"
+    verification: {status: 200, items: 3, newest: "2026-05-01", full_content: false, robots: allowed}
+
+  - id: src_fixture_beta
+    name: Beta Synthetic Lab
+    name_zh: 贝塔合成实验室
+    homepage: http://example.test/beta/
+    languages: [zh-Hant]
+    region: tw
+    source_type: lab
+    affiliation: Example Lab
+    affiliation_evidence: "Fixture evidence string (synthetic)."
+    topics: [policy, research]
+    section_hint: industry_society
+    adapter: html_list
+    adapter_config:
+      list_url: http://example.test/beta/index.html
+      item: "article.post"
+      link: "a.post-link"
+      title: "h2.post-title"
+    enabled: false
+    poll_interval_s: 21600
+    priority: 40
+    rights_mode: link_only
+    rights_basis: unknown
+    allow_model_processing: false
+    max_excerpt_chars: 0
+    editor_notes: "Written by hand; sync must not overwrite it."
+    verified_at: "2026-05-02"
+
+  - id: src_fixture_gamma
+    name: Gamma Synthetic News
+    homepage: http://example.test/gamma/
+    source_type: journalism
+    adapter: rss
+    adapter_config:
+      feed_url: http://example.test/gamma/feed.xml
+    enabled: true
+    rights_mode: excerpt
+    rights_basis: "permission:fixture"
+    max_excerpt_chars: 900
