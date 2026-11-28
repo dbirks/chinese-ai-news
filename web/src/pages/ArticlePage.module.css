@@ -1,0 +1,186 @@
+/* /a/:id page frame: one reading column (max 720px), a 260px provenance rail from 1100px,
+   sticky reader toggles below it, and the honest failure states. Tokens only (docs/ARCHITECTURE.md §9). */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+  width: 100%;
+  max-width: calc(720px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: var(--s6) var(--gutter) var(--s7);
+}
+
+.column {
+  min-width: 0;
+}
+
+.rail {
+  min-width: 0;
+}
+
+.railInner {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  padding: var(--s4);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+/* Phone / tablet: the reader toggles stay reachable while scrolling the column. */
+.togglesBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--s2) 0;
+  margin: var(--s4) 0 var(--s2);
+}
+
+.provFold {
+  margin-top: var(--s5);
+  border-top: 1px solid var(--rule-strong);
+  padding-top: var(--s2);
+}
+
+.provFoldSummary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  padding: var(--s3) 0;
+  min-height: var(--tap);
+  display: inline-block;
+}
+
+.provFoldSummary:hover {
+  color: var(--ink);
+}
+
+.provFoldSummary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── loading skeleton (paper bars, no spinner) ───────────────────────────── */
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  width: 100%;
+  max-width: calc(720px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: var(--s6) var(--gutter) var(--s7);
+}
+
+.headSkeleton,
+.bodySkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.bar {
+  height: 12px;
+  border-radius: 2px;
+  background: var(--paper-2);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.barTitle {
+  height: 26px;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ── 404 / 410 / network states ─────────────────────────────────────────── */
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: 100%;
+  max-width: calc(560px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: var(--s7) var(--gutter);
+}
+
+.stateTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--fs-h1);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.stateBody {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.stateNote {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.retry {
+  align-self: flex-start;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--fs-body);
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  padding: 10px 16px;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.retry:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.state a {
+  color: var(--accent);
+}
+
+@media (min-width: 1100px) {
+  .page {
+    grid-template-columns: minmax(0, 720px) 260px;
+    justify-content: center;
+    gap: 44px;
+    max-width: var(--maxw);
+    align-items: start;
+  }
+}
+
+@media (max-width: 699px) {
+  .page,
+  .loading {
+    padding: var(--s5) var(--gutter) var(--s6);
+    gap: var(--s5);
+  }
+}
