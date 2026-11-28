@@ -1,0 +1,4 @@
+/* /latest — page-specific tweaks on top of the shared feed styles. */
+.latest {
+  /* header spacing handled in feed.module.css; no overrides yet */
+}

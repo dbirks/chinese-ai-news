@@ -1,0 +1,350 @@
+/* Shared feed surfaces: 6b-rail story rows, filter bar, load-more and the
+   loading/empty/error states. Tokens only — no raw hex (docs/ARCHITECTURE.md §9). */
+
+/* --- page header (Latest / Voices / Sources / Search / People) --- */
+.page {
+  padding-bottom: var(--s4);
+}
+
+.header {
+  padding: var(--s6) var(--gutter) 0;
+}
+
+.h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--fs-h1);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.description {
+  margin: var(--s2) 0 0;
+  max-width: 62ch;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* --- filter bar --- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s5);
+  padding: var(--s4) var(--gutter);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.chips {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.chipBtn,
+.chipActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.chipBtn:hover {
+  border-color: var(--ink-2);
+}
+
+.chipActive {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.chipDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.chipActive .chipDot {
+  outline: 1px solid var(--paper);
+}
+
+.selects {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin-left: auto;
+}
+
+.selectLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.select {
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+}
+
+.clear {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  text-decoration: underline;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* --- story rail --- */
+.list {
+  padding: 0 var(--gutter);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s3);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.time {
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 3px;
+  text-align: left;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.titleZh {
+  margin: 0;
+  font-family: var(--font-zh-serif);
+  font-size: var(--fs-teaser);
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.author {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.teaser {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.snippet {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.metaRow {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+}
+
+.meta {
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.chip {
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+  color: var(--ink-2);
+  background: var(--paper-2);
+}
+
+/* --- load more / end --- */
+.moreRow {
+  display: flex;
+  justify-content: center;
+  padding: var(--s5) var(--gutter) var(--s7);
+}
+
+.more {
+  min-height: var(--tap);
+  padding: 0 var(--s5);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.more:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.end {
+  margin: 0;
+  padding: var(--s5) var(--gutter) var(--s7);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+/* --- empty / error / skeleton --- */
+.empty {
+  margin: 0;
+  padding: var(--s6) var(--gutter) var(--s7);
+  max-width: 52ch;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  color: var(--muted);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s6) var(--gutter) var(--s7);
+}
+
+.errorText {
+  margin: 0;
+  max-width: 48ch;
+  font-size: var(--fs-body);
+  color: var(--ink-2);
+}
+
+.skeleton {
+  padding: var(--s4) var(--gutter) var(--s6);
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s3);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.skeletonTime {
+  height: 12px;
+  width: 40px;
+  background: var(--paper-2);
+}
+
+.skeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar {
+  height: 13px;
+  background: var(--paper-2);
+}
+
+/* --- phone: scrolling chip row, roomier rows --- */
+@media (max-width: 699px) {
+  .header {
+    padding-top: var(--s5);
+  }
+
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s3);
+    padding: var(--s3) var(--gutter);
+  }
+
+  .chips {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: var(--s1);
+  }
+
+  .chipBtn,
+  .chipActive {
+    flex: none;
+  }
+
+  .selects {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: var(--s3);
+  }
+
+  .row {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  /* the wrapping mono meta has no room for a leading dot on one line */
+  .dot {
+    display: none;
+  }
+}

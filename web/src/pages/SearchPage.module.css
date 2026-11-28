@@ -1,0 +1,140 @@
+/* /search — query box, scope note, glossary hits, tips. Tokens only. */
+
+.page {
+  padding-bottom: var(--s4);
+}
+
+.form {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  max-width: 640px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+}
+
+.go {
+  min-height: var(--tap);
+  padding: 0 var(--s4);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.note {
+  margin: var(--s2) 0 0;
+  max-width: 62ch;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.results {
+  padding-top: var(--s4);
+}
+
+.tips {
+  padding: var(--s5) var(--gutter) var(--s7);
+}
+
+.tipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tipBtn {
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.tipBtn:hover {
+  border-color: var(--ink-2);
+}
+
+/* glossary block */
+.glossary {
+  padding: 0 var(--gutter) var(--s3);
+}
+
+.band {
+  margin: 0 0 var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.glossaryList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.glossaryList li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.glossaryLink {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  min-height: var(--tap);
+}
+
+.termZh {
+  font-family: var(--font-zh-serif);
+  font-size: var(--fs-h2);
+  color: var(--ink);
+}
+
+.pinyin {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+.sense {
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  color: var(--ink-3);
+}
+
+@media (max-width: 699px) {
+  .glossaryLink {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+}

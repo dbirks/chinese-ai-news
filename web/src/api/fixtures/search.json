@@ -1,0 +1,94 @@
+{
+  "items": [
+    {
+      "id": "sample-1001",
+      "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+      "title_zh": "示例研究：稀疏注意力改写为何降低服务成本",
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis",
+        "research"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference",
+        "attention"
+      ],
+      "published_at": "2026-11-28T17:45:00Z",
+      "discovered_at": "2026-11-28T18:02:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs.",
+        "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
+        "Reported cost per million tokens drops by roughly a third on the demo cluster."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/lab-blog/sparse-attention-sample",
+      "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+      "score": 0.91,
+      "dither_seed": 7,
+      "snippet": "…long-context serving is now bound by memory, not FLOPs. The sample team's 推理 cost analysis…"
+    },
+    {
+      "id": "sample-2002",
+      "title_en": "Sample benchmark compares three Chinese tokenizer designs",
+      "title_zh": "示例基准：三种中文分词器设计对比",
+      "source": {
+        "id": "sample-engineer-notes",
+        "name": "Sample Engineer Notes",
+        "name_zh": null,
+        "source_type": "blog",
+        "homepage": "https://example.org/engineer-notes"
+      },
+      "author": "Sample Engineer",
+      "forms": [
+        "benchmark"
+      ],
+      "section": "models_research",
+      "topics": [
+        "tokenisation"
+      ],
+      "published_at": "2026-11-28T08:10:00Z",
+      "discovered_at": "2026-11-28T09:00:00Z",
+      "is_archival": false,
+      "teaser": [
+        "Character-level tokenising costs 18 percent more on the sample corpus."
+      ],
+      "mode": "excerpt",
+      "original_url": "https://example.org/engineer-notes/tokenizers-sample",
+      "why_selected": null,
+      "score": 0.61,
+      "dither_seed": 3,
+      "snippet": "Sample benchmark notes compare 推理 latency across three cluster shapes…"
+    }
+  ],
+  "next_cursor": null,
+  "glossary": [
+    {
+      "id": "tui-li",
+      "simplified": "推理",
+      "traditional": "推理",
+      "pinyin": "tuīlǐ",
+      "category": "models",
+      "senses": [
+        {
+          "id": "tui-li-1",
+          "english": "inference; reasoning",
+          "note": "Sample fixture sense: model inference; also everyday reasoning.",
+          "example_zh": "示例：推理成本决定了产品形态。",
+          "example_en": "Sample: inference cost decides the product shape.",
+          "example_kind": "constructed"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null
+    }
+  ]
+}

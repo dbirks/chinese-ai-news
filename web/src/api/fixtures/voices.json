@@ -1,0 +1,128 @@
+{
+  "items": [
+    {
+      "id": "sample-3001",
+      "title_en": "Sample column: what a licence audit means for hobby models",
+      "title_zh": "示例专栏：许可审计对爱好者模型的意义",
+      "source": {
+        "id": "demo-community",
+        "name": "示例社区",
+        "name_zh": "示例社区",
+        "source_type": "forum",
+        "homepage": "https://example.org/community"
+      },
+      "author": "Sample Columnist",
+      "forms": [
+        "opinion"
+      ],
+      "section": "voices",
+      "topics": [
+        "licensing"
+      ],
+      "published_at": "2026-11-28T14:05:00Z",
+      "discovered_at": "2026-11-28T14:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample author argues audits should start with weights, not cards."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/community/licence-audit-sample",
+      "why_selected": null,
+      "score": 0.58,
+      "dither_seed": 5
+    },
+    {
+      "id": "sample-3002",
+      "title_en": "Sample interview: an annotator union on pay floors",
+      "title_zh": null,
+      "source": {
+        "id": "fixture-review-digest",
+        "name": "Fixture Review Digest",
+        "name_zh": null,
+        "source_type": "podcast",
+        "homepage": "https://example.org/review-digest"
+      },
+      "author": null,
+      "forms": [
+        "interview"
+      ],
+      "section": "voices",
+      "topics": [
+        "labour"
+      ],
+      "published_at": "2026-11-28T05:00:00Z",
+      "discovered_at": "2026-11-28T05:40:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample guest asks for a written floor per reviewed hour."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/review-digest/annotator-sample",
+      "why_selected": null,
+      "score": 0.5,
+      "dither_seed": 23
+    },
+    {
+      "id": "sample-3003",
+      "title_en": "Sample response to the labelling-badge debate",
+      "title_zh": null,
+      "source": {
+        "id": "demo-community",
+        "name": "示例社区",
+        "name_zh": "示例社区",
+        "source_type": "forum",
+        "homepage": "https://example.org/community"
+      },
+      "author": "Sample Reader",
+      "forms": [
+        "opinion"
+      ],
+      "section": "voices",
+      "topics": [
+        "transparency"
+      ],
+      "published_at": "2026-11-25T09:00:00Z",
+      "discovered_at": "2026-11-25T09:20:00Z",
+      "is_archival": false,
+      "teaser": [],
+      "mode": "link_only",
+      "original_url": "https://example.org/community/labelling-response-sample",
+      "why_selected": null,
+      "score": 0.31,
+      "dither_seed": 31
+    },
+    {
+      "id": "sample-6003",
+      "title_en": "Sample interview: a lab lead on why evals moved to the factory floor",
+      "title_zh": "示例访谈：实验室负责人谈评测为何走向工厂车间",
+      "source": {
+        "id": "demo-community",
+        "name": "示例社区",
+        "name_zh": "示例社区",
+        "source_type": "forum",
+        "homepage": "https://example.org/community"
+      },
+      "author": "Sample Interviewer",
+      "forms": [
+        "interview"
+      ],
+      "section": "voices",
+      "topics": [
+        "evaluation",
+        "industry"
+      ],
+      "published_at": "2026-11-26T10:00:00Z",
+      "discovered_at": "2026-11-26T11:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample interviewee argues benchmark scores now track production uptime, not leaderboards."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/community/evals-factory-sample",
+      "why_selected": null,
+      "score": 0.5,
+      "dither_seed": 9
+    }
+  ],
+  "next_cursor": null
+}

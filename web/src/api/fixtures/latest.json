@@ -1,0 +1,257 @@
+{
+  "items": [
+    {
+      "id": "sample-1001",
+      "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+      "title_zh": "示例研究：稀疏注意力改写为何降低服务成本",
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis",
+        "research"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference",
+        "attention"
+      ],
+      "published_at": "2026-11-28T17:45:00Z",
+      "discovered_at": "2026-11-28T18:02:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs.",
+        "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
+        "Reported cost per million tokens drops by roughly a third on the demo cluster."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/lab-blog/sparse-attention-sample",
+      "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+      "score": 0.91,
+      "dither_seed": 7
+    },
+    {
+      "id": "sample-2001",
+      "title_en": "Sample paper claims a 128k context window at a tenth of the cache",
+      "title_zh": null,
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": null,
+      "forms": [
+        "research"
+      ],
+      "section": "models_research",
+      "topics": [
+        "long-context"
+      ],
+      "published_at": "2026-11-28T12:00:00Z",
+      "discovered_at": "2026-11-28T12:20:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample cache fits 128k tokens by quantising keys to four bits."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/lab-blog/quantised-keys-sample",
+      "why_selected": null,
+      "score": 0.72,
+      "dither_seed": 11
+    },
+    {
+      "id": "sample-2002",
+      "title_en": "Sample benchmark compares three Chinese tokenizer designs",
+      "title_zh": "示例基准：三种中文分词器设计对比",
+      "source": {
+        "id": "sample-engineer-notes",
+        "name": "Sample Engineer Notes",
+        "name_zh": null,
+        "source_type": "blog",
+        "homepage": "https://example.org/engineer-notes"
+      },
+      "author": "Sample Engineer",
+      "forms": [
+        "benchmark"
+      ],
+      "section": "models_research",
+      "topics": [
+        "tokenisation"
+      ],
+      "published_at": "2026-11-28T08:10:00Z",
+      "discovered_at": "2026-11-28T09:00:00Z",
+      "is_archival": false,
+      "teaser": [
+        "Character-level tokenising costs 18 percent more on the sample corpus."
+      ],
+      "mode": "excerpt",
+      "original_url": "https://example.org/engineer-notes/tokenizers-sample",
+      "why_selected": null,
+      "score": 0.61,
+      "dither_seed": 3
+    },
+    {
+      "id": "sample-6001",
+      "title_en": "Sample column: open weights and the regulator's checklist",
+      "title_zh": "示例专栏：开放权重与监管清单",
+      "source": {
+        "id": "sample-engineer-notes",
+        "name": "Sample Engineer Notes",
+        "name_zh": null,
+        "source_type": "blog",
+        "homepage": "https://example.org/notes"
+      },
+      "author": "Sample Columnist",
+      "forms": [
+        "opinion"
+      ],
+      "section": "voices",
+      "topics": [
+        "policy",
+        "licensing"
+      ],
+      "published_at": "2026-11-28T06:15:00Z",
+      "discovered_at": "2026-11-28T07:01:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample author reads the draft checklist as a de facto licence for hobby weights."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/notes/open-weights-checklist",
+      "why_selected": null,
+      "score": 0.5,
+      "dither_seed": 11
+    },
+    {
+      "id": "sample-4001",
+      "title_en": "Sample inference server 2.0 ships a queue scheduler",
+      "title_zh": null,
+      "source": {
+        "id": "sample-engineer-notes",
+        "name": "Sample Engineer Notes",
+        "name_zh": null,
+        "source_type": "blog",
+        "homepage": "https://example.org/engineer-notes"
+      },
+      "author": null,
+      "forms": [
+        "release"
+      ],
+      "section": "open_source",
+      "topics": [
+        "serving"
+      ],
+      "published_at": "2026-11-28T19:20:00Z",
+      "discovered_at": "2026-11-28T19:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample scheduler caps tail latency by pre-empting long jobs."
+      ],
+      "mode": "full",
+      "original_url": "https://example.org/engineer-notes/server-2-sample",
+      "why_selected": null,
+      "score": 0.66,
+      "dither_seed": 8
+    },
+    {
+      "id": "sample-6002",
+      "title_en": "Sample announcement: university cluster publishes a regional model report",
+      "title_zh": "示例公告：高校集群发布区域模型报告",
+      "source": {
+        "id": "prototype-weekly",
+        "name": "Prototype Weekly",
+        "name_zh": "原型周刊",
+        "source_type": "news",
+        "homepage": "https://example.org/weekly"
+      },
+      "author": null,
+      "forms": [
+        "announcement",
+        "news"
+      ],
+      "section": "industry_society",
+      "topics": [
+        "regional-models"
+      ],
+      "published_at": null,
+      "discovered_at": "2026-11-27T21:40:00Z",
+      "is_archival": true,
+      "teaser": [],
+      "mode": "link_only",
+      "original_url": "https://example.org/weekly/regional-report-sample",
+      "why_selected": null,
+      "score": null,
+      "dither_seed": 2
+    },
+    {
+      "id": "sample-3002",
+      "title_en": "Sample interview: an annotator union on pay floors",
+      "title_zh": null,
+      "source": {
+        "id": "fixture-review-digest",
+        "name": "Fixture Review Digest",
+        "name_zh": null,
+        "source_type": "podcast",
+        "homepage": "https://example.org/review-digest"
+      },
+      "author": null,
+      "forms": [
+        "interview"
+      ],
+      "section": "voices",
+      "topics": [
+        "labour"
+      ],
+      "published_at": "2026-11-28T05:00:00Z",
+      "discovered_at": "2026-11-28T05:40:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample guest asks for a written floor per reviewed hour."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/review-digest/annotator-sample",
+      "why_selected": null,
+      "score": 0.5,
+      "dither_seed": 23
+    },
+    {
+      "id": "sample-5001",
+      "title_en": "Sample city tenders a translated helpdesk for residents",
+      "title_zh": "示例城市招标面向居民的翻译服务台",
+      "source": {
+        "id": "fixture-review-digest",
+        "name": "Fixture Review Digest",
+        "name_zh": null,
+        "source_type": "news",
+        "homepage": "https://example.org/review-digest"
+      },
+      "author": null,
+      "forms": [
+        "news"
+      ],
+      "section": "industry_society",
+      "topics": [
+        "public-sector"
+      ],
+      "published_at": "2026-11-28T10:00:00Z",
+      "discovered_at": "2026-11-28T10:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample tender requires human escalation within one business day."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/review-digest/helpdesk-sample",
+      "why_selected": null,
+      "score": 0.52,
+      "dither_seed": 6
+    }
+  ],
+  "next_cursor": "Y3Vyc29yLXBhZ2UtMg"
+}

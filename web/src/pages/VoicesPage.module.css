@@ -1,0 +1,4 @@
+/* /voices — page-specific tweaks on top of the shared feed styles. */
+.voices {
+  /* the author line is styled by the shared rail (feed.module.css). */
+}

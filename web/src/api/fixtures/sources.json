@@ -1,0 +1,71 @@
+{
+  "sources": [
+    {
+      "id": "example-lab-blog",
+      "name": "Example Lab Blog",
+      "name_zh": "示例实验室博客",
+      "source_type": "blog",
+      "homepage": "https://example.org/lab-blog",
+      "topics": [
+        "inference",
+        "attention",
+        "evaluation"
+      ],
+      "rights_mode": "summary_only",
+      "region": "China (mainland)",
+      "affiliation": "Example Lab",
+      "last_success_at": "2026-11-28T20:10:00Z",
+      "status": "active"
+    },
+    {
+      "id": "sample-engineer-notes",
+      "name": "Sample Engineer Notes",
+      "name_zh": null,
+      "source_type": "blog",
+      "homepage": "https://example.org/notes",
+      "topics": [
+        "licensing",
+        "policy"
+      ],
+      "rights_mode": "excerpt",
+      "region": null,
+      "affiliation": null,
+      "last_success_at": "2026-11-28T19:55:00Z",
+      "status": "active"
+    },
+    {
+      "id": "demo-community",
+      "name": "示例社区",
+      "name_zh": "示例社区",
+      "source_type": "forum",
+      "homepage": "https://example.org/community",
+      "topics": [
+        "community",
+        "voices"
+      ],
+      "rights_mode": "link_only",
+      "region": "China (mainland)",
+      "affiliation": null,
+      "last_success_at": "2026-11-28T18:02:00Z",
+      "status": "error"
+    },
+    {
+      "id": "prototype-weekly",
+      "name": "Prototype Weekly",
+      "name_zh": "原型周刊",
+      "source_type": "news",
+      "homepage": "https://example.org/weekly",
+      "topics": [
+        "industry",
+        "policy",
+        "regional-models"
+      ],
+      "rights_mode": "full",
+      "region": "Overseas Chinese media",
+      "affiliation": null,
+      "last_success_at": "2026-11-20T08:00:00Z",
+      "status": "paused"
+    }
+  ],
+  "methodology_md": "## How we choose sources\n\nWe monitor blogs, newsrooms, forums and research accounts that publish substantive Chinese-language AI writing. Sample fixture text — not a real methodology.\n\n## Known limits\n\nThe monitored set is small and deliberate. Nothing here should be read as a census of Chinese-language opinion.\n"
+}

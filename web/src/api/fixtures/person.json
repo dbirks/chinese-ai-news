@@ -1,0 +1,90 @@
+{
+  "id": "sample-person-1",
+  "kind": "person",
+  "name_en": "Sample Researcher",
+  "name_zh": "示例研究员",
+  "context_note": "Sample fixture profile: a researcher quoted across the monitored sample sources.",
+  "roles": [
+    {
+      "role": "chief scientist",
+      "org": "Example Lab",
+      "as_of": "2026-11-01",
+      "source_url": "https://example.org/lab-blog/about"
+    },
+    {
+      "role": "author",
+      "org": null,
+      "as_of": null,
+      "source_url": null
+    }
+  ],
+  "status": "unreviewed",
+  "articles": [
+    {
+      "id": "sample-1001",
+      "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+      "title_zh": "示例研究：稀疏注意力改写为何降低服务成本",
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis",
+        "research"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference",
+        "attention"
+      ],
+      "published_at": "2026-11-28T17:45:00Z",
+      "discovered_at": "2026-11-28T18:02:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs.",
+        "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
+        "Reported cost per million tokens drops by roughly a third on the demo cluster."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/lab-blog/sparse-attention-sample",
+      "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+      "score": 0.91,
+      "dither_seed": 7
+    },
+    {
+      "id": "sample-3001",
+      "title_en": "Sample column: what a licence audit means for hobby models",
+      "title_zh": "示例专栏：许可审计对爱好者模型的意义",
+      "source": {
+        "id": "demo-community",
+        "name": "示例社区",
+        "name_zh": "示例社区",
+        "source_type": "forum",
+        "homepage": "https://example.org/community"
+      },
+      "author": "Sample Columnist",
+      "forms": [
+        "opinion"
+      ],
+      "section": "voices",
+      "topics": [
+        "licensing"
+      ],
+      "published_at": "2026-11-28T14:05:00Z",
+      "discovered_at": "2026-11-28T14:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "The sample author argues audits should start with weights, not cards."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/community/licence-audit-sample",
+      "why_selected": null,
+      "score": 0.58,
+      "dither_seed": 5
+    }
+  ]
+}
