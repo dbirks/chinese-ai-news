@@ -179,6 +179,7 @@ class Annotation(BaseModel):
     model_config = _ALLOW
 
     id: str
+    sense_id: str | None = None
     segment_id: str
     layer: str  # en|zh|summary
     start: int
