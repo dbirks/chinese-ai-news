@@ -1,0 +1,25 @@
+---
+name: operate-pipeline
+description: Inspect and operate the running pipeline with the cain ops CLI - queue health, failed jobs, source health, budget, reprocessing, withdrawing an article, rights changes. Use when something looks stuck, stale, wrong or needs an editorial action.
+---
+
+# Operate the pipeline
+
+Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`. In the cluster:
+`kubectl --context admin@home exec deploy/chinese-ai-news-worker -- cain … --json`.
+
+- Health: `cain jobs stats --json`, `curl -s <site>/api/health`.
+- Stuck/failed: `cain jobs list --state dead --json`, then `cain jobs retry <id>`. Leases expire on their own
+  (`[schedule].lease_s`); the dispatcher reaps them.
+- Sources: `cain sources list --json` (consecutive_errors, backoff_until, last_error), `cain sources poll <id>`,
+  `cain sources disable <id> --reason "…"`.
+- Budget: `cain budget --json`. If paused, wait for the next UTC day or raise `[budget].daily_tokens`.
+- Article: `cain articles show <id> --json` (revisions, runs with exact model ids, reviews, snapshots),
+  `cain article reprocess <id> --stage summarize`, `cain article withdraw <id> --reason "…"` (removes it from every public
+  surface immediately).
+- Rights change / takedown: admin UI → Sources → Rights, or `cain sources rights <id> link_only --reason "…"`; all
+  articles from that source are republished in the lower mode or withdrawn.
+- Trends: `cain trends recompute`.
+
+Rules: never edit the database by hand for normal operations; every editorial action needs a reason and is audited in
+`editorial_actions`.

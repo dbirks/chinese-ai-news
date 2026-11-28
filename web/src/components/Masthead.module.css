@@ -1,0 +1,118 @@
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 28px;
+  padding: 18px var(--gutter);
+  border-bottom: 2px solid var(--rule-strong);
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--fs-masthead);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.nav a {
+  color: inherit;
+}
+
+.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.wordSlot {
+  display: flex;
+  min-width: 0;
+}
+
+.search {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Tablet: title + word of the day on the first row, nav below. */
+@media (max-width: 1099px) {
+  .masthead {
+    gap: var(--s3) 20px;
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+  }
+}
+
+/* Phone: title + search, scrolling nav row, then the word of the day bar. */
+@media (max-width: 699px) {
+  .masthead {
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: 10px var(--gutter);
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    gap: 0;
+    margin: var(--s1) calc(-1 * var(--gutter)) 0;
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .search {
+    order: 2;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .wordSlot {
+    order: 4;
+    flex: 1 0 100%;
+    margin: 0 calc(-1 * var(--gutter)) -10px;
+    padding: 8px var(--gutter);
+    background: var(--paper-2);
+    border-bottom: 1px solid var(--rule);
+  }
+}

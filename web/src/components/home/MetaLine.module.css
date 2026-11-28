@@ -1,0 +1,14 @@
+.story {
+  display: block;
+  /* mono first, but Chinese source names need the SC family: Plex Mono has no CJK glyphs */
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.lead {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--muted);
+}

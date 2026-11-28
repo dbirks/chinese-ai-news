@@ -1,0 +1,29 @@
+.shell {
+  position: relative;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.main {
+  display: block;
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  padding: var(--s1) var(--s2);
+  font-size: 14px;
+}
+
+.skip:focus {
+  left: var(--gutter);
+  top: var(--s2);
+}

@@ -1,0 +1,122 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px;
+  gap: var(--s6);
+  padding: 26px var(--gutter) 24px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--fs-lead);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.title a {
+  color: inherit;
+}
+
+.titleZh {
+  margin: 0;
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--s5);
+  min-width: 0;
+}
+
+.label {
+  margin: 0 0 var(--s1);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gen {
+  color: var(--muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bullet {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.dot {
+  color: var(--accent);
+}
+
+.none {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  color: var(--muted);
+}
+
+@media (max-width: 1099px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--gap-col) var(--s6);
+  }
+
+  .top .dither {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 699px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s3);
+    padding: var(--s4) var(--gutter);
+  }
+
+  .bullets {
+    padding-top: 0;
+  }
+}

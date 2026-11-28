@@ -1,0 +1,92 @@
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4) var(--s6);
+  padding: var(--s5) var(--gutter);
+  border-top: 1px solid var(--rule-strong);
+}
+
+.notes {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  max-width: 62ch;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.links {
+  margin: var(--s2) 0 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.links a {
+  color: var(--ink-2);
+}
+
+.typeBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.typeLabel {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toggle {
+  display: flex;
+  gap: var(--s2);
+}
+
+.toggle button {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 6px 10px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.toggle button:hover {
+  border-color: var(--muted);
+}
+
+.toggle .pressed,
+.toggle .pressed:hover {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+@media (max-width: 699px) {
+  .footer {
+    align-items: stretch;
+    gap: var(--s3);
+  }
+
+  .toggle {
+    flex-wrap: wrap;
+  }
+
+  .toggle button {
+    flex: 1 1 auto;
+    min-height: var(--tap);
+  }
+}

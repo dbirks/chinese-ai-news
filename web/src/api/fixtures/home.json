@@ -1,0 +1,541 @@
+{
+  "generated_at": "2026-11-28T20:45:00Z",
+  "top_pick": {
+    "id": "sample-1001",
+    "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+    "title_zh": "示例研究：稀疏注意力改写为何降低服务成本",
+    "source": {
+      "id": "example-lab-blog",
+      "name": "Example Lab Blog",
+      "name_zh": "示例实验室博客",
+      "source_type": "blog",
+      "homepage": "https://example.org/lab-blog"
+    },
+    "author": "Sample Author",
+    "forms": ["analysis", "research"],
+    "section": "models_research",
+    "topics": ["inference", "attention"],
+    "published_at": "2026-11-28T17:45:00Z",
+    "discovered_at": "2026-11-28T18:02:00Z",
+    "is_archival": false,
+    "teaser": [
+      "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs.",
+      "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
+      "Reported cost per million tokens drops by roughly a third on the demo cluster."
+    ],
+    "mode": "summary_only",
+    "original_url": "https://example.org/lab-blog/sparse-attention-sample",
+    "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+    "score": 0.91,
+    "dither_seed": 7
+  },
+  "trending": {
+    "calculated_at": "2026-11-28T20:40:00Z",
+    "window_hours": 72,
+    "stale": false,
+    "status": "ok",
+    "items": [
+      {
+        "id": "sample-trend-1",
+        "rank": 1,
+        "kind": "event",
+        "label": "established",
+        "confirmation": "corroborated by 7 monitored sources",
+        "title_en": "Sample chip cluster publishes an inference reference stack",
+        "title_zh": "示例芯片集群发布推理参考栈",
+        "synthesis": "Fixture synthesis: several sample sources describe the same reference stack.",
+        "independent_sources": 7,
+        "total_mentions": 23,
+        "first_seen_at": "2026-11-26T09:00:00Z",
+        "last_seen_at": "2026-11-28T20:10:00Z",
+        "articles": [
+          {
+            "id": "sample-1002",
+            "title_en": "Reference stack walkthrough (sample)",
+            "source": "Sample Engineer Notes",
+            "published_at": "2026-11-27T08:30:00Z"
+          },
+          {
+            "id": "sample-1003",
+            "title_en": "Community notes on the reference stack (sample)",
+            "source": "示例社区",
+            "published_at": "2026-11-28T06:15:00Z"
+          }
+        ]
+      },
+      {
+        "id": "sample-trend-2",
+        "rank": 2,
+        "kind": "topic",
+        "label": "emerging",
+        "confirmation": "2 monitored sources so far",
+        "title_en": "Sub-one-billion open models for phones",
+        "title_zh": "面向手机的十亿参数以下开放模型",
+        "synthesis": null,
+        "independent_sources": 3,
+        "total_mentions": 5,
+        "first_seen_at": "2026-11-28T11:20:00Z",
+        "last_seen_at": "2026-11-28T19:05:00Z",
+        "articles": [
+          {
+            "id": "sample-1004",
+            "title_en": "Tiny phone model release notes (sample)",
+            "source": "Prototype Weekly",
+            "published_at": "2026-11-28T11:20:00Z"
+          }
+        ]
+      },
+      {
+        "id": "sample-trend-3",
+        "rank": 3,
+        "kind": "discussion",
+        "label": "renewed_discussion",
+        "confirmation": "discussion reopened by a sample column",
+        "title_en": "Labelling rules for generated text, again",
+        "title_zh": "再次讨论生成文本的标注规则",
+        "synthesis": "Fixture synthesis: sample columns and forum threads argue about badge placement.",
+        "independent_sources": 5,
+        "total_mentions": 14,
+        "first_seen_at": "2026-11-20T10:00:00Z",
+        "last_seen_at": "2026-11-28T15:40:00Z",
+        "articles": [
+          {
+            "id": "sample-1005",
+            "title_en": "A sample column on labelling badges",
+            "source": "示例社区",
+            "published_at": "2026-11-28T15:40:00Z"
+          }
+        ]
+      },
+      {
+        "id": "sample-trend-4",
+        "rank": 4,
+        "kind": "event",
+        "label": "single_source",
+        "confirmation": "unconfirmed: 1 monitored source",
+        "title_en": "Claim of cheaper long-context training on sample hardware",
+        "title_zh": null,
+        "synthesis": null,
+        "independent_sources": 1,
+        "total_mentions": 1,
+        "first_seen_at": "2026-11-28T18:55:00Z",
+        "last_seen_at": "2026-11-28T18:55:00Z",
+        "articles": [
+          {
+            "id": "sample-1006",
+            "title_en": "Single-source note on training costs (sample)",
+            "source": "Fixture Review Digest",
+            "published_at": "2026-11-28T18:55:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "sections": [
+    {
+      "key": "models_research",
+      "name": "Models & Research",
+      "items": [
+        {
+          "id": "sample-2001",
+          "title_en": "Sample paper claims a 128k context window at a tenth of the cache",
+          "title_zh": null,
+          "source": {
+            "id": "example-lab-blog",
+            "name": "Example Lab Blog",
+            "name_zh": "示例实验室博客",
+            "source_type": "blog",
+            "homepage": "https://example.org/lab-blog"
+          },
+          "author": null,
+          "forms": ["research"],
+          "section": "models_research",
+          "topics": ["long-context"],
+          "published_at": "2026-11-28T12:00:00Z",
+          "discovered_at": "2026-11-28T12:20:00Z",
+          "is_archival": false,
+          "teaser": ["The sample cache fits 128k tokens by quantising keys to four bits."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/lab-blog/quantised-keys-sample",
+          "why_selected": null,
+          "score": 0.72,
+          "dither_seed": 11
+        },
+        {
+          "id": "sample-2002",
+          "title_en": "Sample benchmark compares three Chinese tokenizer designs",
+          "title_zh": "示例基准：三种中文分词器设计对比",
+          "source": {
+            "id": "sample-engineer-notes",
+            "name": "Sample Engineer Notes",
+            "name_zh": null,
+            "source_type": "blog",
+            "homepage": "https://example.org/engineer-notes"
+          },
+          "author": "Sample Engineer",
+          "forms": ["benchmark"],
+          "section": "models_research",
+          "topics": ["tokenisation"],
+          "published_at": "2026-11-28T08:10:00Z",
+          "discovered_at": "2026-11-28T09:00:00Z",
+          "is_archival": false,
+          "teaser": ["Character-level tokenising costs 18 percent more on the sample corpus."],
+          "mode": "excerpt",
+          "original_url": "https://example.org/engineer-notes/tokenizers-sample",
+          "why_selected": null,
+          "score": 0.61,
+          "dither_seed": 3
+        },
+        {
+          "id": "sample-2003",
+          "title_en": "Sample eval suite adds agentic tool-use tasks",
+          "title_zh": null,
+          "source": {
+            "id": "prototype-weekly",
+            "name": "Prototype Weekly",
+            "name_zh": null,
+            "source_type": "newsletter",
+            "homepage": "https://example.org/prototype-weekly"
+          },
+          "author": null,
+          "forms": ["release"],
+          "section": "models_research",
+          "topics": ["evaluation"],
+          "published_at": "2026-11-27T16:30:00Z",
+          "discovered_at": "2026-11-27T17:00:00Z",
+          "is_archival": false,
+          "teaser": ["Forty sample tasks cover file editing, calendar calls and refusal checks."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/prototype-weekly/agentic-eval-sample",
+          "why_selected": null,
+          "score": 0.55,
+          "dither_seed": 42
+        },
+        {
+          "id": "sample-2004",
+          "title_en": "Sample note on distilling a 70B model into 3B",
+          "title_zh": null,
+          "source": {
+            "id": "example-lab-blog",
+            "name": "Example Lab Blog",
+            "name_zh": "示例实验室博客",
+            "source_type": "blog",
+            "homepage": "https://example.org/lab-blog"
+          },
+          "author": null,
+          "forms": ["research"],
+          "section": "models_research",
+          "topics": ["distillation"],
+          "published_at": "2026-11-26T10:00:00Z",
+          "discovered_at": "2026-11-26T11:30:00Z",
+          "is_archival": false,
+          "teaser": ["The sample student keeps most math scores but loses long-tail knowledge."],
+          "mode": "link_only",
+          "original_url": "https://example.org/lab-blog/distillation-sample",
+          "why_selected": null,
+          "score": 0.4,
+          "dither_seed": 19
+        }
+      ]
+    },
+    {
+      "key": "voices",
+      "name": "Voices",
+      "items": [
+        {
+          "id": "sample-3001",
+          "title_en": "Sample column: what a licence audit means for hobby models",
+          "title_zh": "示例专栏：许可审计对爱好者模型的意义",
+          "source": {
+            "id": "demo-community",
+            "name": "示例社区",
+            "name_zh": "示例社区",
+            "source_type": "forum",
+            "homepage": "https://example.org/community"
+          },
+          "author": "Sample Columnist",
+          "forms": ["opinion"],
+          "section": "voices",
+          "topics": ["licensing"],
+          "published_at": "2026-11-28T14:05:00Z",
+          "discovered_at": "2026-11-28T14:30:00Z",
+          "is_archival": false,
+          "teaser": ["The sample author argues audits should start with weights, not cards."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/community/licence-audit-sample",
+          "why_selected": null,
+          "score": 0.58,
+          "dither_seed": 5
+        },
+        {
+          "id": "sample-3002",
+          "title_en": "Sample interview: an annotator union on pay floors",
+          "title_zh": null,
+          "source": {
+            "id": "fixture-review-digest",
+            "name": "Fixture Review Digest",
+            "name_zh": null,
+            "source_type": "podcast",
+            "homepage": "https://example.org/review-digest"
+          },
+          "author": null,
+          "forms": ["interview"],
+          "section": "voices",
+          "topics": ["labour"],
+          "published_at": "2026-11-28T05:00:00Z",
+          "discovered_at": "2026-11-28T05:40:00Z",
+          "is_archival": false,
+          "teaser": ["The sample guest asks for a written floor per reviewed hour."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/review-digest/annotator-sample",
+          "why_selected": null,
+          "score": 0.5,
+          "dither_seed": 23
+        },
+        {
+          "id": "sample-3003",
+          "title_en": "Sample response to the labelling-badge debate",
+          "title_zh": null,
+          "source": {
+            "id": "demo-community",
+            "name": "示例社区",
+            "name_zh": "示例社区",
+            "source_type": "forum",
+            "homepage": "https://example.org/community"
+          },
+          "author": "Sample Reader",
+          "forms": ["opinion"],
+          "section": "voices",
+          "topics": ["transparency"],
+          "published_at": "2026-11-25T09:00:00Z",
+          "discovered_at": "2026-11-25T09:20:00Z",
+          "is_archival": false,
+          "teaser": [],
+          "mode": "link_only",
+          "original_url": "https://example.org/community/labelling-response-sample",
+          "why_selected": null,
+          "score": 0.31,
+          "dither_seed": 31
+        }
+      ]
+    },
+    {
+      "key": "open_source",
+      "name": "Open Source & Engineering",
+      "items": [
+        {
+          "id": "sample-4001",
+          "title_en": "Sample inference server 2.0 ships a queue scheduler",
+          "title_zh": null,
+          "source": {
+            "id": "sample-engineer-notes",
+            "name": "Sample Engineer Notes",
+            "name_zh": null,
+            "source_type": "blog",
+            "homepage": "https://example.org/engineer-notes"
+          },
+          "author": null,
+          "forms": ["release"],
+          "section": "open_source",
+          "topics": ["serving"],
+          "published_at": "2026-11-28T19:20:00Z",
+          "discovered_at": "2026-11-28T19:30:00Z",
+          "is_archival": false,
+          "teaser": ["The sample scheduler caps tail latency by pre-empting long jobs."],
+          "mode": "full",
+          "original_url": "https://example.org/engineer-notes/server-2-sample",
+          "why_selected": null,
+          "score": 0.66,
+          "dither_seed": 8
+        },
+        {
+          "id": "sample-4002",
+          "title_en": "Sample dataset tooling adds Mandarin ASR alignment",
+          "title_zh": "示例数据集工具加入普通话语音对齐",
+          "source": {
+            "id": "prototype-weekly",
+            "name": "Prototype Weekly",
+            "name_zh": null,
+            "source_type": "newsletter",
+            "homepage": "https://example.org/prototype-weekly"
+          },
+          "author": null,
+          "forms": ["release"],
+          "section": "open_source",
+          "topics": ["datasets", "speech"],
+          "published_at": "2026-11-27T22:10:00Z",
+          "discovered_at": "2026-11-28T00:05:00Z",
+          "is_archival": false,
+          "teaser": ["Alignment is word-level in the sample set, with speaker diarisation optional."],
+          "mode": "excerpt",
+          "original_url": "https://example.org/prototype-weekly/asr-alignment-sample",
+          "why_selected": null,
+          "score": 0.47,
+          "dither_seed": 14
+        },
+        {
+          "id": "sample-4003",
+          "title_en": "Sample weights for a 1B multilingual model are published",
+          "title_zh": null,
+          "source": {
+            "id": "demo-community",
+            "name": "示例社区",
+            "name_zh": "示例社区",
+            "source_type": "forum",
+            "homepage": "https://example.org/community"
+          },
+          "author": null,
+          "forms": ["release"],
+          "section": "open_source",
+          "topics": ["open-weights"],
+          "published_at": "2026-11-27T07:45:00Z",
+          "discovered_at": "2026-11-27T08:15:00Z",
+          "is_archival": false,
+          "teaser": ["The sample card lists five languages and a non-commercial evaluation clause."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/community/one-billion-sample",
+          "why_selected": null,
+          "score": 0.44,
+          "dither_seed": 27
+        },
+        {
+          "id": "sample-4004",
+          "title_en": "Sample report: cache warm-up halves cold start on cheap GPUs",
+          "title_zh": null,
+          "source": {
+            "id": "example-lab-blog",
+            "name": "Example Lab Blog",
+            "name_zh": "示例实验室博客",
+            "source_type": "blog",
+            "homepage": "https://example.org/lab-blog"
+          },
+          "author": null,
+          "forms": ["engineering"],
+          "section": "open_source",
+          "topics": ["serving"],
+          "published_at": null,
+          "discovered_at": "2026-11-24T13:00:00Z",
+          "is_archival": true,
+          "teaser": [],
+          "mode": "link_only",
+          "original_url": "https://example.org/lab-blog/cold-start-sample",
+          "why_selected": null,
+          "score": 0.3,
+          "dither_seed": 2
+        }
+      ]
+    },
+    {
+      "key": "industry_society",
+      "name": "Industry & Society",
+      "items": [
+        {
+          "id": "sample-5001",
+          "title_en": "Sample city tenders a translated helpdesk for residents",
+          "title_zh": "示例城市招标面向居民的翻译服务台",
+          "source": {
+            "id": "fixture-review-digest",
+            "name": "Fixture Review Digest",
+            "name_zh": null,
+            "source_type": "news",
+            "homepage": "https://example.org/review-digest"
+          },
+          "author": null,
+          "forms": ["news"],
+          "section": "industry_society",
+          "topics": ["public-sector"],
+          "published_at": "2026-11-28T10:00:00Z",
+          "discovered_at": "2026-11-28T10:30:00Z",
+          "is_archival": false,
+          "teaser": ["The sample tender requires human escalation within one business day."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/review-digest/helpdesk-sample",
+          "why_selected": null,
+          "score": 0.52,
+          "dither_seed": 6
+        },
+        {
+          "id": "sample-5002",
+          "title_en": "Sample survey: readers want sources listed under every summary",
+          "title_zh": null,
+          "source": {
+            "id": "prototype-weekly",
+            "name": "Prototype Weekly",
+            "name_zh": null,
+            "source_type": "newsletter",
+            "homepage": "https://example.org/prototype-weekly"
+          },
+          "author": null,
+          "forms": ["research"],
+          "section": "industry_society",
+          "topics": ["trust"],
+          "published_at": "2026-11-28T02:20:00Z",
+          "discovered_at": "2026-11-28T03:00:00Z",
+          "is_archival": false,
+          "teaser": ["In the sample of 400 readers, 71 percent asked for a visible source list."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/prototype-weekly/reader-survey-sample",
+          "why_selected": null,
+          "score": 0.41,
+          "dither_seed": 12
+        },
+        {
+          "id": "sample-5003",
+          "title_en": "Sample factory pilots a quality model built from ten thousand photos",
+          "title_zh": null,
+          "source": {
+            "id": "sample-engineer-notes",
+            "name": "Sample Engineer Notes",
+            "name_zh": null,
+            "source_type": "blog",
+            "homepage": "https://example.org/engineer-notes"
+          },
+          "author": null,
+          "forms": ["case_study"],
+          "section": "industry_society",
+          "topics": ["manufacturing"],
+          "published_at": "2026-11-21T09:00:00Z",
+          "discovered_at": "2026-11-21T09:40:00Z",
+          "is_archival": false,
+          "teaser": ["The sample pilot flags seam defects at 0.4 seconds per part."],
+          "mode": "summary_only",
+          "original_url": "https://example.org/engineer-notes/factory-pilot-sample",
+          "why_selected": null,
+          "score": 0.36,
+          "dither_seed": 17
+        }
+      ]
+    }
+  ],
+  "featured_word": {
+    "day": "2026-11-28",
+    "entry": {
+      "id": "suan-li",
+      "simplified": "算力",
+      "traditional": "算力",
+      "pinyin": "suànlì",
+      "category": "infrastructure",
+      "senses": [
+        {
+          "id": "suan-li-1",
+          "english": "compute",
+          "note": "Sample fixture sense: computing capacity, often billed by the hour.",
+          "example_zh": "示例：这批任务需要更多算力。",
+          "example_en": "Sample: these jobs need more compute.",
+          "example_kind": "constructed"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null
+    },
+    "article": {
+      "id": "sample-1001",
+      "title_en": "Sample study: why a sparse attention rewrite cuts serving costs"
+    },
+    "reason": "Sample fixture: appears in four of today's monitored items."
+  },
+  "pipeline": {
+    "last_poll_at": "2026-11-28T20:40:00Z",
+    "stale": false
+  }
+}

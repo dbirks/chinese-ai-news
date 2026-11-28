@@ -1,0 +1,25 @@
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: var(--fs-story);
+  line-height: 1.25;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.teaser {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.45;
+  color: var(--ink-3);
+}

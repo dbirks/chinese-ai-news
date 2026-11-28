@@ -7,10 +7,9 @@ import { SectionColumn } from '../components/home/SectionColumn'
 import { dateHHMM } from '../lib/time'
 import styles from './HomePage.module.css'
 
-type State =
-  | { status: 'loading' }
-  | { status: 'ready'; home: HomeResponse }
-  | { status: 'error' }
+type Result =
+  | { attempt: number; status: 'ok'; home: HomeResponse }
+  | { attempt: number; status: 'error' }
 
 function LoadingHome() {
   return (
@@ -47,21 +46,23 @@ function LoadingHome() {
 
 /** Home page (design 10d): top pick, trending band, four section columns. */
 export function HomePage() {
-  const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<Result | null>(null)
 
   useEffect(() => {
     let alive = true
-    setState({ status: 'loading' })
     getHome()
-      .then((home) => { if (alive) setState({ status: 'ready', home }) })
-      .catch(() => { if (alive) setState({ status: 'error' }) })
+      .then((home) => { if (alive) setResult({ attempt, status: 'ok', home }) })
+      .catch(() => { if (alive) setResult({ attempt, status: 'error' }) })
     return () => { alive = false }
   }, [attempt])
 
-  if (state.status === 'loading') return <LoadingHome />
+  // loading is derived (also covers an in-flight retry), so no setState inside the effect.
+  const settled = result !== null && result.attempt === attempt ? result : null
 
-  if (state.status === 'error') {
+  if (!settled) return <LoadingHome />
+
+  if (settled.status === 'error') {
     return (
       <div className={styles.error} data-testid="home-error">
         <p className={styles.errorText}>
@@ -74,7 +75,8 @@ export function HomePage() {
     )
   }
 
-  const home = state.home
+  const home = settled.home
+
   const sectionName = (key: SectionKey | null): string | null =>
     home.sections.find((s) => s.key === key)?.name ?? null
 

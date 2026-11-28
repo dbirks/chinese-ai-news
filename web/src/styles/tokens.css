@@ -27,7 +27,7 @@
   /* type: pair A (default) — Source Serif 4 + IBM Plex */
   --font-serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, monospace;
   --font-zh-serif: "Noto Serif SC", "Source Serif 4", serif;
   --font-zh-sans: "Noto Sans SC", "IBM Plex Sans", sans-serif;
 
