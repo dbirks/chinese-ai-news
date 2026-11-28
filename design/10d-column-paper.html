@@ -1,0 +1,47 @@
+    <div id="10d" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font:600 14px 'IBM Plex Mono',monospace;background:#222;color:#fff;padding:4px 10px;border-radius:4px">10d</span>
+        <span style="font:600 16px 'IBM Plex Sans',sans-serif">Column paper</span>
+        <span style="font:400 14px 'IBM Plex Sans',sans-serif;color:#666">9e's columns with no clicking: every headline shows its first bullet. Each section is capped by a dithered colour band</span>
+      </div>
+      <div style="width:1280px;background:#fbf9f4;color:#1a1715;font-family:'IBM Plex Sans',sans-serif;box-shadow:0 2px 24px rgba(0,0,0,.08)">
+        <div style="padding:18px 44px;display:flex;align-items:baseline;gap:28px;border-bottom:2px solid #1a1715">
+          <span style="font:700 30px 'Source Serif 4',serif;letter-spacing:-.02em">Chinese AI News</span>
+          <span style="display:flex;gap:20px;font:500 14px 'IBM Plex Sans',sans-serif"><span style="color:#8a1c2b;font-weight:600">Top</span><span>Latest</span><span>Stories</span><span>Glossary</span></span>
+          <span style="flex:1"></span>
+          <span style="display:flex;gap:8px;align-items:baseline;font:400 13px 'IBM Plex Sans',sans-serif;color:#6b635a"><span style="font:600 18px 'Noto Serif SC',serif;color:#1a1715">{{ word.zh }}</span>{{ word.py }} · word of the day</span>
+        </div>
+        <div style="padding:26px 44px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 300px;gap:32px;border-bottom:1px solid #1a1715">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font:600 12px 'IBM Plex Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8a1c2b">Top pick · {{ r7lead.sec }}</div>
+            <div style="font:700 36px/1.08 'Source Serif 4',serif;letter-spacing:-.015em;text-wrap:balance">{{ r7lead.title }}</div>
+            <div style="font:400 12.5px 'IBM Plex Sans',sans-serif;color:#6b635a">{{ r7lead.source }} · {{ r7lead.age }} ago</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:24px">
+            <sc-for list="{{ r7lead.bullets }}" as="b" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:12px minmax(0,1fr);gap:6px;font:400 15.5px/1.5 'IBM Plex Sans',sans-serif;color:#3a342e"><span style="color:#8a1c2b">•</span><span>{{ b }}</span></div></sc-for>
+          </div>
+          <div style="height:200px;display:flex;flex-direction:column">
+            <div style="flex:1;background:#8a1c2b"></div>
+            <div style="flex:1;background-color:#8a1c2b;background-image:radial-gradient(#f3e9df 1px,transparent 1.3px);background-size:4px 4px"></div>
+            <div style="flex:1;background-image:repeating-conic-gradient(#8a1c2b 0 25%,#f3e9df 0 50%);background-size:4px 4px"></div>
+            <div style="flex:1;background-color:#f3e9df;background-image:radial-gradient(#8a1c2b 1px,transparent 1.3px);background-size:4px 4px"></div>
+            <div style="flex:1;background-color:#f3e9df;background-image:radial-gradient(#8a1c2b 1px,transparent 1.3px);background-size:6px 6px;display:flex;align-items:flex-end;justify-content:flex-end;padding:4px 6px;font:500 10.5px 'IBM Plex Mono',monospace;color:#8a1c2b">photo, dithered</div>
+          </div>
+        </div>
+        <div style="padding:22px 44px 44px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;align-items:start">
+          <sc-for list="{{ sec10 }}" as="sec" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column">
+              <div style="height:34px;background-color:#fbf9f4;background-image:repeating-conic-gradient({{ sec.color }} 0 25%,transparent 0 50%);background-size:4px 4px;display:flex;align-items:center;padding:0 8px"><span style="background:#fbf9f4;padding:2px 8px;font:700 15px 'Source Serif 4',serif;border:1px solid {{ sec.color }}">{{ sec.name }}</span></div>
+              <sc-for list="{{ sec.bul1 }}" as="s" hint-placeholder-count="3">
+                <div style="border-bottom:1px solid #ddd5ca;padding:12px 0;display:flex;flex-direction:column;gap:5px">
+                  <span style="font:600 16.5px/1.25 'Source Serif 4',serif">{{ s.title }}</span>
+                  <span style="font:400 13.5px/1.45 'IBM Plex Sans',sans-serif;color:#4a433c">{{ s.b1 }}</span>
+                  <span style="font:400 11.5px 'IBM Plex Mono',monospace;color:#6b635a">{{ s.source }} · {{ s.age }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+

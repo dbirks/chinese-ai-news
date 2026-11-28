@@ -1,0 +1,53 @@
+    <div id="6b" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font:600 14px 'IBM Plex Mono',monospace;background:#222;color:#fff;padding:4px 10px;border-radius:4px">6b</span>
+        <span style="font:600 16px 'IBM Plex Sans',sans-serif">Two speeds, dense</span>
+        <span style="font:400 14px 'IBM Plex Sans',sans-serif;color:#666"><a href="#5e" style="text-decoration:underline">5e</a> tightened: Top with bullets on the left, the hourly Latest list on the right. "Top" is the system's pick of the most worthwhile pieces</span>
+      </div>
+      <div style="width:1280px;background:#fff;color:#111;font-family:'IBM Plex Sans',sans-serif;box-shadow:0 2px 24px rgba(0,0,0,.08)">
+        <div style="padding:16px 40px;display:flex;align-items:center;gap:24px;border-bottom:3px solid #111">
+          <span style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;background:#d2452b;color:#111;display:flex;align-items:center;justify-content:center;font:900 16px 'Noto Serif SC',serif;border-radius:3px">闻</span><span style="font:700 21px 'Source Serif 4',serif">Chinese AI News</span></span>
+          <span style="display:flex;gap:20px;font:500 14px 'IBM Plex Sans',sans-serif;color:#777"><span>Stories</span><span>Glossary</span><span>About</span></span>
+          <span style="flex:1"></span>
+          <span style="font:400 13px 'IBM Plex Mono',monospace;color:#777">28.11 · 14:00 UTC</span>
+          <span style="border:1px solid #ccc;padding:5px 12px;font:400 13px 'IBM Plex Sans',sans-serif;color:#999;width:150px">Search</span>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 360px">
+          <div style="padding:20px 32px 40px 40px;border-right:1px solid #111;display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;font:600 11.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;padding-bottom:10px;border-bottom:1px solid #111"><span>TOP</span><span style="color:#777;font-weight:400">most worthwhile, last 48h</span></div>
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;padding:18px 0;border-bottom:1px solid #ddd">
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="font:600 11.5px 'IBM Plex Mono',monospace;color:#d2452b">{{ r6lead.form }} / {{ r6lead.source }} / {{ r6lead.age }}</div>
+                <div style="font:700 32px/1.08 'Source Serif 4',serif;letter-spacing:-.015em;text-wrap:balance">{{ r6lead.title }}</div>
+                <sc-for list="{{ tldr }}" as="b" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:12px minmax(0,1fr);gap:6px;font:400 15px/1.45 'IBM Plex Sans',sans-serif;color:#333"><span style="color:#d2452b">•</span><span>{{ b }}</span></div></sc-for>
+              </div>
+              <div style="height:160px;background:repeating-linear-gradient(135deg,#eeeeec 0 8px,#f6f6f4 8px 16px);display:flex;align-items:center;justify-content:center;font:400 12px 'IBM Plex Mono',monospace;color:#9a9a96">lead photo</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px">
+              <sc-for list="{{ r6rest }}" as="s" hint-placeholder-count="8">
+                <div style="padding:14px 0;border-bottom:1px solid #ddd;display:flex;flex-direction:column;gap:5px">
+                  <div style="font:400 11.5px 'IBM Plex Mono',monospace;color:#777"><span style="color:#d2452b">{{ s.form }}</span> / {{ s.source }} / {{ s.age }}<sc-if value="{{ s.hasLimit }}" hint-placeholder-val="{{ false }}"><span> / {{ s.limit }}</span></sc-if></div>
+                  <div style="font:700 18px/1.22 'Source Serif 4',serif">{{ s.title }}</div>
+                  <sc-for list="{{ s.bullets }}" as="b" hint-placeholder-count="2"><div style="display:grid;grid-template-columns:12px minmax(0,1fr);gap:6px;font:400 13.5px/1.45 'IBM Plex Sans',sans-serif;color:#444"><span style="color:#d2452b">•</span><span>{{ b }}</span></div></sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="padding:20px 32px 40px 24px;background:#fafaf8;display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;font:600 11.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;padding-bottom:10px;border-bottom:1px solid #111"><span>LATEST</span><span style="color:#d2452b">updated 14:02</span></div>
+            <sc-for list="{{ latest }}" as="l" hint-placeholder-count="8">
+              <div style="display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid #e6e6e2">
+                <span style="font:500 12px 'IBM Plex Mono',monospace;color:#777;padding-top:2px">{{ l.time }}</span>
+                <span style="display:flex;flex-direction:column;gap:2px"><span style="font:500 14px/1.35 'IBM Plex Sans',sans-serif">{{ l.title }}</span><span style="font:400 11.5px 'IBM Plex Mono',monospace;color:#777">{{ l.form }} / {{ l.source }}</span></span>
+              </div>
+            </sc-for>
+            <div style="font:600 11.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;padding:22px 0 8px;border-bottom:1px solid #111">TRENDING</div>
+            <sc-for list="{{ r2trends }}" as="t" hint-placeholder-count="4">
+              <div style="padding:8px 0;border-bottom:1px solid #e6e6e2;font:500 14px/1.35 'IBM Plex Sans',sans-serif">{{ t.title }} <span style="font:400 11.5px 'IBM Plex Mono',monospace;color:#777;display:block">{{ t.kind }} / {{ t.meta }}</span></div>
+            </sc-for>
+            <div style="margin-top:18px;border:1px solid #111;background:#fff;padding:12px 14px;display:flex;align-items:center;gap:14px"><span style="font:900 32px/1.2 'Noto Serif SC',serif">{{ word.zh }}</span><span style="display:flex;flex-direction:column"><span style="font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:#d2452b">WORD OF THE DAY</span><span style="font:500 14px 'IBM Plex Sans',sans-serif">{{ word.py }} · compute</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+

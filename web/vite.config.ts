@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 const api = process.env.CAIN_API_URL ?? 'http://127.0.0.1:8000'
