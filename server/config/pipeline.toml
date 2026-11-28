@@ -1,0 +1,81 @@
+# Tunable pipeline behaviour. Re-read by the worker when this file changes (no restart needed).
+# Agents/operators: change values here, then `uv run cain config check`. See docs/ARCHITECTURE.md §4.
+
+[models]
+# Aliases → exact Collective model ids. Only these two models are permitted (owner decision 2026-11-28).
+flash = "david-birks/qwen3-8-flash-next"
+inkling = "david-birks/inkling-2-mini"
+
+[roles]
+# Which model alias each stage uses. Author/reviewer pairs should differ (independent review).
+classify = "flash"
+summarize = "flash"
+review_summary = "inkling"
+translate = "flash"
+review_translation = "inkling"
+annotate = "flash"
+entity = "flash"
+trend_synthesis = "flash"
+
+[concurrency]
+# Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
+"model:flash" = 2
+"model:inkling" = 1
+# Max simultaneous fetches per host, and total fetch jobs.
+per_host = 1
+fetch_total = 4
+# Worker threads in one worker process.
+worker_threads = 6
+
+[timeouts]
+model_call_s = 240
+fetch_s = 30
+
+[stages]
+# Toggle whole stages. Disabled stages are skipped and articles publish with what they have.
+translate = true          # only ever runs where rights_mode allows excerpt/full
+annotate = true
+trend_synthesis = true
+# Only enrich items whose cheap screening score is at least this (0..1).
+enrich_min_screen = 0.35
+# Max articles enriched per source per day (editorial cap).
+enrich_per_source_daily = 8
+
+[review]
+# VER-04: block on critical/major; allow minor with caveat?
+allow_minor = true
+max_revision_attempts = 2
+
+[budget]
+# Token budgets (Collective is self-hosted; cost estimate 0 but tokens are capped).
+daily_tokens = 4_000_000
+stage_max_input_chars = 24000
+reserve_per_call_tokens = 6000
+
+[schedule]
+dispatch_interval_s = 30
+trend_interval_s = 3600
+featured_word_tz = "Asia/Shanghai"
+reconcile_interval_s = 86400
+lease_s = 600
+
+[ranking]
+policy_version = "rank-1"
+depth = 0.25
+originality = 0.25
+relevance = 0.20
+cross_cultural = 0.15
+evidence = 0.10
+freshness = 0.05
+
+[trends]
+algorithm_version = "trend-1"
+windows_hours = [6, 24, 72, 168]
+default_window_hours = 72
+min_independent_sources = 2
+weights = { I = 0.30, B = 0.25, M = 0.20, F = 0.15, E = 0.10 }
+max_items = 8
+
+[sections]
+# Home columns, in order. key → display name / colour token.
+order = ["models_research", "voices", "open_source", "industry_society"]

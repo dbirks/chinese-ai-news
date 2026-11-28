@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.playwright-cli/
+test-results/
+playwright-report/
+.wk-*/
+*.log
+web/src/api/schema.gen.ts
+screenshots/tmp/

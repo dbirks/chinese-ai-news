@@ -1,0 +1,55 @@
+"""Settings come from two places:
+
+1. Environment (secrets, URLs, process knobs) via `settings()` — prefix CAIN_, e.g. CAIN_DATABASE_URL.
+2. `config/pipeline.toml` (tunable behaviour: stage concurrency, models per role, cadences, budgets,
+   ranking weights) via `pipeline_config()`. Re-read when the file's mtime changes, so operators and
+   agents can tune a running worker without a deploy. Path override: CAIN_PIPELINE_CONFIG.
+"""
+from __future__ import annotations
+
+import functools
+import os
+import pathlib
+import tomllib
+from typing import Any
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_SERVER_DIR = pathlib.Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="CAIN_", env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql://cain:cain@127.0.0.1:55433/cain"
+    db_pool_size: int = 10
+    # LLM Collective (OpenAI-compatible). Key is a secret: never log it.
+    llm_base_url: str = "https://llm-collective.e-gineering.com/v1"
+    llm_api_key: str = ""
+    # "fake" forces the deterministic fake provider (tests/CI/demo).
+    llm_provider: str = "collective"
+    admin_token: str = ""            # bootstrap admin login secret; empty disables admin login
+    session_secret: str = "dev-only-change-me"
+    pipeline_config: str = str(REPO_SERVER_DIR / "config" / "pipeline.toml")
+    sources_file: str = str(REPO_SERVER_DIR / "config" / "sources.yaml")
+    public_base_url: str = "http://localhost:5173"
+    user_agent: str = "ChineseAINewsBot/0.1 (+https://github.com/dbirks/chinese-ai-news)"
+    fetch_allow_private: bool = False  # ONLY tests may set this (local fixture servers)
+    worker_id: str = ""
+
+
+@functools.cache
+def settings() -> Settings:
+    return Settings()
+
+
+_cfg_cache: dict[str, Any] = {"mtime": None, "data": None}
+
+
+def pipeline_config() -> dict[str, Any]:
+    path = pathlib.Path(os.environ.get("CAIN_PIPELINE_CONFIG", settings().pipeline_config))
+    mtime = path.stat().st_mtime
+    if _cfg_cache["mtime"] != mtime:
+        _cfg_cache["data"] = tomllib.loads(path.read_text())
+        _cfg_cache["mtime"] = mtime
+    return _cfg_cache["data"]

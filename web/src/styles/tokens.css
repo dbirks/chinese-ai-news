@@ -1,0 +1,73 @@
+/* Design tokens. Source of truth for colour, type and spacing (from Claude Design 10d "Column paper").
+   Components must use these variables only — no raw hex values elsewhere. */
+:root {
+  /* paper & ink */
+  --paper: #fbf9f4;
+  --paper-2: #f3efe6;
+  --ink: #1a1715;
+  --ink-2: #3a342e;
+  --ink-3: #4a433c;
+  --muted: #6b635a;
+  --rule: #ddd5ca;
+  --rule-strong: #1a1715;
+  --accent: #8a1c2b;          /* top pick / brand red */
+  --accent-soft: #f1d6d9;
+  --dither-light: #f3e9df;
+  --focus: #1f5fbf;
+  --ok: #2f6b3f;
+  --warn: #a5601a;
+  --bad: #8a1c2b;
+
+  /* section colours (dither bands, nav underlines) */
+  --sec-models_research: #1f4e79;
+  --sec-voices: #8a1c2b;
+  --sec-open_source: #2f6b3f;
+  --sec-industry_society: #a5601a;
+
+  /* type: pair A (default) — Source Serif 4 + IBM Plex */
+  --font-serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
+  --font-sans: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-zh-serif: "Noto Serif SC", "Source Serif 4", serif;
+  --font-zh-sans: "Noto Sans SC", "IBM Plex Sans", sans-serif;
+
+  /* type scale (desktop; pages may step down under --bp-md) */
+  --fs-masthead: 30px;
+  --fs-lead: 36px;
+  --fs-h1: 32px;
+  --fs-h2: 22px;
+  --fs-story: 16.5px;
+  --fs-body: 15.5px;
+  --fs-teaser: 13.5px;
+  --fs-meta: 11.5px;
+  --fs-kicker: 12px;
+
+  /* spacing */
+  --gutter: 44px;
+  --gap-col: 28px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 44px;
+  --maxw: 1280px;
+  --tap: 44px;
+}
+
+/* pair B — Literata + Public Sans */
+:root[data-type="b"] {
+  --font-serif: "Literata", "Noto Serif SC", Georgia, serif;
+  --font-sans: "Public Sans", "Noto Sans SC", system-ui, sans-serif;
+}
+
+@media (max-width: 699px) {
+  :root {
+    --gutter: 16px;
+    --gap-col: 0px;
+    --fs-masthead: 22px;
+    --fs-lead: 28px;
+    --fs-h1: 26px;
+    --fs-story: 17px;
+    --fs-body: 16px;
+    --fs-teaser: 14px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  :root { --gutter: 28px; --gap-col: 24px; --fs-lead: 32px; }
+}
