@@ -105,7 +105,6 @@ def _dispatcher_loop(stop: threading.Event) -> None:
         run_dispatcher()
 
 
-@app.command()
 def _wait_for_schema(timeout_s: float = 600) -> None:
     """Block until the database is reachable and `cain bootstrap` has applied the schema.
 
@@ -131,6 +130,7 @@ def _wait_for_schema(timeout_s: float = 600) -> None:
         time.sleep(5)
 
 
+@app.command()
 def worker(threads: int = typer.Option(0, "--threads", help="0 = pipeline.toml worker_threads"),
            as_json: bool = typer.Option(False, "--json")) -> None:
     """Run the job worker (dispatcher thread + N runner threads)."""
