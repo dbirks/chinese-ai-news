@@ -1,0 +1,518 @@
+# Source registry seed (synced to `sources` table).
+# See docs/SOURCES.md for candidate verification results and rights notes.
+# Every enabled source was live-verified on 2026-11-28 with User-Agent: ChineseAINewsBot/0.1.
+
+sources:
+  # ───────────────────────── Models & Research ─────────────────────────
+  - id: kexuefm
+    name: Scientific Spaces
+    name_zh: 科学空间
+    homepage: https://kexue.fm/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [research, training, model_releases, inference]
+    section_hint: models_research
+    adapter: rss
+    adapter_config:
+      feed_url: https://kexue.fm/feed
+    poll_interval_s: 14400
+    priority: 85
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 2009-2026 Scientific Spaces (苏剑林)"
+    license_url: https://creativecommons.org/licenses/by-nc-nd/2.5/cn/
+    terms_notes: "CC BY-NC-ND 2.5 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty; /feed and /archives/* return 200 (homepage / returned 403 on fast repeat). Feed provides ~700-char excerpts."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
+
+  - id: meituan_tech
+    name: Meituan Tech Team
+    name_zh: 美团技术团队
+    homepage: https://tech.meituan.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: lab
+    affiliation: Meituan
+    affiliation_evidence: "Official engineering & AI blog hosted on tech.meituan.com ('美团 · 技术团队')."
+    topics: [agents, inference, training, research, model_releases]
+    section_hint: models_research
+    adapter: rss
+    adapter_config:
+      feed_url: https://tech.meituan.com/atom.xml
+    poll_interval_s: 14400
+    priority: 75
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 美团技术团队"
+    license_url: null
+    terms_notes: "No explicit license statement on homepage/about; /robots.txt returns 200 VuePress HTML fallback (no disallow rules). Atom feed provides full content (~18,672 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-26", full_content: true, robots: allowed}
+
+  - id: bytedance_seed
+    name: ByteDance Seed
+    name_zh: 字节跳动 Seed
+    homepage: https://seed.bytedance.com/zh/
+    languages: [zh-Hans]
+    region: null
+    source_type: lab
+    affiliation: ByteDance
+    affiliation_evidence: "Official ByteDance Seed research portal ('Copyright© 2026 Bytedance Seed')."
+    topics: [research, model_releases, benchmarks, agents]
+    section_hint: models_research
+    adapter: html_list
+    adapter_config:
+      list_url: https://seed.bytedance.com/zh/research
+      item: 'a[href*="/zh/blog/"]'
+      link: self
+      title: "h3, h4"
+      date: 'span[class*="text-[#212121]/50"]'
+    poll_interval_s: 14400
+    priority: 80
+    rights_mode: summary_only
+    rights_basis: unknown
+    attribution: "© 2026 Bytedance Seed"
+    license_url: null
+    terms_notes: "robots.txt has 'User-Agent: * Allow: /'. No RSS feed (rss.xml returns HTML), but /zh/research is server-rendered with YYYY.MM.DD dates. All rights reserved implied; summary-only link-back."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 5, newest: "2026-11-09", full_content: false, robots: allowed}
+
+  - id: qbitai
+    name: QbitAI
+    name_zh: 量子位
+    homepage: https://www.qbitai.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: journalism
+    affiliation: "Beijing Geek Partner Technology Co., Ltd."
+    affiliation_evidence: "Footer: '©北京极客伙伴科技有限公司'."
+    topics: [model_releases, research, hardware_compute, business]
+    section_hint: models_research
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.qbitai.com/feed
+    poll_interval_s: 3600
+    priority: 70
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 量子位 (北京极客伙伴科技有限公司)"
+    license_url: null
+    terms_notes: "Footer states '版权所有，未经授权不得以任何形式转载及使用'. robots.txt disallows /wp-admin/ only; /feed and articles allowed. Feed provides short excerpts (~21 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
+
+  # ───────────────────────── Voices (Essays & Opinion) ─────────────────────────
+  - id: ruanyifeng
+    name: Ruan Yifeng's Weblog
+    name_zh: 阮一峰的网络日志
+    homepage: https://www.ruanyifeng.com/blog/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [technology_culture, developer_tools, business, open_source]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.ruanyifeng.com/blog/atom.xml
+    poll_interval_s: 21600
+    priority: 80
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 阮一峰"
+    license_url: http://creativecommons.org/licenses/by-nc-nd/3.0/deed.zh
+    terms_notes: "CC BY-NC-ND 3.0 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty. Direct atom.xml returns full weekly essays (~14,000 chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 3, newest: "2026-11-27", full_content: true, robots: allowed}
+
+  - id: chinadigitaltimes
+    name: China Digital Times (Chinese)
+    name_zh: 中国数字时代
+    homepage: https://chinadigitaltimes.net/chinese/
+    languages: [zh-Hans]
+    region: null
+    source_type: journalism
+    topics: [censorship, policy, technology_culture]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://chinadigitaltimes.net/chinese/feed
+    poll_interval_s: 3600
+    priority: 75
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 2026 China Digital Times"
+    license_url: https://chinadigitaltimes.net/chinese/copyright
+    terms_notes: "robots.txt allows * with 'Content-Signal: search=yes,ai-train=no,use=reference' (disallows specific training/AI-agent bots). Copyright page grants free use with attribution for CDT originals while noting archived third-party works remain copyrighted by original authors."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 7, newest: "2026-11-28", full_content: true, robots: allowed}
+
+  - id: baoyu
+    name: Baoyu's Sharing
+    name_zh: 宝玉的分享
+    homepage: https://baoyu.io/
+    languages: [zh-Hans, en]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools, technology_culture]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://baoyu.io/feed.xml
+    poll_interval_s: 14400
+    priority: 70
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 宝玉"
+    license_url: null
+    terms_notes: "Footer states '本站原创内容，独家授权赛博禅心公众号发布。' robots.txt has 'User-Agent: * Allow: /'. Predominantly zh-Hans with occasional English posts; feed carries short excerpts."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 50, newest: "2026-10-20", full_content: false, robots: allowed}
+
+  - id: sspai
+    name: Sspai
+    name_zh: 少数派
+    homepage: https://sspai.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: community
+    affiliation: "Shenzhen Shaomai Network Technology Co., Ltd."
+    affiliation_evidence: "Footer: '© 2013-2026 深圳市烧麦网络科技有限公司'."
+    topics: [technology_culture, developer_tools, agents]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://sspai.com/feed
+    poll_interval_s: 3600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 少数派 (深圳市烧麦网络科技有限公司)"
+    license_url: null
+    terms_notes: "Article footer states copyright belongs to author with exclusive license to sspai; no republication without permission. robots.txt allows /feed and /post/*. Feed carries short excerpts."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
+
+  # ───────────────────────── Open Source & Engineering ─────────────────────────
+  - id: dfine
+    name: Gezi
+    name_zh: 阁子
+    homepage: https://dfine.tech/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [developer_tools, agents, open_source, inference]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://dfine.tech/atom.xml
+    poll_interval_s: 21600
+    priority: 75
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 1992–2026 dfine"
+    license_url: null
+    terms_notes: "robots.txt has 'User-agent: * Allow: /' and explicitly allows AI crawlers. Footer states '© 1992–2026 dfine'. Atom feed carries full content."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 20, newest: "2026-11-20", full_content: true, robots: allowed}
+
+  - id: codingnow
+    name: Cloud Wind's Blog
+    name_zh: 云风的 BLOG
+    homepage: https://blog.codingnow.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [developer_tools, open_source, technology_culture]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://blog.codingnow.com/atom.xml
+    poll_interval_s: 21600
+    priority: 70
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 云风"
+    license_url: null
+    terms_notes: "robots.txt returns 404 (no restrictions). No explicit license statement on homepage/posts; default summary-only. Atom feed carries full content (~3,823 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 15, newest: "2026-11-20", full_content: true, robots: allowed}
+
+  - id: phodal
+    name: Phodal
+    name_zh: Phodal
+    homepage: https://www.phodal.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [developer_tools, open_source, agents]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.phodal.com/blog/feeds/rss/
+    poll_interval_s: 21600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© Phodal"
+    license_url: null
+    terms_notes: "robots.txt returns 404 (no restrictions). Feed provides short excerpts (~90 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 20, newest: "2026-10-30", full_content: false, robots: allowed}
+
+  - id: diygod
+    name: DIYgod
+    name_zh: DIYgod
+    homepage: https://diygod.cc/
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [open_source, developer_tools, technology_culture]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://diygod.cc/feed
+    poll_interval_s: 21600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 2026 DIYgod"
+    license_url: null
+    terms_notes: "Footer states '© 2026 DIYgod，版权所有，禁止转载，转发需注明出处'. robots.txt has 'User-agent: * Allow: /'. Feed carries full content; strict summary_only."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 5, newest: "2026-10-20", full_content: true, robots: allowed}
+
+  - id: oschina
+    name: OSCHINA
+    name_zh: 开源中国
+    homepage: https://www.oschina.net/
+    languages: [zh-Hans]
+    region: null
+    source_type: community
+    topics: [open_source, open_weights, developer_tools]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.oschina.net/news/rss
+    poll_interval_s: 3600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© OSCHINA"
+    license_url: null
+    terms_notes: "robots.txt allows /news/ and /news/rss (disallows /action/, /admin/, /code/download_src, /webVisit/, /search/). Feed provides short excerpts (~178 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 50, newest: "2026-11-27", full_content: false, robots: allowed}
+
+  - id: hellogithub
+    name: HelloGitHub
+    name_zh: HelloGitHub 月刊
+    homepage: https://hellogithub.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: community
+    topics: [open_source, developer_tools]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://hellogithub.com/rss
+    poll_interval_s: 43200
+    priority: 60
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 2026 HelloGitHub"
+    license_url: null
+    terms_notes: "robots.txt has 'User-agent: * Allow: /' (disallows images and wp-* paths). Monthly cadence (12h poll). Feed carries short excerpts (~152 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 128, newest: "2026-11-27", full_content: false, robots: allowed}
+
+  # ───────────────────────── Industry & Society ─────────────────────────
+  - id: ithome_tw
+    name: iThome Taiwan
+    name_zh: iThome
+    homepage: https://www.ithome.com.tw/
+    languages: [zh-Hant]
+    region: TW
+    source_type: journalism
+    affiliation: "電週文化事業 (iThome)"
+    affiliation_evidence: "Footer & robots.txt: '電週文化事業版權所有、轉載必究 | Copyright © iThome'."
+    topics: [business, safety, policy, hardware_compute, model_releases]
+    section_hint: industry_society
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.ithome.com.tw/rss.xml
+    poll_interval_s: 3600
+    priority: 80
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 電週文化事業 / iThome"
+    license_url: https://www.ithome.com.tw/aboutus
+    terms_notes: "robots.txt has Crawl-delay: 10 and 'Content-Signal: search=yes, ai-input=yes, ai-train=no'; explicitly permits search & real-time citation with attribution/link, forbids bulk training and republication."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-28", full_content: true, robots: allowed}
+
+  - id: inside_tw
+    name: INSIDE
+    name_zh: INSIDE 硬塞的網路趨勢觀察
+    homepage: https://www.inside.com.tw/
+    languages: [zh-Hant]
+    region: TW
+    source_type: journalism
+    topics: [business, model_releases, policy, technology_culture]
+    section_hint: industry_society
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.inside.com.tw/feed/rss
+    poll_interval_s: 3600
+    priority: 75
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© INSIDE"
+    license_url: null
+    terms_notes: "robots.txt allows * on / and /feed/rss (disallows /api/, /member/, /search and training bots GPTBot/ClaudeBot/etc.). Feed carries full content (~3,626 avg chars)."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-28", full_content: true, robots: allowed}
+
+  - id: techorange_tw
+    name: TechOrange
+    name_zh: TechOrange 科技報橘
+    homepage: https://techorange.com/
+    languages: [zh-Hant]
+    region: TW
+    source_type: journalism
+    affiliation: "流線傳媒股份有限公司 (Fusion Medium)"
+    affiliation_evidence: "Footer: 'Copyright © 2026 流線傳媒股份有限公司 All rights reserved.'"
+    topics: [hardware_compute, business, policy, safety]
+    section_hint: industry_society
+    adapter: rss
+    adapter_config:
+      feed_url: https://techorange.com/feed/
+    poll_interval_s: 3600
+    priority: 75
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© 2026 流線傳媒股份有限公司 (TechOrange 科技報橘)"
+    license_url: null
+    terms_notes: "robots.txt allows * (disallows /wp/wp-admin/ only). Feed <copyright> declares '© 2026 TechOrange 科技報橘' and footer reserves all rights; summary-only."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 20, newest: "2026-11-28", full_content: true, robots: allowed}
+
+  - id: huxiu
+    name: Huxiu Frontier Tech
+    name_zh: 虎嗅前沿科技
+    homepage: https://www.huxiu.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: journalism
+    topics: [business, model_releases, policy, labor]
+    section_hint: industry_society
+    adapter: html_list
+    adapter_config:
+      list_url: https://www.huxiu.com/channel/105.html
+      item: "div.article-item-wrap"
+      link: 'a[href*="/article/"]'
+      title: "h3.channel-title"
+      date: "div.bottom-line__time"
+    poll_interval_s: 3600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: unknown
+    attribution: "© 虎嗅网"
+    license_url: null
+    terms_notes: "RSS (/rss/0.xml) timed out; /channel/105.html is server-rendered and allowed by robots.txt. Dates on list page are relative (e.g. '4小时前')."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 12, newest: "2026-11-28", full_content: false, robots: allowed}
+
+  - id: zhidx
+    name: Zhidx
+    name_zh: 智东西
+    homepage: https://zhidx.com/
+    languages: [zh-Hans]
+    region: null
+    source_type: journalism
+    topics: [hardware_compute, model_releases, agents, business]
+    section_hint: industry_society
+    adapter: html_list
+    adapter_config:
+      list_url: "https://zhidx.com/p/category/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD"
+      item: "ul.info-list > li"
+      link: ".info-left-title a"
+      title: ".info-left-title a"
+      date: ".ilr-time"
+    poll_interval_s: 3600
+    priority: 65
+    rights_mode: summary_only
+    rights_basis: unknown
+    attribution: "© 2014-2026 zhidx.com"
+    license_url: null
+    terms_notes: "robots.txt disallows /feed/ for * (and /feed returned HTTP 500), while /p/category/人工智能 is allowed and server-rendered with MM-DD dates. Footer reserves all rights."
+    enabled: true
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 15, newest: "2026-11-27", full_content: false, robots: allowed}
+
+  # ───────────────────────── Verified but Disabled (Reference) ─────────────────────────
+  - id: qwen
+    name: Qwen Blog
+    name_zh: 通义千问博客
+    homepage: https://qwen.ai/blog
+    languages: [en, zh-Hans]
+    region: null
+    source_type: lab
+    affiliation: Alibaba Cloud (Qwen)
+    affiliation_evidence: "Official Qwen team blog."
+    topics: [model_releases, open_weights, research, safety]
+    section_hint: models_research
+    adapter: rss
+    adapter_config:
+      feed_url: https://qwenlm.github.io/blog/index.xml
+    poll_interval_s: 14400
+    priority: 50
+    rights_mode: summary_only
+    rights_basis: public_feed_summary
+    attribution: "© Qwen Team"
+    license_url: null
+    terms_notes: "Legacy GitHub Pages feed (qwenlm.github.io/blog/index.xml) works (44 items) but stopped updating after 2025-09-23 and is primarily English; current qwen.ai/blog is a JS SPA."
+    enabled: false
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 44, newest: "2025-09-23", full_content: false, robots: allowed}
+
+  - id: twreporter
+    name: The Reporter
+    name_zh: 報導者
+    homepage: https://www.twreporter.org/
+    languages: [zh-Hant]
+    region: TW
+    source_type: journalism
+    topics: [policy, labor, technology_culture]
+    section_hint: industry_society
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.twreporter.org/a/rss2.xml
+    poll_interval_s: 3600
+    priority: 50
+    rights_mode: link_only
+    rights_basis: unknown
+    attribution: "© 報導者 The Reporter"
+    license_url: null
+    terms_notes: "Disabled: robots.txt explicitly prohibits automated scraping, text/data mining, and any AI/LLM/ML evaluation, development, or caching without prior written permission."
+    enabled: false
+    verified_at: "2026-11-28"
+    verification: {status: 200, items: 10, newest: "2026-11-26", full_content: false, robots: disallowed_ai}

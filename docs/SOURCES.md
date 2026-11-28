@@ -2,40 +2,64 @@
 
 Candidate list, not a verified active feed registry. Do not assume a homepage is an RSS endpoint or that publicly accessible text may be republished. Validate exact feed URLs, access terms and rights before enabling.
 
-## Initial candidates
+## Candidate verification report (2026-11-28)
 
-| Source | Category | Homepage |
-| --- | --- | --- |
-| 阮一峰 / Ruan Yifeng | Independent tech blog | https://www.ruanyifeng.com/blog/ |
-| 苏剑林 / Scientific Spaces | AI/math blog | https://kexue.fm/ |
-| 宝玉 / Baoyu | AI and software | https://baoyu.io/ |
-| 云风 / Cloud Wind | Engineering blog | https://blog.codingnow.com/ |
-| Reorx | Independent development | https://reorx.com/ |
-| Phodal | Software architecture | https://www.phodal.com/ |
-| DIYgod | Open source | https://diygod.me/ |
-| V2EX | Developer community | https://www.v2ex.com/ |
-| 智源社区 | AI research community | https://hub.baai.ac.cn/ |
-| Solidot | Tech and digital culture | https://www.solidot.org/ |
-| HelloGitHub | Project discovery | https://hellogithub.com/ |
-| 开源中国 | Open-source community | https://www.oschina.net/ |
-| 掘金 | Developer articles | https://juejin.cn/ |
-| 机器之心 | AI reporting | https://www.jiqizhixin.com/ |
-| 量子位 | AI reporting | https://www.qbitai.com/ |
-| 36氪 | Startup reporting | https://36kr.com/ |
-| 晚点 LatePost | Interviews and business | https://www.latepost.com/ |
-| 虎嗅 | Business and opinion | https://www.huxiu.com/ |
-| 极客公园 | Technology reporting | https://www.geekpark.net/ |
-| 财新 | Business and investigations | https://www.caixin.com/ |
-| 少数派 | Software and culture | https://sspai.com/ |
-| DeepSeek | Primary source | https://github.com/deepseek-ai |
-| Qwen | Primary source | https://qwenlm.github.io/ |
-| Moonshot AI | Primary source | https://github.com/MoonshotAI |
-| MiniMax | Primary source | https://github.com/MiniMax-AI |
-| ByteDance Seed | Research | https://seed.bytedance.com/ |
-| Tencent Hunyuan | Primary source | https://github.com/Tencent-Hunyuan |
-| 中国数字时代 | Censorship and social context | https://chinadigitaltimes.net/chinese/ |
+All candidates below were checked live on `2026-11-28` using `User-Agent: ChineseAINewsBot/0.1` with polite per-host delays (>= 2 s), `robots.txt` inspection, feed parsing (`feedparser`), or server-rendered HTML selector verification (`selectolax.lexbor.LexborHTMLParser`).
 
-Discovery resources: https://github.com/timqian/chinese-independent-blogs, https://github.com/ginobefun/BestBlogs, https://github.com/DIYgod/RSSHub. Related editorial projects: https://chinai.substack.com/ and https://www.chinatalk.media/. Add traditional-Chinese and diaspora perspectives to the candidate pool; distinguish original authors from translated or republished material.
+Summary: **19 enabled sources** in [`server/config/sources.yaml`](../server/config/sources.yaml) — 16 native RSS/Atom feeds and 3 `html_list` endpoints — spread across all four sections (`models_research`: 4, `voices`: 4, `open_source`: 6, `industry_society`: 5), including 3 Traditional-Chinese (`zh-Hant`) Taiwan outlets, 1 diaspora Chinese outlet, and 7 independent personal blogs.
+
+| ID | Name | Type | Section | Method | Result | Rights / Terms Note | Enabled | Reason (if no) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `kexuefm` | Scientific Spaces / 科学空间 | `independent_blog` | `models_research` | `rss` | 200 OK; 10 items; newest `2026-11-28`; excerpt (~778 chars); dates 10/10 | CC BY-NC-ND 2.5 CN; `robots.txt` 200 empty (`/feed` & `/archives/*` 200; `/` gave 403 on repeat) | yes | — |
+| `meituan_tech` | Meituan Tech Team / 美团技术团队 | `lab` | `models_research` | `rss` | 200 OK; 10 items; newest `2026-11-26`; full (~18,672 chars); dates 10/10 | No explicit license; `/robots.txt` returns VuePress HTML fallback; `summary_only` | yes | — |
+| `bytedance_seed` | ByteDance Seed / 字节跳动 Seed | `lab` | `models_research` | `html_list` | 200 OK (`/zh/research`); 5 items; newest `2026-11-09`; `YYYY.MM.DD` dates | `© 2026 Bytedance Seed`; `robots.txt` `Allow: /`; no RSS (`rss.xml` returns HTML) | yes | — |
+| `qbitai` | QbitAI / 量子位 | `journalism` | `models_research` | `rss` | 200 OK; 10 items; newest `2026-11-28`; short excerpt (~21 chars); dates 10/10 | `© 北京极客伙伴科技有限公司` (all rights reserved); `robots.txt` disallows `/wp-admin/` only | yes | — |
+| `ruanyifeng` | Ruan Yifeng / 阮一峰的网络日志 | `independent_blog` | `voices` | `rss` | 200 OK (`atom.xml`); 3 items; newest `2026-11-27`; full (~14k chars); dates 3/3 | CC BY-NC-ND 3.0 CN; `robots.txt` 200 empty | yes | — |
+| `chinadigitaltimes` | China Digital Times / 中国数字时代 | `journalism` | `voices` | `rss` | 200 OK; 7 items; newest `2026-11-28`; full (~6,673 chars); dates 7/7 | `robots.txt` `*` `Allow: /`, `Content-Signal: search=yes,ai-train=no,use=reference`; CDT originals free w/ attribution, archived works retain author copyright | yes | — |
+| `baoyu` | Baoyu / 宝玉的分享 | `independent_blog` | `voices` | `rss` | 200 OK; 50 items; newest `2026-10-20`; excerpt (~65 chars); dates 10/10 | Exclusive WeChat license stated in footer; `robots.txt` `Allow: /`; `zh-Hans` + occasional `en` | yes | — |
+| `sspai` | Sspai / 少数派 | `community` | `voices` | `rss` | 200 OK; 10 items; newest `2026-11-28`; excerpt (~126 chars); dates 10/10 | Author copyright, exclusive to sspai; `robots.txt` allows `/feed` and `/post/*` | yes | — |
+| `dfine` | Gezi / 阁子 (`dfine.tech`) | `independent_blog` | `open_source` | `rss` | 200 OK; 20 items; newest `2026-11-20`; full (>11k chars); dates 10/10 | `© 1992–2026 dfine`; `robots.txt` `Allow: /` (also allows AI crawlers) | yes | — |
+| `codingnow` | Cloud Wind / 云风的 BLOG | `independent_blog` | `open_source` | `rss` | 200 OK; 15 items; newest `2026-11-20`; full (~3,823 chars); dates 10/10 | No explicit license; `robots.txt` 404 (unrestricted); `summary_only` | yes | — |
+| `phodal` | Phodal | `independent_blog` | `open_source` | `rss` | 200 OK; 20 items; newest `2026-10-30`; excerpt (~90 chars); dates 10/10 | No explicit license; `robots.txt` 404 (unrestricted); `summary_only` | yes | — |
+| `diygod` | DIYgod | `independent_blog` | `open_source` | `rss` | 200 OK; 5 items; newest `2026-10-20`; full (~20,763 chars); dates 5/5 | `© 2026 DIYgod，禁止转载，转发需注明出处`; `robots.txt` `Allow: /`; strict `summary_only` | yes | — |
+| `oschina` | OSCHINA / 开源中国 | `community` | `open_source` | `rss` | 200 OK; 50 items; newest `2026-11-27`; excerpt (~178 chars); dates 10/10 | `robots.txt` allows `/news/` and `/news/rss` | yes | — |
+| `hellogithub` | HelloGitHub | `community` | `open_source` | `rss` | 200 OK; 128 items; newest `2026-11-27`; excerpt (~152 chars); dates 10/10 | `© 2026 HelloGitHub`; `robots.txt` `Allow: /` (images/wp-* disallowed) | yes | — |
+| `ithome_tw` | iThome Taiwan | `journalism` | `industry_society` | `rss` | 200 OK; 10 items; newest `2026-11-28`; full (~5,407 chars); dates 10/10 | `© 電週文化事業`; `robots.txt` `Crawl-delay: 10`, `Content-Signal: search=yes, ai-input=yes, ai-train=no`; allows search & citation w/ attribution | yes | — |
+| `inside_tw` | INSIDE / 硬塞的網路趨勢觀察 | `journalism` | `industry_society` | `rss` | 200 OK; 10 items; newest `2026-11-28`; full (~3,626 chars); dates 10/10 | `robots.txt` `*` `Allow: /` (training bots disallowed); `summary_only` | yes | — |
+| `techorange_tw` | TechOrange / 科技報橘 | `journalism` | `industry_society` | `rss` | 200 OK; 20 items; newest `2026-11-28`; full (4–7k chars); dates 10/10 | `© 2026 流線傳媒股份有限公司 All rights reserved.`; `robots.txt` `Allow: /` | yes | — |
+| `huxiu` | Huxiu Frontier Tech / 虎嗅 | `journalism` | `industry_society` | `html_list` | 200 OK (`/channel/105.html`); 12 items; relative times (`4小时前`) | `© 虎嗅网`; `robots.txt` allows `/channel/` & `/article/` | yes | — |
+| `zhidx` | Zhidx / 智东西 | `journalism` | `industry_society` | `html_list` | 200 OK (`/p/category/人工智能`); 15 items; newest `11-27` | `© 2014-2026 zhidx.com All Rights Reserved`; `robots.txt` disallows `/feed/`, allows `/p/` | yes | — |
+| `v2ex` | V2EX (Tech) | `community` | `open_source` | `rss` | 200 OK; 50 items; newest `2026-11-28`; excerpt (~291 chars) | `robots.txt` allows `/feed/`; forum rule forbids AI-generated posts & full reposts | no | Deferred to keep `open_source` signal high (forum noise vs curated blogs/news) |
+| `solidot` | Solidot / 奇客资讯网 | `community` | `open_source` | `rss` | 200 OK; 20 items; newest `2026-11-28`; excerpt (~323 chars) | `© solidot.org`; `robots.txt` `Allow: /` | no | Deferred backup (`oschina` + `hellogithub` already cover community feeds) |
+| `juejin` | Juejin / 掘金 | `community` | `open_source` | `rss` | 200 OK; 20 items; newest `2026-11-28`; short excerpt (~90 chars) | `robots.txt` allows `/rss` | no | Deferred; mixed-quality UGC posts compared to curated engineering blogs |
+| `geekpark` | GeekPark / 极客公园 | `journalism` | `industry_society` | `rss` | 200 OK (`/rss`); 30 items; newest `2026-11-28`; full (~7,521 chars) | `© 2009-2026 北京前沿极客管理咨询有限公司`; homepage `/` returned 403 while `/rss` & articles returned 200 | no | Deferred backup (5 `industry_society` sources already enabled; `/` 403 warrants caution) |
+| `leiphone` | Leiphone / 雷峰网 | `journalism` | `industry_society` | `rss` | 200 OK (`/feed`); 20 items; newest `2026-11-28`; excerpt/full | `Copyright © 2011-2026 雷峰网`; `robots.txt` allows `/feed` | no | Deferred backup (`huxiu` and `zhidx` already selected for mainland AI journalism) |
+| `ifanr` | ifanr / 爱范儿 | `journalism` | `industry_society` | `rss` | 200 OK; 20 items; newest `2026-11-28`; full (~3,874 chars) | `robots.txt` `Allow: /` | no | Deferred; broad consumer gadgets/cars focus rather than AI/software core |
+| `technews_tw` | TechNews / 科技新報 | `journalism` | `industry_society` | `rss` | 200 OK; 40 items; newest `2026-11-28`; short excerpt (~65 chars) | `© 2013-2026 TechNews Inc. All rights reserved.` | no | Deferred backup (`ithome_tw`, `inside_tw`, `techorange_tw` already provide 3 `zh-Hant` feeds) |
+| `techbang_tw` | T客邦 | `journalism` | `industry_society` | `rss` | 200 OK (FeedBurner); 12 items; newest `2026-11-28`; full (~2,682 chars) | PChome/Cite Media copyright | no | Deferred; consumer gaming/hardware tilt and FeedBurner dependency |
+| `twreporter` | The Reporter / 報導者 | `journalism` | `industry_society` | `rss` | 200 OK (`/a/rss2.xml`); 10 items; newest `2026-11-26` | `robots.txt` explicitly prohibits automated scraping, TDM, and any AI/LLM/ML use | no | `robots.txt` forbids automated scraping and AI/LLM processing without written license |
+| `reorx` | Reorx's Forge | `independent_blog` | `voices` | `rss` | 200 OK; 51 items; newest `2026-02-11`; full (~8,430 chars) | `robots.txt` `Allow: /` | no | Recent 2026 posts are all in English rather than Chinese |
+| `lutaonan` | Randy's Blog | `independent_blog` | `voices` | `rss` | 200 OK; 64 items; newest `2026-06-10`; full (~2,884 chars) | `© 2025 Randy`; `robots.txt` `Allow: /` | no | Broken item `<link>` URLs in feed (`/blog/undefined`) |
+| `leemeng` | LeeMeng | `independent_blog` | `models_research` | `rss` | 200 OK (`feeds/all.atom.xml`, 6.3 MB); 47 items; newest `2021-01-25` | `© Copyright LeeMeng 2023` | no | Inactive/archival blog (no posts since 2021) |
+| `qwen` | Qwen Blog | `lab` | `models_research` | `rss` | Legacy `qwenlm.github.io/blog/index.xml` 200 OK; newest `2025-09-23` | `© Qwen Team`; `qwen.ai/robots.txt` `Allow: /` | no | Legacy feed stale since 2025-09-23 & mostly English; new `qwen.ai/blog` is a JS SPA (0 links) |
+| `jiqizhixin` | Synced / 机器之心 | `journalism` | `models_research` | `none` | `/rss` returns 200 HTML; `/articles` returns 6.9 KB HTML with 0 article links | `robots.txt` allows `/` except `/cable` | no | Not feasible: JS-rendered SPA with no working RSS feed |
+| `baai` | BAAI Community / 智源社区 | `research` | `models_research` | `none` | `/feed` & `/rss` 404; homepage 18 KB HTML with 11 nav links | `robots.txt` `Allow: /` | no | Not feasible: JS-rendered SPA with no RSS feed |
+| `36kr` | 36Kr / 36氪 | `journalism` | `industry_society` | `none` | Homepage & `/feed` return identical 25 KB challenge/script page (0 links) | — | no | Not feasible: anti-bot / JS challenge |
+| `latepost` | LatePost / 晚点 | `journalism` | `industry_society` | `none` | Homepage 200 HTML | `robots.txt`: `User-agent: * Disallow: /` | no | Disallowed by `robots.txt` (`Disallow: /`) |
+| `caixin` | Caixin / 财新 | `journalism` | `industry_society` | `none` | `/rss/` returns 200 HTML (not XML); site is subscription-paywalled | `robots.txt` disallows GPTBot/CCBot | no | Not feasible: no RSS feed and subscription paywall |
+| `bnext_tw` | BusinessNext / 數位時代 | `journalism` | `industry_society` | `none` | `/rss` 404; `/articles` 255 KB HTML | `robots.txt` `Allow: /` | no | Deferred; main article stream is JS-hydrated (only 3 sidebar links in raw HTML) |
+| `matters` | Matters.town | `community` | `voices` | `none` | `/rss` 404; homepage 247 KB HTML | `robots.txt` uses Cloudflare Content-Signal | no | No native site-wide RSS feed verified |
+| `52nlp` | 52NLP / 我爱自然语言处理 | `independent_blog` | `models_research` | `none` | `RemoteProtocolError` on `/feed` | `robots.txt` disallows `/feed/` | no | Connection reset by server and `/feed/` disallowed in `robots.txt` |
+| `deepseek` | DeepSeek (`deepseek.com` / `api-docs.deepseek.com`) | `lab` | `models_research` | `none` | Product landing page & API docs; no RSS/blog list | `© 2026 DeepSeek` | no | No native blog RSS or news list page on main domain |
+| `moonshot` | Moonshot AI (`moonshot.cn`) | `lab` | `models_research` | `none` | Product landing page; no RSS/blog list | `© 2023–2026 Moonshot AI` | no | No native blog RSS or news list page on main domain |
+| `minimax` | MiniMax (`minimax.cn`) | `lab` | `models_research` | `none` | Product landing page; no RSS/blog list | `© 上海稀宇科技有限公司 2026` | no | No native blog RSS or news list page on main domain |
+| `hunyuan` | Tencent Hunyuan (`hunyuan.tencent.com`) | `lab` | `models_research` | `none` | 6.3 KB JS SPA shell (0 links, 0 body text) | — | no | Not feasible: JS-rendered SPA with no RSS feed |
+
+Discovery resources referenced: `github.com/timqian/chinese-independent-blogs`, `github.com/ginobefun/BestBlogs` (note: WeChat-scraped `wechat2rss.bestblogs.dev` feeds were intentionally excluded in favor of native feeds), and `github.com/DIYgod/RSSHub`.
+
+### How to add a source
+
+To propose or onboard a new source, add its entry to [`server/config/sources.yaml`](../server/config/sources.yaml) with `enabled: false` first, verify its feed or `html_list` selectors, `robots.txt` policy, and copyright/terms notes, and run `uv run cain sources check <id>` (planned ops CLI command; see `docs/ARCHITECTURE.md`) before flipping `enabled: true`.
 
 ## Source registry fields
 
