@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC TEST FIXTURE. Not real news: every title, author and body here is invented
+     for automated tests of cain.sources.adapters.rss. Feed text is Chinese to exercise
+     non-ASCII handling. -->
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>示例博客（合成测试源）</title>
+    <link>http://example.test/blog/</link>
+    <description>Sample RSS feed used only by tests — content is synthetic.</description>
+    <language>zh-CN</language>
+    <atom:link href="http://example.test/blog/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>示例：开源模型训练笔记（合成内容）</title>
+      <link>http://example.test/blog/2024/train-notes?utm_source=weibo&amp;utm_campaign=share&amp;id=101</link>
+      <guid isPermaLink="false">sample-guid-101</guid>
+      <pubDate>Tue, 07 May 2024 01:30:00 GMT</pubDate>
+      <dc:creator>张三（合成作者）</dc:creator>
+      <description>&lt;p&gt;这是&lt;em&gt;第一段&lt;/em&gt;正文，含&lt;a href="http://example.test/x"&gt;链接&lt;/a&gt;与&lt;code&gt;代码&lt;/code&gt;。&lt;/p&gt;
+&lt;p&gt;第二段：第二段落文本。&lt;/p&gt;</description>
+      <content:encoded>&lt;p&gt;完整正文（第一段）。这是更长的合成内容，用于测试 content_html 字段。&lt;/p&gt;&lt;p&gt;完整正文（第二段）。&lt;/p&gt;</content:encoded>
+    </item>
+    <item>
+      <title>示例：没有发布时间的条目（合成内容）</title>
+      <link>http://example.test/blog/2024/no-date.html</link>
+      <guid isPermaLink="false">sample-guid-102</guid>
+      <dc:creator>李四（合成作者）</dc:creator>
+      <description>&lt;p&gt;这条没有 pubDate，published_at 必须保持为空。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>示例：带时区的评测发布（合成内容）</title>
+      <link>http://example.test/blog/2024/benchmark.html#comments</link>
+      <guid isPermaLink="false">sample-guid-103</guid>
+      <pubDate>Mon, 06 May 2024 18:00:00 -0700</pubDate>
+      <category>评测</category>
+      <description>纯文本摘要，没有 HTML 标签。</description>
+    </item>
+  </channel>
+</rss>

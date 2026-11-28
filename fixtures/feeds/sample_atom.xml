@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC TEST FIXTURE. Not real news: invented titles/authors/bodies for
+     cain.sources.adapters.rss tests of Atom feeds (full <content>). -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:uuid:1f2e9d54-0000-4000-8000-synthetic001</id>
+  <title>示例周刊（合成 Atom 测试源）</title>
+  <link rel="self" href="http://example.test/blog/atom.xml"/>
+  <updated>2024-05-08T09:00:00+08:00</updated>
+  <rights>CC0 — synthetic fixture, safe for tests</rights>
+  <entry>
+    <id>urn:uuid:sample-entry-201</id>
+    <title type="text">示例：推理引擎的取舍（合成内容）</title>
+    <updated>2024-05-08T09:00:00+08:00</updated>
+    <published>2024-05-08T07:15:00+08:00</published>
+    <link rel="alternate" href="http://example.test/blog/2024/inference-tradeoffs?spm=0.a.b.c&amp;ref=app"/>
+    <author><name>王五（合成作者）</name></author>
+    <summary>摘要：这是&lt;strong&gt;带标签&lt;/strong&gt;的合成摘要。</summary>
+    <content type="html">&lt;p&gt;完整正文第一小节。&lt;/p&gt;&lt;pre&gt;&lt;code&gt;print("synthetic")&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;完整正文第二小节。&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <id>urn:uuid:sample-entry-202</id>
+    <title type="text">示例：只有 updated 的条目（合成内容）</title>
+    <updated>2024-05-07T16:40:00Z</updated>
+    <link rel="alternate" href="http://example.test/blog/2024/only-updated"/>
+    <author><name>赵六（合成作者）</name></author>
+    <summary>没有 published 字段：published_at 保持未知（ING-05）。</summary>
+    <content type="text">纯文本完整正文（合成）。</content>
+  </entry>
+</feed>
