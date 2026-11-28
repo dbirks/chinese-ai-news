@@ -39,7 +39,7 @@ def _get_pool() -> ConnectionPool:
 def _close_at_exit() -> None:
     try:
         reset_pool()
-    except Exception:  # noqa: BLE001 — best effort at interpreter shutdown
+    except Exception:  # noqa: BLE001, S110 — best effort at interpreter shutdown
         pass
 
 
