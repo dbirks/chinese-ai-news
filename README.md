@@ -1,47 +1,82 @@
 # Chinese AI News
 
-A self-hostable, English-first window into the Chinese-language technology ecosystem, combining primary-source discovery, AI-assisted translation, independent perspectives, contextual knowledge and Mandarin learning.
+A self-hostable, English-first window into Chinese-language writing about AI and technology: independent engineers'
+blogs, lab announcements, developer communities and journalism. Each item gets a machine-written TL;DR that a second model
+checks against the original. Pages show which model wrote and checked each summary and when (provenance), and readers can
+learn Mandarin terms inline through dotted underlines.
 
-**Status: planning / pre-implementation.** This repository currently contains the project requirements and handoff documentation, not a working application.
+Live content is **summary and link only** by default. Full bilingual translations are shown only where a source's license
+or permission allows (see [ADR 0004](docs/adr/0004-rights-default.md)).
 
-## Start here
-
-| Document | Purpose |
+| Doc | What it's for |
 | --- | --- |
-| [Product and engineering specification](chinese-ai-news-product-spec.md) | Canonical requirements baseline, scope, architecture proposals, acceptance tests and unresolved decisions |
-| [AGENTS.md](AGENTS.md) | Instructions for coding agents working in this repository |
-| [Implementation roadmap](docs/IMPLEMENTATION.md) | Milestones, dependencies, first vertical slice and release gates |
-| [Source discovery](docs/SOURCES.md) | Initial source candidates and integration validation procedure |
-| [Design handoff](docs/DESIGN.md) | Functional UX contracts; visual design belongs to a separate design agent |
-| [Decision log](docs/DECISIONS.md) | Proposed defaults and decisions requiring evidence or owner approval |
+| [Product spec](chinese-ai-news-product-spec.md) | Canonical requirements (IDs like ING-02, AC-20) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Implementation contract: layout, schema, queue, API types |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operating it: deploy, sources, failures, takedowns, backups |
+| [docs/SOURCES.md](docs/SOURCES.md) | Verified source registry and how sources were checked |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Requirement → code → test traceability |
+| [docs/DECISIONS.md](docs/DECISIONS.md), [docs/adr/](docs/adr/) | Decisions and their rationale |
+| [AGENTS.md](AGENTS.md), [.agents/skills/](.agents/skills/) | Instructions and skills for coding agents |
 
-## What we are building
+## Stack
 
-- An hourly, continuously curated feed of Chinese-language AI research, software engineering, independent blogs, journalism and substantive opinions.
-- Article pages with TL;DR, source attribution, permitted original text/translation, and verifiable model provenance.
-- Trending topics grounded in independent coverage, not syndicated article counts.
-- Inline explanations of Mandarin terms, cultural references and public figures; optional vocabulary highlighting and a saved glossary.
-- A transparent source registry, editorial review and correction workflow, and operational controls.
+- `web/`: Vite + React 19 + TypeScript single-page app (pnpm). Design tokens in `web/src/styles/tokens.css`.
+- `server/`: Python 3.14 uv project, package `cain`, with two processes: `cain api` (FastAPI, also serves the built SPA)
+  and `cain worker` (scheduler + staged pipeline on a Postgres job queue).
+- PostgreSQL 18. Models: the LLM Collective only (`david-birks/qwen3-8-flash-next`, `david-birks/inkling-2-mini`).
 
-Our objective is faithful access to diverse arguments, not advocacy for a government, nation or AI company. Translation fidelity is not fact verification. Full republication requires appropriate rights.
-
-## Getting started
-
-Clone the repository:
+## Quick start (Docker Compose)
 
 ```sh
-git clone https://github.com/dbirks/chinese-ai-news.git
-cd chinese-ai-news
+git clone git@github.com:dbirks/chinese-ai-news.git && cd chinese-ai-news
+cp .env.example .env          # set CAIN_LLM_API_KEY (or CAIN_LLM_PROVIDER=fake for an offline demo) and CAIN_ADMIN_TOKEN
+docker compose up --build     # db → migrate (cain bootstrap) → api + worker
+open http://127.0.0.1:8080    # admin at /admin (sign in with CAIN_ADMIN_TOKEN)
 ```
 
-Read the full specification and AGENTS.md before scaffolding. Begin with the first milestone in docs/IMPLEMENTATION.md. Proposed stack: Next.js/TypeScript, Python worker, PostgreSQL and Docker Compose. Validate this choice before committing to implementation.
+The worker polls the enabled sources in `server/config/sources.yaml` on their cadences (hourly for news and labs,
+4–6 hours for blogs) and items flow through the pipeline in a few minutes each. A quiet site on first start is expected:
+nothing is invented to fill it.
 
-No install, build or start command is available yet. The implementing agent must add reproducible local setup instructions, an example environment file with placeholders, migrations, fixtures, and test commands as soon as those components exist. Never commit real credentials.
+## Local development
 
-## Scope
+Prerequisites: uv, pnpm, Docker (for Postgres).
 
-Text-first MVP. Multimedia, broad social scraping, public comments and mandatory accounts are not first-release requirements. A separate design agent owns branding and visual design. Do not treat functional examples as final layouts.
+```sh
+docker run -d --name cain-pg -e POSTGRES_USER=cain -e POSTGRES_PASSWORD=cain -e POSTGRES_DB=cain \
+  -p 127.0.0.1:55433:5432 postgres:18
+cd server
+uv sync
+uv run cain bootstrap               # migrations + source registry + glossary seed (idempotent)
+uv run cain api --port 8000 &       # API on :8000
+uv run cain worker                  # pipeline (set CAIN_LLM_API_KEY, or CAIN_LLM_PROVIDER=fake)
+cd ../web && pnpm install && pnpm dev   # SPA on :5173, proxies /api to :8000
+```
 
-## Project governance
+`VITE_FIXTURES=1 pnpm dev` runs the web app on obviously synthetic fixture data without a backend.
 
-The product specification is the requirements baseline. Supporting documents clarify execution without silently superseding it. Record material deviations and rationale in the decision log. No live source access, licensing permission, model benchmark or deployed application is implied by this documentation.
+## Tests
+
+```sh
+cd server && uv run pytest -q          # unit + acceptance (AC-01..AC-29), fake models, local fixture sites; needs cain-pg
+cd server && uv run ruff check .
+cd web && pnpm exec tsc -b && pnpm exec vitest run
+cd e2e && pnpm install && pnpm exec playwright test   # browser e2e, a11y and screenshots against the real stack
+```
+
+Tests never call the internet or a real model. CI (`.github/workflows/ci.yml`) runs them and publishes
+`ghcr.io/dbirks/chinese-ai-news:main` on green main builds.
+
+## Configuration
+
+- Secrets and URLs: environment variables `CAIN_*` (see `.env.example` and `server/src/cain/config.py`).
+- Behaviour: `server/config/pipeline.toml`, re-read live by the worker. It sets the model per role, concurrency per
+  model (inkling ≤ 1), budgets, cadences, ranking and trend weights. See the `tune-pipeline` skill.
+- Sources: `server/config/sources.yaml`. See the `add-source` skill.
+- Prompts: `server/src/cain/prompts/<stage>.vN.md`, versioned; bump N to change one.
+
+## Deployment
+
+Production runs on the owner's home Kubernetes cluster through Flux (`~/dev/home-k8s/apps/chinese-ai-news/`), reachable
+only over the tailnet at `https://chinese-ai-news.beluga-wyvern.ts.net`. Green builds of `main` roll out automatically
+via Flux image automation. See [docs/RUNBOOK.md](docs/RUNBOOK.md) and the `deploy-home-k8s` skill.
