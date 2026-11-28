@@ -1,0 +1,22 @@
+# Synthetic fixture — invented history and numbers; clearly sample content.
+id: old-technical-essay
+source_type: independent_blog
+title: "示例长文：从零开始训练中文语言模型的十年回顾"
+published: "-130d"
+author: 示例作者
+language: zh-Hans
+segments:
+  - kind: h
+    text: "示例长文：从零开始训练中文语言模型的十年回顾"
+  - kind: p
+    text: "（这是一篇虚构的示例技术文章，成文于多年前，其中的数字与实验均为编造。）"
+  - kind: p
+    text: "十年前，中文分词器还是每篇论文必争的战场。我们当年用统计方法做子词切分，语料只有几个GB，词典却要人工校对三个月。"
+  - kind: p
+    text: "现在回看，注意力机制真正改变的不是某个模块，而是整个工程习惯：数据清洗、去重、污染检测这些枯燥环节，反而成了决定论文里那零点几个百分点的关键。"
+  - kind: p
+    text: "我们踩过的最大的坑是评测污染：训练集里混进了基准题目的变体，导致离线指标一路上涨、线上体验毫无变化。这篇文章把那套排查流程完整写了下来，供后来者参考。"
+  - kind: p
+    text: "另一条经验是：小模型的推理成本曲线比想象中陡峭，量化到四比特之后质量损失并不均匀，长文本和数学题最先崩掉。"
+  - kind: p
+    text: "（全文完。文中实验室、模型与数据均为虚构示例。）"

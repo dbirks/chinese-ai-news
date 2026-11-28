@@ -1,0 +1,20 @@
+# Synthetic fixture — every person, quote and claim below is invented sample content.
+id: interview-sample
+source_type: independent_blog
+title: "示例访谈：两位研究者谈中文大模型的路线之争"
+published: "-1d"
+author: 示例主持人
+language: zh-Hans
+segments:
+  - kind: h
+    text: "示例访谈：两位研究者谈中文大模型的路线之争"
+  - kind: p
+    text: "（本文为虚构的示例访谈，所有人物与言论均非真实。）主持人：今天我们请到两位虚构的研究者，聊聊中文大模型的现状与分歧。"
+  - kind: quote
+    text: "张明说：我认为开源路线才是长期的方向，闭源模型的领先会慢慢缩小；不过我必须承认，这一点目前还没有被充分证明。"
+  - kind: quote
+    text: "李华表示：我觉得恰恰相反，数据与工程能力才是关键，仅仅公开权重解决不了训练成本的问题。"
+  - kind: p
+    text: "主持人追问：那么两位对小团队的机会有何看法？张明回应说，工具链的成熟会让门槛继续下降。"
+  - kind: p
+    text: "（再次说明：以上为示例内容，不代表任何真实人物的观点。）"

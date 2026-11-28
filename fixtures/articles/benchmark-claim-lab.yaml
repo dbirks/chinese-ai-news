@@ -1,0 +1,18 @@
+# Synthetic fixture — a sample lab blog post making an unreproduced benchmark claim (AC-09).
+id: benchmark-claim-lab
+source_type: lab
+title: "示例实验室博客：我们的新模型 SampleOne 刷新中文基准记录"
+published: "-1d"
+author: 示例实验室
+language: zh-Hans
+segments:
+  - kind: h
+    text: "示例实验室博客：我们的新模型 SampleOne 刷新中文基准记录"
+  - kind: p
+    text: "（以下是虚构的示例博客。）示例实验室今天宣布发布新模型 SampleOne，并称其在三个主流中文基准上刷新了记录。"
+  - kind: p
+    text: "实验室表示，SampleOne 在内部评测中比上一代快 300%，推理成本下降一半；该数字尚未由任何第三方复现。"
+  - kind: p
+    text: "技术报告提到，模型使用了改进的数据混合与长上下文训练策略，评测细节将在后续版本公开。"
+  - kind: p
+    text: "（示例内容结束：SampleOne 与所有数字均为编造。）"

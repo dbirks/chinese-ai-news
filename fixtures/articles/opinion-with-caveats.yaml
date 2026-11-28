@@ -1,0 +1,18 @@
+# Synthetic fixture — a sample opinion piece with explicit caveats.
+id: opinion-with-caveats
+source_type: independent_blog
+title: "示例观点：我认为智能体距离真正落地还很远"
+published: "-2d"
+author: 示例作者
+language: zh-Hans
+segments:
+  - kind: h
+    text: "示例观点：我认为智能体距离真正落地还很远"
+  - kind: p
+    text: "（本文为虚构的示例评论文章。）笔者认为，眼下大多数智能体产品仍是演示性质的：把三次调用串成一条流水线，就敢宣称自主工作。"
+  - kind: p
+    text: "我并不是说这类探索没有价值，只是目前的公开评测还不足以支撑如此乐观的判断——绝大多数基准都在实验室环境里跑出来，而不是在脏数据里。"
+  - kind: p
+    text: "作者承认，自己的样本主要来自国内团队，可能不具代表性；但对可靠性与成本的忽视，是全行业共同的毛病。"
+  - kind: p
+    text: "所以我对未来三年保持谨慎：真正的落地会来，只是不会像发布会里说得那么快。"

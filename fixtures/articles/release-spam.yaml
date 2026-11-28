@@ -1,0 +1,14 @@
+# Synthetic fixture — an obvious sample ad / press-release spam.
+id: release-spam
+source_type: lab
+title: "示例推广：神码模型 V8.8.8 震撼上线，点击链接领优惠码"
+published: "-0d"
+author: 示例推广号
+language: zh-Hans
+segments:
+  - kind: p
+    text: "（示例广告内容，与任何真实产品无关。）震惊！神码模型 V8.8.8 全面震撼上线，全球第一，无人能敌！"
+  - kind: p
+    text: "立即点击链接下载客户端，输入优惠码 SAMPLE888 享受限时三折，仅剩最后 88 个名额！"
+  - kind: p
+    text: "转发本条推广并关注账号，还有抽奖活动，人人有机会赢取礼品卡，先到先得，错过再等一年。"

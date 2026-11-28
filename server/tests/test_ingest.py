@@ -1010,8 +1010,8 @@ def test_language_detection_boundaries():
 # ───────────────────────────── wiring / payload details ─────────────────────────────
 def test_pipeline_registry_loads_implemented_stages():
     loaded = registry.load_all()
-    assert {"poll_source", "extract"} <= set(loaded), loaded
-    assert "summarize" not in loaded  # later stages are simply absent, not broken
+    assert {"poll_source", "extract", "screen", "summarize", "review_summary"} <= set(loaded)
+    assert "translate" not in loaded  # later stages are simply absent, not broken
     assert {"poll_source", "extract"} <= set(runner.HANDLERS)
     # the list is append-only and every name is a real module or a known future stage
     assert registry.STAGE_MODULES[:2] == ("poll_source", "extract")

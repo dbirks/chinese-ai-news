@@ -1,0 +1,16 @@
+# Synthetic fixture — a traditional-Chinese sample post about open-source licensing.
+id: traditional-licence-post
+source_type: community
+title: "示例文章：關於開源模型授權的幾點想法"
+published: "-3d"
+author: 示例作者
+language: zh-Hant
+segments:
+  - kind: h
+    text: "示例文章：關於開源模型授權的幾點想法"
+  - kind: p
+    text: "（這是一篇虛構的繁體中文示例文章。）我認為，開放權重只是第一步，授權條款裡那些「不得用於危害」之类的模糊措辭，反而讓企業不敢把代碼用於生產。"
+  - kind: p
+    text: "對比 GitHub 上幾個常見的許可證會發現：越是大模型團隊，越喜歡加上一條自己解釋的例外條款，這讓合規成本居高不下。"
+  - kind: p
+    text: "我同意社区裡常見的那個觀點：与其抱怨監管模糊，不如把模型卡與使用條款寫得更具體；當然，這只是我的看法，未必適用於所有團隊。"
