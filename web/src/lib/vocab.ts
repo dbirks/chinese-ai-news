@@ -1,0 +1,228 @@
+// Saved vocabulary (SAVE-01/03/05): anonymous, browser-local, versioned.
+// Contract: docs/ARCHITECTURE.md §9 — key `cain.vocab.v1`, `cain:vocab` window event.
+// Reads never throw (a corrupt or newer/older document must not break the page); writes throw
+// VocabUnavailableError so the UI can say "saving isn't available here" instead of lying (AC-18).
+import { useCallback, useState, useSyncExternalStore } from 'react'
+
+export const VOCAB_STORAGE_KEY = 'cain.vocab.v1'
+export const VOCAB_EVENT = 'cain:vocab'
+export const VOCAB_VERSION = 1
+
+export const VOCAB_UNAVAILABLE_MESSAGE =
+  "Saving isn't available in this browser (private mode or storage blocked)."
+
+export interface VocabEntry {
+  saved_at: string
+  sense_id?: string
+  article_id?: string
+  surface?: string
+  pinyin?: string
+  english?: string
+}
+
+/** Saved item as handed back by `list()`: entry plus its canonical glossary id. */
+export interface SavedItem extends VocabEntry {
+  id: string
+}
+
+export interface SaveInput {
+  id: string
+  surface: string
+  pinyin: string
+  english: string
+  sense_id?: string | null
+  article_id?: string | null
+}
+
+export class VocabUnavailableError extends Error {
+  constructor(message = VOCAB_UNAVAILABLE_MESSAGE) {
+    super(message)
+    this.name = 'VocabUnavailableError'
+  }
+}
+
+interface VocabDoc {
+  version: number
+  entries: Record<string, VocabEntry>
+}
+
+function emptyDoc(): VocabDoc {
+  // A fresh object every time: `save`/`remove` mutate `doc.entries`, so a shared singleton would
+  // leak unsaved entries between reads (and between tests).
+  return { version: VOCAB_VERSION, entries: {} }
+}
+
+function storage(): Storage | null {
+  try {
+    const s = typeof window === 'undefined' ? null : window.localStorage
+    return s ?? null
+  } catch {
+    return null // access itself throws when cookies/storage are disabled
+  }
+}
+
+/** Probe write/remove: true only when we can actually persist (SAVE-03). */
+export function isAvailable(): boolean {
+  const s = storage()
+  if (!s) return false
+  const probe = 'cain.vocab.probe'
+  try {
+    s.setItem(probe, '1')
+    s.removeItem(probe)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function str(v: unknown): string | undefined {
+  return typeof v === 'string' && v.length > 0 ? v : undefined
+}
+
+function coerceEntry(raw: unknown): VocabEntry | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const saved_at = str(o.saved_at)
+  if (!saved_at) return null
+  const entry: VocabEntry = { saved_at }
+  for (const key of ['sense_id', 'article_id', 'surface', 'pinyin', 'english'] as const) {
+    const v = str(o[key])
+    if (v) entry[key] = v
+  }
+  return entry
+}
+
+function coerceDoc(raw: unknown): VocabDoc {
+  // Migration hook: any version we don't recognise keeps its entries when they are parseable,
+  // otherwise we start empty. Reading must never throw.
+  if (!raw || typeof raw !== 'object') return emptyDoc()
+  const o = raw as Record<string, unknown>
+  const source = o.entries
+  if (!source || typeof source !== 'object') return emptyDoc()
+  const entries: Record<string, VocabEntry> = {}
+  for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+    const entry = coerceEntry(value)
+    if (entry) entries[id] = entry
+  }
+  return { version: VOCAB_VERSION, entries }
+}
+
+/** Parse the stored document; tolerates missing, corrupt and foreign-version payloads. */
+export function read(): VocabDoc {
+  const s = storage()
+  if (!s) return emptyDoc()
+  let raw: string | null = null
+  try {
+    raw = s.getItem(VOCAB_STORAGE_KEY)
+  } catch {
+    return emptyDoc()
+  }
+  if (!raw) return emptyDoc()
+  try {
+    return coerceDoc(JSON.parse(raw))
+  } catch {
+    return emptyDoc()
+  }
+}
+
+function write(doc: VocabDoc): void {
+  const s = storage()
+  if (!s) throw new VocabUnavailableError()
+  try {
+    s.setItem(VOCAB_STORAGE_KEY, JSON.stringify({ version: VOCAB_VERSION, entries: doc.entries }))
+  } catch {
+    // quota exceeded, private mode, disabled storage — say so rather than pretend (AC-18)
+    throw new VocabUnavailableError()
+  }
+  emit()
+}
+
+function emit(): void {
+  try {
+    window.dispatchEvent(new Event(VOCAB_EVENT))
+  } catch {
+    /* no window (SSR): nothing to sync */
+  }
+}
+
+/** Saved items, newest first. */
+export function list(): SavedItem[] {
+  return Object.entries(read().entries)
+    .map(([id, entry]) => ({ id, ...entry }))
+    .sort((a, b) => (a.saved_at < b.saved_at ? 1 : a.saved_at > b.saved_at ? -1 : a.id < b.id ? -1 : 1))
+}
+
+export function isSaved(id: string): boolean {
+  if (!id) return false
+  return Object.prototype.hasOwnProperty.call(read().entries, id)
+}
+
+/** Idempotent: a repeated save keeps the original saved_at and only fills in metadata (SAVE-01). */
+export function save(input: SaveInput): void {
+  const doc = read()
+  const existing = doc.entries[input.id]
+  const entry: VocabEntry = existing ?? { saved_at: new Date().toISOString() }
+  const sense_id = str(input.sense_id)
+  const article_id = str(input.article_id)
+  const surface = str(input.surface)
+  const pinyin = str(input.pinyin)
+  const english = str(input.english)
+  if (sense_id) entry.sense_id = sense_id
+  if (article_id) entry.article_id = article_id
+  if (surface) entry.surface = surface
+  if (pinyin) entry.pinyin = pinyin
+  if (english) entry.english = english
+  doc.entries[input.id] = entry
+  write(doc)
+}
+
+export function remove(id: string): void {
+  const doc = read()
+  if (!(id in doc.entries)) return
+  delete doc.entries[id]
+  write(doc)
+}
+
+/** Re-render on our own changes (window event) and on other tabs' changes (storage event). */
+export function subscribe(fn: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === VOCAB_STORAGE_KEY) fn()
+  }
+  window.addEventListener(VOCAB_EVENT, fn)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    window.removeEventListener(VOCAB_EVENT, fn)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+export type SaveToggle = (entry?: SaveInput) => void
+
+/** [saved, toggle, errorMessage] — toggle() saves `entry` or removes it when already saved. */
+export function useSaved(id: string): [boolean, SaveToggle, string | null] {
+  // Snapshot is a primitive, so useSyncExternalStore caches it and re-syncs when `id` changes
+  // (one SaveWordButton that gets a different entry must not show the old saved state).
+  const snapshot = useCallback(() => isSaved(id), [id])
+  const saved = useSyncExternalStore(subscribe, snapshot, snapshot)
+  const [error, setError] = useState<string | null>(null)
+
+  const toggle = useCallback<SaveToggle>(
+    (entry) => {
+      try {
+        if (isSaved(id)) {
+          remove(id)
+        } else if (!entry) {
+          throw new Error('This card has no glossary entry to save.')
+        } else {
+          save(entry)
+        }
+        setError(null)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : VOCAB_UNAVAILABLE_MESSAGE)
+      }
+    },
+    [id],
+  )
+
+  return [saved, toggle, error]
+}

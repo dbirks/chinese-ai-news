@@ -1,0 +1,363 @@
+{
+  "id": "sample-2002",
+  "title_en": "Sample column: inside a sparse attention rewrite, and what its 内卷 talk means",
+  "title_zh": "示例专栏：一次稀疏注意力改写的内部，以及“内卷”说法的含义",
+  "source": {
+    "id": "example-lab-blog",
+    "name": "Example Lab Blog",
+    "name_zh": "示例实验室博客",
+    "source_type": "blog",
+    "homepage": "https://example.org/lab-blog"
+  },
+  "author": "Sample Author",
+  "forms": [
+    "interview",
+    "analysis"
+  ],
+  "section": "models_research",
+  "topics": [
+    "inference",
+    "attention",
+    "industry"
+  ],
+  "published_at": "2026-11-28T17:45:00Z",
+  "discovered_at": "2026-11-28T18:02:00Z",
+  "is_archival": false,
+  "teaser": [
+    "The sample lab says its sparse attention rewrite keeps two percent of the key/value cache resident.",
+    "It released the kernel as open source but kept the serving weights private."
+  ],
+  "mode": "full",
+  "original_url": "https://example.org/lab-blog/sparse-attention-sample-column",
+  "why_selected": "Sample fixture: a full-mode bilingual article with term, person, learning and summary annotations.",
+  "score": 0.88,
+  "dither_seed": 11,
+  "tldr": {
+    "input_scope": "full",
+    "claims": [
+      {
+        "text": "The sample lab released the kernel as open source but kept the serving weights private.",
+        "claim_type": "reported",
+        "speaker": "Example Lab blog post",
+        "segment_ids": [
+          "claim-1"
+        ]
+      },
+      {
+        "text": "The interviewee frames the sample inference market as competition that hurts everyone.",
+        "claim_type": "opinion",
+        "speaker": "Dr. Lin Yi (sample)",
+        "segment_ids": [
+          "claim-2"
+        ]
+      }
+    ],
+    "thesis": "Sample thesis: hardware bandwidth, not raw compute, now sets the pace for Chinese inference work.",
+    "caveats": [
+      "All numbers in this fixture are synthetic and come from Example Lab Blog sample content."
+    ]
+  },
+  "reading": {
+    "mode": "full",
+    "reason": "rights allow full republication of the sample fixture",
+    "segments": [
+      {
+        "id": "s1",
+        "kind": "paragraph",
+        "zh": "在一次示例采访中，示例实验室的林一博士把中国推理市场形容为纯粹的“内卷”：所有人追逐同一个基准，最后谁也没有得到好处。",
+        "en": "In a sample interview, Dr. Lin Yi of Example Lab described the Chinese inference market as pure 内卷: teams chasing the same benchmark until nobody gains anything."
+      },
+      {
+        "id": "s2",
+        "kind": "paragraph",
+        "zh": "在示例访谈记录里，他把限制说得很直白：瓶颈是显存带宽，而不是原始算力，演示集群仍然把大部分预算花在搬运键值缓存上。",
+        "en": "He put the constraint bluntly in the sample transcript: the bottleneck is memory bandwidth, not raw compute, and the demo cluster still spends most of its budget moving the key/value cache."
+      },
+      {
+        "id": "s3",
+        "kind": "paragraph",
+        "zh": "示例实验室给新集群取名叫“𠮷柜”，说是要一个看起来吉利的字，样品编号也从它开始。",
+        "en": "The sample lab named the new cluster after a rare character it calls lucky, and the fixture serial numbers start from it too."
+      },
+      {
+        "id": "s4",
+        "kind": "paragraph",
+        "zh": "两家示例合作方把这桩工作说成“出海”，也就是把整套系统卖给海外客户，第三家则说示例数字仍然全部来自国内。",
+        "en": "Two of the sample partners framed the work as 出海, shipping the stack to overseas customers, while a third said the sample numbers were still domestic."
+      },
+      {
+        "id": "s5",
+        "kind": "quote",
+        "zh": "“我们公开的是注意力算子，不是服务权重。”示例说明中这样写道，实验室后来把这句话标成了样例。",
+        "en": "“We published the attention kernel, not the serving weights,” the sample note reads, in a sentence the lab later marked as an example."
+      },
+      {
+        "id": "s6",
+        "kind": "paragraph",
+        "zh": "想要长版本的示例读者可以在来源处找到完整的访谈记录，包括本专栏没有收录的提问。",
+        "en": "Sample readers who want the long version can find the full fixture transcript at the source, including the questions this column left out."
+      }
+    ]
+  },
+  "annotations": [
+    {
+      "id": "ann_sample_1",
+      "segment_id": "s1",
+      "layer": "en",
+      "start": 96,
+      "end": 98,
+      "surface": "内卷",
+      "learning_only": false,
+      "uncertain": false,
+      "note": "Here the author uses the phrase for competitive pressure that lowers returns for every lab in the sample market, not for the anthropological sense.",
+      "glossary": {
+        "id": "gl_neijuan",
+        "simplified": "内卷",
+        "traditional": "內卷",
+        "pinyin": "nèijuǎn",
+        "category": "industry_slang",
+        "senses": [
+          {
+            "id": "gl_neijuan_s1",
+            "english": "excessive or self-defeating competition that nobody escapes",
+            "note": "in Chinese industry writing, competitive pressure that lowers returns for everyone",
+            "example_zh": "示例行业的内卷让大家都没钱赚。",
+            "example_en": "Sample-industry involution left everyone with thinner margins.",
+            "example_kind": "generated_example"
+          },
+          {
+            "id": "gl_neijuan_s2",
+            "english": "(anthropology) inward turning; involution in the academic sense",
+            "note": "rare outside translated theory texts",
+            "example_zh": null,
+            "example_en": null,
+            "example_kind": null
+          }
+        ],
+        "status": "approved",
+        "redirect_to": null
+      },
+      "entity": null,
+      "kind": "vocab"
+    },
+    {
+      "id": "ann_sample_2",
+      "segment_id": "s1",
+      "layer": "en",
+      "start": 23,
+      "end": 33,
+      "surface": "Dr. Lin Yi",
+      "learning_only": false,
+      "uncertain": false,
+      "note": null,
+      "glossary": null,
+      "entity": {
+        "id": null,
+        "kind": "person",
+        "name_en": "Dr. Lin Yi",
+        "name_zh": "林一",
+        "context_note": "Sample person card: quoted by the article as the Example Lab engineer who ran the sparse-attention demo; no verified identity beyond the article.",
+        "roles": [
+          {
+            "role": "named by the article as Example Lab inference engineer",
+            "org": "Example Lab (sample)",
+            "as_of": "2026-11-28",
+            "source_url": "https://example.org/lab-blog/sample-interview"
+          }
+        ],
+        "status": "unreviewed"
+      },
+      "kind": "person"
+    },
+    {
+      "id": "ann_sample_3",
+      "segment_id": "s3",
+      "layer": "zh",
+      "start": 13,
+      "end": 14,
+      "surface": "𠮷",
+      "learning_only": false,
+      "uncertain": false,
+      "note": "The naming joke only works because the character reads “lucky”; it is rare and outside the common-character tables.",
+      "glossary": {
+        "id": "gl_ji",
+        "simplified": "𠮷",
+        "traditional": null,
+        "pinyin": "jí",
+        "category": "language",
+        "senses": [
+          {
+            "id": "gl_ji_s1",
+            "english": "lucky / auspicious (rare variant character used in names)",
+            "note": "an astral-plane character: two UTF-16 code units, one code point",
+            "example_zh": "示例产品用“𠮷”字取名。",
+            "example_en": "The sample product took its name from this rare character.",
+            "example_kind": "sourced_quote"
+          }
+        ],
+        "status": "approved",
+        "redirect_to": null
+      },
+      "entity": null,
+      "kind": "term"
+    },
+    {
+      "id": "ann_sample_4",
+      "segment_id": "s4",
+      "layer": "en",
+      "start": 46,
+      "end": 48,
+      "surface": "出海",
+      "learning_only": true,
+      "uncertain": false,
+      "note": "Sample vocabulary: business Chinese for overseas expansion.",
+      "glossary": {
+        "id": "gl_chuhai",
+        "simplified": "出海",
+        "traditional": null,
+        "pinyin": "chūhǎi",
+        "category": "business",
+        "senses": [
+          {
+            "id": "gl_chuhai_s1",
+            "english": "going overseas; expanding a product or business into foreign markets",
+            "note": "literally “entering the sea”",
+            "example_zh": "示例公司把出海当成第二增长曲线。",
+            "example_en": "The sample company treated overseas expansion as its second curve.",
+            "example_kind": "generated_example"
+          }
+        ],
+        "status": "approved",
+        "redirect_to": null
+      },
+      "entity": null,
+      "kind": "vocab"
+    },
+    {
+      "id": "ann_sample_5",
+      "segment_id": "claim-1",
+      "layer": "summary",
+      "start": 38,
+      "end": 49,
+      "surface": "open source",
+      "learning_only": false,
+      "uncertain": true,
+      "note": "The TL;DR uses “open source” for a licence that withholds weights; in Chinese coverage 开源 often only means “weights are downloadable”.",
+      "glossary": {
+        "id": "gl_kaiyuan",
+        "simplified": "开源",
+        "traditional": "開源",
+        "pinyin": "kāiyuán",
+        "category": "technology",
+        "senses": [
+          {
+            "id": "gl_kaiyuan_s1",
+            "english": "open source: the licence and development model",
+            "note": null,
+            "example_zh": "示例项目把推理内核放在开源许可下发布。",
+            "example_en": "The sample project released the inference kernel under an open-source licence.",
+            "example_kind": "generated_example"
+          },
+          {
+            "id": "gl_kaiyuan_s2",
+            "english": "in Chinese AI press, often only “weights are downloadable”",
+            "note": "contested: vendors may publish weights without an OSI licence",
+            "example_zh": null,
+            "example_en": null,
+            "example_kind": null
+          }
+        ],
+        "status": "approved",
+        "redirect_to": null
+      },
+      "entity": null,
+      "kind": "contested"
+    }
+  ],
+  "entities": [
+    {
+      "id": null,
+      "kind": "person",
+      "name_en": "Dr. Lin Yi",
+      "name_zh": "林一",
+      "context_note": "Sample person card: quoted by the article as the Example Lab engineer who ran the sparse-attention demo; no verified identity beyond the article.",
+      "roles": [
+        {
+          "role": "named by the article as Example Lab inference engineer",
+          "org": "Example Lab (sample)",
+          "as_of": "2026-11-28",
+          "source_url": "https://example.org/lab-blog/sample-interview"
+        }
+      ],
+      "status": "unreviewed"
+    },
+    {
+      "id": "ent_example_lab",
+      "kind": "organization",
+      "name_en": "Example Lab",
+      "name_zh": "示例实验室",
+      "context_note": "Sample organisation that ran the fixture benchmark cited throughout this column.",
+      "roles": [
+        {
+          "role": "publisher of the sample benchmark",
+          "org": null,
+          "as_of": "2026-11-20",
+          "source_url": null
+        }
+      ],
+      "status": "reviewed"
+    }
+  ],
+  "provenance": {
+    "summary": {
+      "version": 3,
+      "run": {
+        "stage": "summary",
+        "provider": "llm_collective",
+        "requested_model": "sample-summariser@1",
+        "resolved_model": "sample-summariser@1.3",
+        "started_at": "2026-11-28T18:10:00Z",
+        "completed_at": "2026-11-28T18:11:00Z",
+        "prompt_id": "sum_v3"
+      },
+      "review": {
+        "result": "passed",
+        "reviewer_kind": "model",
+        "reviewer": "sample-verifier@1",
+        "independent": true,
+        "scope": "claims",
+        "completed_at": "2026-11-28T18:12:00Z",
+        "minor_findings": 0
+      }
+    },
+    "translation": {
+      "version": 2,
+      "source_revision": 7,
+      "scope": "full",
+      "run": {
+        "stage": "translate",
+        "provider": "llm_collective",
+        "requested_model": "sample-translator@2",
+        "resolved_model": "sample-translator@2.1",
+        "started_at": "2026-11-28T18:13:00Z",
+        "completed_at": "2026-11-28T18:15:00Z",
+        "prompt_id": "tr_v2"
+      },
+      "review": {
+        "result": "passed_minor",
+        "reviewer_kind": "model",
+        "reviewer": "sample-verifier@1",
+        "independent": false,
+        "scope": "full",
+        "completed_at": "2026-11-28T18:16:00Z",
+        "minor_findings": 2
+      },
+      "status": "complete"
+    },
+    "source_published_at": "2026-11-28T17:45:00Z",
+    "discovered_at": "2026-11-28T18:02:00Z",
+    "last_updated_at": "2026-11-28T18:16:30Z"
+  },
+  "corrections": [],
+  "related": []
+}

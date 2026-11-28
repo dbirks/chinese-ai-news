@@ -1,0 +1,425 @@
+// Context card that opens from an annotation trigger (ANN-03/04/06, AC-13).
+// Desktop ≥700px: anchored popover (aria-modal=false). Phone <700px: bottom sheet (aria-modal=true).
+// Exactly one card may be open at a time — `AnnotationCardProvider` holds the open id and trigger.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
+import type { Annotation, EntityCard, GlossaryEntry } from '../../api/types'
+import { SaveWordButton } from './SaveWordButton'
+import styles from './annotations.module.css'
+
+/**
+ * ARCHITECTURE §8's `Annotation` has no `sense_id`, but the storage layer does
+ * (`annotation_occurrences.sense_id`). We read it when present to pick the "used here" sense and
+ * fall back to the first sense otherwise. The published contract should expose it.
+ */
+export type AnnotationWithSense = Annotation & { sense_id?: string | null }
+
+export const IS_PHONE_QUERY = '(max-width: 699.98px)'
+
+function subscribePhone(fn: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const mq = window.matchMedia(IS_PHONE_QUERY)
+  mq.addEventListener('change', fn)
+  return () => mq.removeEventListener('change', fn)
+}
+
+function readPhone(): boolean {
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia(IS_PHONE_QUERY).matches
+    : window.innerWidth < 700
+}
+
+/** <700px: the card becomes a modal bottom sheet instead of a popover (NFR-02). */
+export function useIsPhone(): boolean {
+  return useSyncExternalStore(subscribePhone, readPhone, () => false)
+}
+
+// ── one-card-at-a-time provider ────────────────────────────────────────────
+
+interface OpenState {
+  openId: string | null
+  /** Trigger that opened the card; focus returns to it on close (ANN-06). */
+  triggerEl: HTMLElement | null
+}
+
+const IDLE: OpenState = { openId: null, triggerEl: null }
+
+interface CardsApi extends OpenState {
+  /** `id` null closes. `el` is the trigger that opened it. */
+  setOpen: (id: string | null, el?: HTMLElement | null) => void
+}
+
+const CardsContext = createContext<CardsApi | null>(null)
+
+// Fallback store: used when a component tree forgot to mount the provider, so several
+// AnnotatedText instances still share one open card instead of each opening their own.
+let fallbackState: OpenState = IDLE
+const fallbackListeners = new Set<() => void>()
+
+function subscribeFallback(fn: () => void): () => void {
+  fallbackListeners.add(fn)
+  return () => {
+    fallbackListeners.delete(fn)
+  }
+}
+
+function readFallback(): OpenState {
+  return fallbackState
+}
+
+export function AnnotationCardProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<OpenState>(IDLE)
+  const setOpen = useCallback((id: string | null, el?: HTMLElement | null) => {
+    setState(id ? { openId: id, triggerEl: el ?? null } : IDLE)
+  }, [])
+  const value = useMemo<CardsApi>(() => ({ ...state, setOpen }), [state, setOpen])
+  return <CardsContext.Provider value={value}>{children}</CardsContext.Provider>
+}
+
+export function useAnnotationCards(): CardsApi {
+  const ctx = useContext(CardsContext)
+  const state = useSyncExternalStore(subscribeFallback, readFallback, readFallback)
+  const openFallback = useCallback((id: string | null, el?: HTMLElement | null) => {
+    fallbackState = id ? { openId: id, triggerEl: el ?? null } : IDLE
+    fallbackListeners.forEach((fn) => fn())
+  }, [])
+  const fallbackApi = useMemo<CardsApi>(() => ({ ...state, setOpen: openFallback }), [state, openFallback])
+  return ctx ?? fallbackApi
+}
+
+// ── the card ───────────────────────────────────────────────────────────────
+
+export interface ContextCardProps {
+  annotation: AnnotationWithSense
+  /** Element that opened the card: the popover anchors to it and focus returns to it. */
+  triggerEl: HTMLElement | null
+  articleId?: string
+  onClose: () => void
+}
+
+const CARD_WIDTH = 340
+const GAP = 6
+const EDGE = 8
+
+export function cardIdFor(annotationId: string): string {
+  return `cain-card-${annotationId}`
+}
+
+export function headingIdFor(annotationId: string): string {
+  return `cain-card-heading-${annotationId}`
+}
+
+export function ContextCard({ annotation, triggerEl, articleId, onClose }: ContextCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const isPhone = useIsPhone()
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+
+  // Anchor below the trigger, flip above when the viewport is too short, clamp horizontally (NFR-02).
+  useLayoutEffect(() => {
+    if (isPhone || !triggerEl) return
+    const place = () => {
+      const rect = triggerEl.getBoundingClientRect()
+      const vh = window.innerHeight
+      const vw = window.innerWidth
+      const h = cardRef.current?.offsetHeight || 240
+      const fitsBelow = rect.bottom + GAP + h <= vh
+      const fitsAbove = rect.top - GAP - h >= 0
+      const y = !fitsBelow && fitsAbove ? rect.top - GAP - h : Math.max(GAP, rect.bottom + GAP)
+      const x = Math.min(Math.max(rect.left, EDGE), Math.max(EDGE, vw - CARD_WIDTH - EDGE))
+      setPos({ top: y + window.scrollY, left: x + window.scrollX })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [isPhone, triggerEl, annotation.id])
+
+  // Focus the heading on open and hand focus back to the trigger on close — without scrolling (ANN-06).
+  useEffect(() => {
+    const openedFrom = document.activeElement as HTMLElement | null
+    headingRef.current?.focus({ preventScroll: true })
+    return () => {
+      const target = triggerEl?.isConnected ? triggerEl : openedFrom?.isConnected ? openedFrom : null
+      target?.focus?.({ preventScroll: true })
+    }
+  }, [triggerEl])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (cardRef.current?.contains(target) || triggerEl?.contains(target)) return
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [onClose, triggerEl])
+
+  // The sheet is modal, so Tab stays inside it; the popover deliberately does not trap.
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!isPhone || event.key !== 'Tab') return
+    const focusables = cardRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')
+    if (!focusables || focusables.length === 0) return
+    const list = Array.from(focusables)
+    const first = list[0]
+    const last = list[list.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === cardRef.current)) {
+      event.preventDefault()
+      last.focus({ preventScroll: true })
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault()
+      first.focus({ preventScroll: true })
+    }
+  }
+
+  const headingId = headingIdFor(annotation.id)
+  return createPortal(
+    <>
+      {isPhone && <div className={styles.backdrop} data-testid="card-backdrop" onClick={onClose} />}
+      <div
+        ref={cardRef}
+        id={cardIdFor(annotation.id)}
+        role="dialog"
+        aria-modal={isPhone ? 'true' : 'false'}
+        aria-labelledby={headingId}
+        data-testid="context-card"
+        data-kind={annotation.kind}
+        data-layer={annotation.layer}
+        className={`${styles.card} ${isPhone ? styles.sheet : styles.popover}`}
+        style={isPhone ? undefined : pos ? { top: pos.top, left: pos.left, width: CARD_WIDTH } : { width: CARD_WIDTH }}
+        onKeyDown={onKeyDown}
+      >
+        {isPhone && <span className={styles.handle} aria-hidden="true" />}
+        <div className={styles.header}>
+          <CardHeading annotation={annotation} headingRef={headingRef} headingId={headingId} />
+          <button
+            type="button"
+            className={styles.close}
+            onClick={onClose}
+            aria-label="Close"
+            data-testid="card-close"
+          >
+            ×
+          </button>
+        </div>
+        <CardBody annotation={annotation} articleId={articleId} />
+      </div>
+    </>,
+    document.body,
+  )
+}
+
+function CardHeading({
+  annotation,
+  headingRef,
+  headingId,
+}: {
+  annotation: AnnotationWithSense
+  headingRef: RefObject<HTMLHeadingElement | null>
+  headingId: string
+}) {
+  const entry = annotation.glossary
+  const entity = annotation.entity
+  const text = entry?.simplified ?? entity?.name_zh ?? entity?.name_en ?? annotation.surface
+  const lang = entry || entity?.name_zh ? 'zh-Hans' : undefined
+  return (
+    <h2 ref={headingRef} id={headingId} tabIndex={-1} className={styles.headword} lang={lang}>
+      {text}
+      {entry?.traditional && entry.traditional !== entry.simplified && (
+        <span className={styles.traditional} lang="zh-Hant">
+          {' '}
+          {entry.traditional}
+        </span>
+      )}
+    </h2>
+  )
+}
+
+function CardBody({ annotation, articleId }: { annotation: AnnotationWithSense; articleId?: string }) {
+  if (annotation.entity) return <EntityBody entity={annotation.entity} annotation={annotation} />
+  if (annotation.glossary) return <GlossaryBody entry={annotation.glossary} annotation={annotation} articleId={articleId} />
+  return (
+    <div className={styles.body}>
+      {annotation.note ? (
+        <>
+          <p className={styles.label}>
+            Context <span className={styles.tag}>generated note</span>
+          </p>
+          <p className={styles.note}>{annotation.note}</p>
+        </>
+      ) : (
+        <p className={styles.note}>No context is available for “{annotation.surface}” in this article yet.</p>
+      )}
+      {annotation.uncertain && <p className={styles.uncertain}>Sense uncertain in this context.</p>}
+    </div>
+  )
+}
+
+function GlossaryBody({
+  entry,
+  annotation,
+  articleId,
+}: {
+  entry: GlossaryEntry
+  annotation: AnnotationWithSense
+  articleId?: string
+}) {
+  const usedId = pickUsedSenseId(entry, annotation.sense_id)
+  const senses = useMemo(() => orderSenses(entry.senses, usedId), [entry.senses, usedId])
+  const used = entry.senses.find((s) => s.id === usedId) ?? null
+  const example = used?.example_zh ? used : entry.senses.find((s) => s.example_zh) ?? null
+  const meaning = used?.english ?? entry.senses[0]?.english ?? ''
+
+  return (
+    <div className={styles.body}>
+      {entry.pinyin && <p className={styles.pinyin}>{entry.pinyin}</p>}
+
+      {annotation.note && (
+        <section className={styles.block}>
+          <p className={styles.label}>
+            In this article <span className={styles.tag}>generated note</span>
+          </p>
+          <p className={styles.note}>{annotation.note}</p>
+        </section>
+      )}
+      {annotation.uncertain && <p className={styles.uncertain}>Sense uncertain in this context.</p>}
+
+      <section className={styles.block}>
+        <p className={styles.label}>Senses</p>
+        <ul className={styles.senses}>
+          {senses.map((sense) => (
+            <li key={sense.id} className={sense.id === usedId ? styles.senseUsed : undefined}>
+              <span>{sense.english}</span>
+              {sense.id === usedId && <span className={styles.usedTag}>used here</span>}
+              {sense.note && <span className={styles.senseNote}> — {sense.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {example?.example_zh && (
+        <section className={styles.block}>
+          <p className={styles.label}>
+            {example.example_kind === 'sourced_quote' ? 'Quoted from source' : 'Example (generated)'}
+          </p>
+          <p className={styles.exampleZh} lang="zh-Hans">
+            {example.example_zh}
+          </p>
+          {example.example_en && <p className={styles.exampleEn}>{example.example_en}</p>}
+        </section>
+      )}
+
+      <SaveWordButton
+        entry={entry}
+        senseId={usedId}
+        articleId={articleId}
+        surface={annotation.surface}
+        english={meaning}
+      />
+
+      <Link to={`/glossary/${entry.id}`} className={styles.more} data-testid="card-glossary-link">
+        Open in glossary →
+      </Link>
+    </div>
+  )
+}
+
+function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: AnnotationWithSense }) {
+  const roles = entity.roles ?? []
+  return (
+    <div className={styles.body}>
+      {entity.name_en && entity.name_zh && <p className={styles.entityAlt}>{entity.name_en}</p>}
+
+      {entity.context_note ? (
+        <section className={styles.block}>
+          <p className={styles.label}>
+            In this article <span className={styles.tag}>generated note</span>
+          </p>
+          <p className={styles.note}>{entity.context_note}</p>
+        </section>
+      ) : annotation.note ? (
+        <section className={styles.block}>
+          <p className={styles.label}>
+            Context <span className={styles.tag}>generated note</span>
+          </p>
+          <p className={styles.note}>{annotation.note}</p>
+        </section>
+      ) : null}
+
+      {roles.length > 0 && (
+        <section className={styles.block}>
+          <p className={styles.label}>Public roles</p>
+          <ul className={styles.roles}>
+            {roles.map((role, index) => (
+              <li key={`${role.role}-${index}`}>
+                <span className={styles.roleName}>{role.role}</span>
+                {role.org ? <span className={styles.roleOrg}>{` · ${role.org}`}</span> : null}
+                {role.as_of ? <span className={styles.roleAsOf}>{` (as of ${role.as_of})`}</span> : null}
+                {role.source_url ? (
+                  <>
+                    {' '}
+                    <a className={styles.sourceLink} href={role.source_url} target="_blank" rel="noopener noreferrer">
+                      source
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {entity.status !== 'reviewed' && <p className={styles.warn}>Profile not yet reviewed.</p>}
+      {entity.id === null && (
+        <p className={styles.warn}>We haven’t confirmed who this is beyond what the article says.</p>
+      )}
+      {entity.id !== null && (
+        <Link to={`/people/${entity.id}`} className={styles.more} data-testid="card-person-link">
+          Full profile →
+        </Link>
+      )}
+    </div>
+  )
+}
+
+/** Prefer the annotation's own sense; a contract gap means the first sense is the contextual default. */
+export function pickUsedSenseId(entry: GlossaryEntry, senseId?: string | null): string | null {
+  if (senseId && entry.senses.some((s) => s.id === senseId)) return senseId
+  return entry.senses[0]?.id ?? null
+}
+
+export function orderSenses(senses: GlossaryEntry['senses'], usedId: string | null) {
+  if (!usedId) return senses
+  const used = senses.filter((s) => s.id === usedId)
+  const rest = senses.filter((s) => s.id !== usedId)
+  return [...used, ...rest]
+}

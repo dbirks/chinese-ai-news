@@ -166,7 +166,7 @@ interface Page<T> { items: T[]; next_cursor: string | null }
 interface GlossaryEntry { id: string; simplified: string; traditional: string | null; pinyin: string; category: string
   senses: { id: string; english: string; note: string | null; example_zh: string | null; example_en: string | null; example_kind: string | null }[]
   status: 'approved'|'retired'; redirect_to: string | null }
-interface Annotation { id: string; segment_id: string; layer: 'en'|'zh'|'summary'; start: number; end: number; surface: string
+interface Annotation { id: string; sense_id: string | null; segment_id: string; layer: 'en'|'zh'|'summary'; start: number; end: number; surface: string
   kind: 'term'|'vocab'|'cultural'|'person'|'organization'|'contested'; learning_only: boolean; uncertain: boolean
   note: string | null; glossary: GlossaryEntry | null; entity: EntityCard | null }
 interface EntityCard { id: string | null; kind: string; name_en: string | null; name_zh: string | null

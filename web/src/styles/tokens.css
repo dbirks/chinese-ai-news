@@ -28,8 +28,8 @@
   --font-serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, monospace;
-  --font-zh-serif: "Noto Serif SC", "Source Serif 4", serif;
-  --font-zh-sans: "Noto Sans SC", "IBM Plex Sans", sans-serif;
+  --font-zh-serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Source Serif 4", serif;
+  --font-zh-sans: "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "IBM Plex Sans", sans-serif;
 
   /* type scale (desktop; pages may step down under --bp-md) */
   --fs-masthead: 30px;
