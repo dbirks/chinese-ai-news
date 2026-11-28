@@ -81,13 +81,13 @@ max_items = 8
 order = ["models_research", "voices", "open_source", "industry_society"]
 
 [stage_priority]
-# Added to a job's priority when it is enqueued. Later stages first, so an article that has started
+# Added to a job's priority when it is enqueued (source priorities are 0..100, so boosts step by >100). Later stages first, so an article that has started
 # is finished (and published) before new items take the shared model slots.
-publish = 60
-annotate = 50
-review_translation = 45
-translate = 40
-review_summary = 35
-summarize = 30
-screen = 10
-extract = 5
+publish = 600
+annotate = 500
+review_translation = 450
+translate = 400
+review_summary = 350
+summarize = 300
+screen = 100
+extract = 50
