@@ -1,0 +1,34 @@
+# Local stack: Postgres + API (serves built SPA) + worker. `docker compose up --build`
+# Requires .env with CAIN_LLM_API_KEY (see .env.example). Set CAIN_LLM_PROVIDER=fake for an offline demo.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: cain
+      POSTGRES_PASSWORD: cain
+      POSTGRES_DB: cain
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cain"]
+      interval: 5s
+      retries: 20
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile }
+    command: ["cain", "bootstrap"]
+    env_file: [.env]
+    environment: { CAIN_DATABASE_URL: "postgresql://cain:cain@db:5432/cain" }
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile }
+    env_file: [.env]
+    environment: { CAIN_DATABASE_URL: "postgresql://cain:cain@db:5432/cain" }
+    ports: ["127.0.0.1:8080:8000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  worker:
+    build: { context: ., dockerfile: deploy/Dockerfile }
+    command: ["cain", "worker"]
+    env_file: [.env]
+    environment: { CAIN_DATABASE_URL: "postgresql://cain:cain@db:5432/cain" }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+volumes:
+  pgdata: {}
