@@ -19,7 +19,7 @@ trend_synthesis = "flash"
 
 [concurrency]
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
-"model:flash" = 2
+"model:flash" = 1
 "model:inkling" = 1
 # Max simultaneous fetches per host, and total fetch jobs.
 per_host = 1
@@ -79,3 +79,15 @@ max_items = 8
 [sections]
 # Home columns, in order. key → display name / colour token.
 order = ["models_research", "voices", "open_source", "industry_society"]
+
+[stage_priority]
+# Added to a job's priority when it is enqueued. Later stages first, so an article that has started
+# is finished (and published) before new items take the shared model slots.
+publish = 60
+annotate = 50
+review_translation = 45
+translate = 40
+review_summary = 35
+summarize = 30
+screen = 10
+extract = 5

@@ -82,7 +82,12 @@ def enqueue(
     max_attempts: int = 5,
     depends_on: list[int] | None = None,
 ) -> int | None:
-    """Insert a queued job; returns its id, or None when ``key`` already exists (PIPE-02)."""
+    """Insert a queued job; returns its id, or None when ``key`` already exists (PIPE-02).
+
+    The stored priority is ``priority`` plus the stage boost from ``[stage_priority]`` in
+    pipeline.toml, so later pipeline stages drain before new items start (finish articles first).
+    """
+    priority = priority + _stage_boost(kind)
     with db.conn() as c:
         row = c.execute(
             """
@@ -104,6 +109,15 @@ def enqueue(
             ),
         ).fetchone()
     return int(row["id"]) if row else None
+
+
+def _stage_boost(kind: str) -> int:
+    try:
+        from cain.config import pipeline_config
+
+        return int(pipeline_config().get("stage_priority", {}).get(kind, 0))
+    except Exception:  # noqa: BLE001 — missing/invalid config must never block enqueueing
+        return 0
 
 
 # Ready = queued, due, right kind, and every dependency already succeeded (missing dep id → blocked).
