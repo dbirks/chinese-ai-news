@@ -106,6 +106,31 @@ def _dispatcher_loop(stop: threading.Event) -> None:
 
 
 @app.command()
+def _wait_for_schema(timeout_s: float = 600) -> None:
+    """Block until the database is reachable and `cain bootstrap` has applied the schema.
+
+    In Kubernetes the API pod's init container migrates; the worker may start first.
+    """
+    import time
+
+    import psycopg
+
+    from cain.config import settings
+
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            with psycopg.connect(settings().database_url, connect_timeout=5) as c:
+                if c.execute("SELECT to_regclass('public.jobs')").fetchone()[0] is not None:
+                    return
+        except psycopg.Error:
+            pass
+        if time.monotonic() > deadline:
+            raise SystemExit("cain worker: database schema not ready (run `cain bootstrap`)")
+        sys.stderr.write("cain worker: waiting for database schema...\n")
+        time.sleep(5)
+
+
 def worker(threads: int = typer.Option(0, "--threads", help="0 = pipeline.toml worker_threads"),
            as_json: bool = typer.Option(False, "--json")) -> None:
     """Run the job worker (dispatcher thread + N runner threads)."""
@@ -118,6 +143,7 @@ def worker(threads: int = typer.Option(0, "--threads", help="0 = pipeline.toml w
     except ImportError:
         sys.stderr.write("cain worker: cain.pipeline.registry unavailable; no stage handlers loaded\n")
 
+    _wait_for_schema()
     if threads <= 0:
         threads = int((pipeline_config().get("concurrency", {}) or {}).get("worker_threads", 4))
     worker_id = settings().worker_id or f"{socket.gethostname()}-{os.getpid()}"
