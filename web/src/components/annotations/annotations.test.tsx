@@ -114,6 +114,7 @@ describe('code point spans (ANN-02/08, AC-14)', () => {
       uncertain: false,
       note: null,
       glossary: null,
+      sense_id: null,
       entity: null,
     }
     const long = { ...base, id: 'ann_long', surface: '示例实验', start: 0, end: 4 }
