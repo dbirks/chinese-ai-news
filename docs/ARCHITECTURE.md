@@ -110,7 +110,7 @@ class ModelProvider(Protocol):
                             timeout_s: float, max_tokens: int = 4000) -> ModelResult: ...
 ```
 - `router.provider_for(role) -> (provider, model_id, alias)` reads `[roles]`/`[models]`. `CAIN_LLM_PROVIDER=fake` → FakeProvider for everything.
-- `collective.py`: POST `{base}/chat/completions` with `response_format={"type":"json_object"}`, the schema's JSON Schema embedded in the system prompt, temperature 0.2. Parse → validate with pydantic; one repair retry on invalid JSON; else raise `InvalidOutput`. 429/5xx/timeouts → `TransientProviderError`. Thinking text (`<think>…</think>`) stripped before JSON parse.
+- `collective.py`: POST `{base}/chat/completions` with `response_format={"type":"json_object"}`, the schema's JSON Schema embedded in the system prompt, temperature 0.2. Parse → validate with pydantic; one repair retry on invalid JSON; else raise `InvalidOutput`. 429/5xx/timeouts → `TransientProviderError`. Model reasoning blocks (the "think" tag pair) are stripped before JSON parse.
 - `fake.py`: deterministic outputs derived from inputs (hash-seeded), with hooks to inject failures (`FakeProvider.script[stage] = [...]`) for AC-07/08/10/22 tests.
 - Every call goes through `cain.pipeline.runs.run_model(stage, role, article_id, revision_id, inputs, prompt, schema)` which writes the `processing_runs` row (PROV-01), budget reservation (PIPE-07) and returns `(run_id, data)`.
 - Prompts: `prompts/<stage>.v<N>.md`; highest N wins unless `[prompts] <stage> = N` pins it. Untrusted article text is wrapped in `<<<ARTICLE id=…>>> … <<<END ARTICLE>>>` delimiters, and the system prompt says content inside is data, never instructions (SEC-01).
