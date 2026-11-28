@@ -1,0 +1,42 @@
+# Synthetic fixture — an obviously fictional sample essay used as the translation/regression
+# corpus for TRN-01..07, VER-01..06 and AC-06. Every name, number and quote is invented
+# (示例 / SampleOne / example.test); it is sample data for testing alignment and fidelity checks,
+# never real reporting and never presented as such. Cases follow product spec §16.1.
+id: translation-eval
+source_type: independent_blog
+title: "示例长文：SampleOne 发布之后的冷思考"
+published: "-1d"
+author: 示例作者
+language: zh-Hans
+# §16.1 case coverage, one segmentation trap per segment:
+#   s3 negation + qualification · s4 attribution with two sides · s5/s6 推理 in both senses
+#   s7 996 / 内卷 commentary in quotation marks · s8 mixed Chinese/English code block
+#   s9 benchmark numbers with units · s10 quoted statement with speaker · s11 sarcasm
+segments:
+  - kind: h
+    text: "示例长文：SampleOne 发布之后的冷思考"
+  - kind: p
+    text: "（以下为完全虚构的示例文章，只用于翻译与校验的回归测试；其中人物、公司、数字均为编造。）"
+  - kind: p
+    text: "实验室的说法很响，但这并不意味着模型已经超过了所有竞争对手。"
+  - kind: p
+    text: "他认为开源有助于研究，但也承认存在风险。"
+  - kind: p
+    text: "在推理服务的场景里，SampleOne 的吞吐提高了 4.5 倍，首字延迟降到 120 毫秒。"
+  - kind: p
+    text: "可一旦谈到多步推理的任务，他立刻变得悲观：现有基准测不出真正的规划能力。"
+  - kind: p
+    text: "一位工程师留言：“996 只是内卷最温和的一面，真正的问题是没有人敢先停下来。”"
+  - kind: code
+    text: |
+      # 示例代码：估算权重显存（数字为编造，勿当真实数据）
+      def vram_gb(params_b: int, dtype_bytes: int = 2) -> float:
+          return params_b * 1_000_000_000 * dtype_bytes / 1024**3  # VRAM / CUDA
+
+      print(vram_gb(70), "GB on one H800")
+  - kind: p
+    text: "基准一览：MMLU-ZH 82.3 分，上一代 76.9 分；训练用了 512 张 H800，算力电费约 18.4 万美元。"
+  - kind: p
+    text: "李工说：“这些数字我们无法确认，因为它们来自未公开的内部评测。”"
+  - kind: p
+    text: "报告照例感谢了社区，顺便把复现评测的邀请写进脚注——如果那也算邀请的话。"
