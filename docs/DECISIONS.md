@@ -9,13 +9,16 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-003 | accepted | Contextual term/name triggers, optional Mandarin highlights, saved vocabulary. |
 | D-004 | accepted | TL;DR for readers and trending inputs; translation and verification model/timestamps visible. |
 | D-005 | accepted | Continuous curation with periodic polling; visual design owned by separate agent. |
-| D-006 | proposed | Next.js, TypeScript, Python, PostgreSQL, Docker Compose; validate before scaffolding. |
+| D-006 | superseded | Replaced by ADR 0001 (Vite/React SPA + Python uv API/worker + PostgreSQL), owner decision 2026-11-28. |
 | D-007 | proposed | Anonymous reading, browser-local saved vocabulary; sync and accounts later. |
 | D-008 | proposed | Hourly high-priority polling/trend refresh, daily featured term, 20–30 initial candidates. |
 | D-009 | proposed | Independent configurable model roles, evaluate fidelity and costs before selecting providers. |
 | D-010 | proposed | Rights-aware summary/link default; full bilingual publication only where appropriately authorized. |
 | D-011 | proposed | Automated low-risk curation with human override and quarantine of problematic outputs. |
-| D-012 | proposed | Private repo planning baseline on main; no deployment yet. |
+| D-012 | accepted | Private repo on main; deployed tailnet-only on the owner's home k8s (Flux) — owner decision 2026-11-28. |
+| D-013 | accepted | Queue in Postgres with resource buckets (ADR 0002). |
+| D-014 | accepted | Models: Collective flash-next + inkling-2-mini only; author/reviewer split (ADR 0003). |
+| D-015 | accepted | Live sources summary/link-only by default (ADR 0004). |
 
 ## Open decisions
 
