@@ -138,7 +138,8 @@
         "redirect_to": null
       },
       "entity": null,
-      "kind": "vocab"
+      "kind": "vocab",
+      "sense_id": null
     },
     {
       "id": "ann_sample_2",
@@ -167,7 +168,8 @@
         ],
         "status": "unreviewed"
       },
-      "kind": "person"
+      "kind": "person",
+      "sense_id": null
     },
     {
       "id": "ann_sample_3",
@@ -199,7 +201,8 @@
         "redirect_to": null
       },
       "entity": null,
-      "kind": "term"
+      "kind": "term",
+      "sense_id": null
     },
     {
       "id": "ann_sample_4",
@@ -231,7 +234,8 @@
         "redirect_to": null
       },
       "entity": null,
-      "kind": "vocab"
+      "kind": "vocab",
+      "sense_id": null
     },
     {
       "id": "ann_sample_5",
@@ -271,7 +275,8 @@
         "redirect_to": null
       },
       "entity": null,
-      "kind": "contested"
+      "kind": "contested",
+      "sense_id": null
     }
   ],
   "entities": [
