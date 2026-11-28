@@ -43,3 +43,13 @@ def clean_db(test_database):
         if rows:
             c.execute("TRUNCATE " + ", ".join(f'"{r["tablename"]}"' for r in rows) + " RESTART IDENTITY CASCADE")
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_robots_cache():
+    """robots.txt answers are cached per origin; tests reuse local ports, so start every test clean."""
+    from cain.fetch import robots
+
+    robots.reset()
+    yield
+    robots.reset()
