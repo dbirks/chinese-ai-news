@@ -1,0 +1,733 @@
+# Reviewed Mandarin AI & tech glossary seed entries.
+# Categories: technical | vocab | cultural | idiom
+# All examples below are synthetic learning examples (example_kind: generated_example).
+
+entries:
+  # ── Canonical seed entries (spec §9.4) ──────────────────────────────
+  - simplified: 人工智能
+    pinyin: réngōng zhìnéng
+    category: technical
+    senses:
+      - english: Artificial intelligence (AI)
+        example_zh: 人工智能正在改变软件开发的流程。
+        example_en: Artificial intelligence is changing software development workflows.
+        example_kind: generated_example
+
+  - simplified: 大模型
+    pinyin: dà móxíng
+    category: technical
+    senses:
+      - english: Large-scale AI model; foundation model
+        note: Often used in Chinese tech media as shorthand for large language or multimodal models.
+        example_zh: 这家实验室发布了一个新的开源大模型。
+        example_en: This lab released a new open-source large model.
+        example_kind: generated_example
+
+  - simplified: 大语言模型
+    traditional: 大語言模型
+    pinyin: dà yǔyán móxíng
+    category: technical
+    senses:
+      - english: Large language model (LLM)
+        example_zh: 我们讨论大语言模型的推理和算力需求。
+        example_en: We are discussing the inference and compute requirements of large language models.
+        example_kind: generated_example
+
+  - simplified: 模型权重
+    traditional: 模型權重
+    pinyin: móxíng quánzhòng
+    category: technical
+    senses:
+      - english: Model weights
+        note: The learned numerical parameters of a neural network; release of weights is often discussed separately from training data or code.
+        example_zh: 研究团队公开了该模型的部分权重。
+        example_en: The research team released part of the model's weights.
+        example_kind: generated_example
+
+  - simplified: 开源
+    traditional: 開源
+    pinyin: kāiyuán
+    category: technical
+    senses:
+      - english: Open source
+        note: In Chinese AI coverage, 开源 is frequently applied both to OSI-approved open-source software and to open-weights models whose licenses restrict commercial or derivative use.
+        example_zh: 开源社区很快复现了这篇论文的结果。
+        example_en: The open-source community quickly reproduced the paper's results.
+        example_kind: generated_example
+
+  - simplified: 闭源
+    traditional: 閉源
+    pinyin: bìyuán
+    category: technical
+    senses:
+      - english: Closed source; proprietary
+        example_zh: 一些公司仍然选择通过 API 提供闭源模型服务。
+        example_en: Some companies still choose to serve closed-source models via API.
+        example_kind: generated_example
+
+  - simplified: 算力
+    pinyin: suànlì
+    category: technical
+    senses:
+      - english: Compute; computing power
+        note: Refers broadly to GPU/accelerator capacity available for training and inference.
+        example_zh: 大规模训练对算力的需求非常高。
+        example_en: Large-scale training has very high compute requirements.
+        example_kind: generated_example
+
+  - simplified: 推理
+    pinyin: tuīlǐ
+    category: technical
+    senses:
+      - english: Inference (running a trained model to generate outputs)
+        note: Contrast with 训练 (training); focuses on latency, throughput, and serving cost.
+        example_zh: 量化技术可以显著降低模型推理的成本。
+        example_en: Quantization can significantly reduce the cost of model inference.
+        example_kind: generated_example
+      - english: Reasoning (multi-step logical deduction)
+        note: Used for reasoning models and benchmarks involving math, coding, or planning.
+        example_zh: 新版本在复杂数学推理任务上表现更好。
+        example_en: The new version performs better on complex mathematical reasoning tasks.
+        example_kind: generated_example
+
+  - simplified: 显存
+    traditional: 顯存
+    pinyin: xiǎncún
+    category: technical
+    senses:
+      - english: Video memory; VRAM
+        note: Short for 显示内存; GPU memory capacity is a frequent bottleneck when serving large models.
+        example_zh: 本地运行这个模型至少需要二十四吉字节显存。
+        example_en: Running this model locally requires at least 24 GB of VRAM.
+        example_kind: generated_example
+
+  - simplified: 幻觉
+    traditional: 幻覺
+    pinyin: huànjué
+    category: technical
+    senses:
+      - english: Hallucination (model fabrication of plausible-sounding false claims)
+        example_zh: 检索增强生成可以减少模型的幻觉问题。
+        example_en: Retrieval-augmented generation can reduce model hallucinations.
+        example_kind: generated_example
+
+  - simplified: 智能体
+    traditional: 智能體
+    pinyin: zhìnéngtǐ
+    category: technical
+    senses:
+      - english: AI agent; autonomous software agent
+        example_zh: 开发者正在测试能够自动调用工具的智能体。
+        example_en: Developers are testing agents capable of calling tools automatically.
+        example_kind: generated_example
+
+  - simplified: 内卷
+    traditional: 內卷
+    pinyin: nèijuǎn
+    category: cultural
+    senses:
+      - english: Involution; excessive, self-defeating competition
+        note: Borrowed from anthropology into Chinese workplace and tech discourse to describe escalating effort with diminishing marginal returns.
+        example_zh: 行业内部的价格战让不少团队感到严重内卷。
+        example_en: Price wars inside the industry have made many teams feel intense involution.
+        example_kind: generated_example
+
+  - simplified: 躺平
+    pinyin: tǎngpíng
+    category: cultural
+    senses:
+      - english: Lying flat; opting out of relentless competition
+        note: Slang describing a deliberate step back from overwork and status competition.
+        example_zh: 面对漫长的加班文化，一些年轻人选择躺平。
+        example_en: Faced with a culture of long overtime, some young workers choose to lie flat.
+        example_kind: generated_example
+
+  - simplified: 大厂
+    traditional: 大廠
+    pinyin: dàchǎng
+    category: cultural
+    senses:
+      - english: Major technology company; big tech firm
+        note: Literally "big factory", colloquially used for major internet and AI firms such as Alibaba, Tencent, ByteDance, or Baidu.
+        example_zh: 不少研究者离开大厂，创办了自己的初创公司。
+        example_en: Many researchers left big tech firms to start their own startups.
+        example_kind: generated_example
+
+  - simplified: 出海
+    pinyin: chūhǎi
+    category: vocab
+    senses:
+      - english: Expanding into overseas markets; going global
+        note: Literally "going out to sea", widely used for Chinese apps, cloud services, and AI products targeting international users.
+        example_zh: 今年有更多人工智能应用团队选择出海。
+        example_en: More AI application teams chose to expand overseas this year.
+        example_kind: generated_example
+
+  - simplified: 自主创新
+    traditional: 自主創新
+    pinyin: zìzhǔ chuàngxīn
+    category: vocab
+    senses:
+      - english: Independent innovation; indigenous innovation
+        note: Common policy and industry phrase denoting technology developed domestically rather than licensed or imported from abroad.
+        example_zh: 报告强调在基础软件领域推进自主创新。
+        example_en: The report emphasizes advancing independent innovation in foundational software.
+        example_kind: generated_example
+
+  - simplified: 国产替代
+    traditional: 國產替代
+    pinyin: guóchǎn tìdài
+    category: vocab
+    senses:
+      - english: Domestic substitution; replacing imported components or software with local equivalents
+        note: Frequently appears in discussions of semiconductors, cloud infrastructure, and enterprise software supply chains.
+        example_zh: 数据中心正在评估计算卡的国产替代方案。
+        example_en: Data centers are evaluating domestic substitution options for compute accelerators.
+        example_kind: generated_example
+
+  - simplified: 卡脖子
+    pinyin: qiǎ bózi
+    category: idiom
+    senses:
+      - english: Chokepoint dependency; being constrained by a critical external bottleneck
+        note: Literally "choking the neck"; used in Chinese policy and tech commentary to describe reliance on foreign-controlled hardware, tooling, or materials. Pronounced qiǎ bózi in this sense.
+        example_zh: 高端光刻设备和先进封装仍是产业链上的卡脖子环节。
+        example_en: High-end lithography equipment and advanced packaging remain chokepoint links in the supply chain.
+        example_kind: generated_example
+
+  - simplified: "996"
+    pinyin: jiǔ jiǔ liù
+    category: cultural
+    senses:
+      - english: 9 a.m. to 9 p.m., six days a week work schedule
+        note: Shorthand for an intensive overtime schedule widely debated across China's tech sector.
+        example_zh: 越来越多求职者在面试时会询问是否实行996。
+        example_en: More job seekers ask during interviews whether a 996 schedule is practiced.
+        example_kind: generated_example
+
+  # ── Additional AI, engineering, and industry terms ───────────────────
+  - simplified: 训练
+    traditional: 訓練
+    pinyin: xùnliàn
+    category: technical
+    senses:
+      - english: Training (optimizing model parameters on data)
+        example_zh: 这次训练使用了数万亿个词元的数据集。
+        example_en: This training run used a dataset of several trillion tokens.
+        example_kind: generated_example
+
+  - simplified: 预训练
+    traditional: 預訓練
+    pinyin: yùxùnliàn
+    category: technical
+    senses:
+      - english: Pre-training
+        example_zh: 预训练阶段决定了模型的基础语言能力。
+        example_en: The pre-training stage determines the model's foundational language capabilities.
+        example_kind: generated_example
+
+  - simplified: 微调
+    traditional: 微調
+    pinyin: wēitiáo
+    category: technical
+    senses:
+      - english: Fine-tuning
+        example_zh: 团队用行业文档对基础模型进行了微调。
+        example_en: The team fine-tuned the base model on industry documents.
+        example_kind: generated_example
+
+  - simplified: 蒸馏
+    traditional: 蒸餾
+    pinyin: zhēngliú
+    category: technical
+    senses:
+      - english: Knowledge distillation
+        note: Training a smaller student model to imitate the outputs or reasoning traces of a larger teacher model.
+        example_zh: 经过蒸馏的小模型在端侧运行得更快。
+        example_en: The distilled small model runs faster on edge devices.
+        example_kind: generated_example
+
+  - simplified: 多模态
+    traditional: 多模態
+    pinyin: duō mótài
+    category: technical
+    senses:
+      - english: Multimodal (handling text, images, audio, or video together)
+        example_zh: 新的多模态模型可以直接理解视频和语音输入。
+        example_en: The new multimodal model can directly understand video and audio inputs.
+        example_kind: generated_example
+
+  - simplified: 向量
+    pinyin: xiàngliàng
+    category: technical
+    senses:
+      - english: Vector; embedding vector
+        example_zh: 系统先把文档转换成向量，再存入数据库检索。
+        example_en: The system first converts documents into vectors before storing them in a database for retrieval.
+        example_kind: generated_example
+
+  - simplified: 参数
+    traditional: 參數
+    pinyin: cānshù
+    category: technical
+    senses:
+      - english: Parameter (model weight count or configurable argument)
+        example_zh: 这个轻量化模型只有七十亿参数。
+        example_en: This lightweight model has only seven billion parameters.
+        example_kind: generated_example
+
+  - simplified: 开源模型
+    traditional: 開源模型
+    pinyin: kāiyuán móxíng
+    category: technical
+    senses:
+      - english: Open-source or open-weights model
+        note: Covers models distributed for download; exact licensing terms vary by release.
+        example_zh: 许多中小企业选择基于开源模型搭建内部工具。
+        example_en: Many small and medium enterprises choose to build internal tools on open-source models.
+        example_kind: generated_example
+
+  - simplified: 权重开放
+    traditional: 權重開放
+    pinyin: quánzhòng kāifàng
+    category: technical
+    senses:
+      - english: Open weights (publicly downloadable model weights)
+        note: More precise than 开源 when training code, datasets, or commercial permissions are restricted.
+        example_zh: 该实验室采取权重开放策略，但限制商业再分发。
+        example_en: The lab adopted an open-weights policy while restricting commercial redistribution.
+        example_kind: generated_example
+
+  - simplified: 智算中心
+    pinyin: zhìsuàn zhōngxīn
+    category: technical
+    senses:
+      - english: Intelligent computing center; AI compute cluster facility
+        note: Short for 人工智能计算中心; refers to large regional or enterprise GPU/NPU data centers.
+        example_zh: 新建成的智算中心主要服务本地科研机构。
+        example_en: The newly built AI computing center mainly serves local research institutions.
+        example_kind: generated_example
+
+  - simplified: 国产芯片
+    pinyin: guóchǎn xīnpiàn
+    category: technical
+    senses:
+      - english: Domestically designed or manufactured semiconductors / AI chips
+        example_zh: 软件栈正在加强对多种国产芯片的适配。
+        example_en: The software stack is improving compatibility with multiple domestic chips.
+        example_kind: generated_example
+
+  - simplified: 昇腾
+    pinyin: shēngténg
+    category: technical
+    senses:
+      - english: Ascend (Huawei's AI processor and software ecosystem brand)
+        example_zh: 工程团队分享了在昇腾平台上部署模型的经验。
+        example_en: The engineering team shared lessons from deploying models on the Ascend platform.
+        example_kind: generated_example
+
+  - simplified: 端侧
+    traditional: 端側
+    pinyin: duāncè
+    category: technical
+    senses:
+      - english: On-device; edge-side (running locally on phones, PCs, or embedded hardware)
+        example_zh: 端侧推理能更好地保护用户隐私并降低延迟。
+        example_en: On-device inference can better protect user privacy and reduce latency.
+        example_kind: generated_example
+
+  - simplified: 上下文
+    pinyin: shàngxiàwén
+    category: technical
+    senses:
+      - english: Context; context window
+        example_zh: 扩大上下文长度有助于模型处理整本技术手册。
+        example_en: Expanding the context length helps the model process an entire technical manual.
+        example_kind: generated_example
+
+  - simplified: 长文本
+    pinyin: cháng wénběn
+    category: technical
+    senses:
+      - english: Long text; long-context input
+        note: Cháng ("long") rather than zhǎng ("grow/chief").
+        example_zh: 这项测试专门评估模型在长文本检索中的稳定性。
+        example_en: This test specifically evaluates the model's stability in long-context retrieval.
+        example_kind: generated_example
+
+  - simplified: 思维链
+    traditional: 思維鏈
+    pinyin: sīwéiliàn
+    category: technical
+    senses:
+      - english: Chain of thought (CoT)
+        example_zh: 引导模型写出思维链能提高复杂题目的正确率。
+        example_en: Prompting a model to write out a chain of thought can improve accuracy on complex problems.
+        example_kind: generated_example
+
+  - simplified: 强化学习
+    traditional: 強化學習
+    pinyin: qiánghuà xuéxí
+    category: technical
+    senses:
+      - english: Reinforcement learning (RL)
+        example_zh: 研究人员利用强化学习改进了代码生成能力。
+        example_en: Researchers used reinforcement learning to improve code generation capability.
+        example_kind: generated_example
+
+  - simplified: 对齐
+    traditional: 對齊
+    pinyin: duìqí
+    category: technical
+    senses:
+      - english: Alignment (AI safety and behavioral alignment with human intent)
+        example_zh: 模型对齐阶段需要高质量的人类偏好数据。
+        example_en: The model alignment stage requires high-quality human preference data.
+        example_kind: generated_example
+
+  - simplified: 安全护栏
+    traditional: 安全護欄
+    pinyin: ānquán hùlán
+    category: technical
+    senses:
+      - english: Safety guardrails (filters and policy checks around model inputs and outputs)
+        example_zh: 上线前，平台为对话接口增加了多层安全护栏。
+        example_en: Before launch, the platform added multi-layer safety guardrails to the chat interface.
+        example_kind: generated_example
+
+  - simplified: 数据标注
+    traditional: 數據標注
+    pinyin: shùjù biāozhù
+    category: technical
+    senses:
+      - english: Data annotation; data labeling
+        example_zh: 高质量的数据标注直接影响微调后的效果。
+        example_en: High-quality data labeling directly affects post-fine-tuning performance.
+        example_kind: generated_example
+
+  - simplified: 提示词
+    traditional: 提示詞
+    pinyin: tíshìcí
+    category: technical
+    senses:
+      - english: Prompt (instruction text supplied to a language model)
+        example_zh: 工程师把常用的提示词整理成了版本化模板。
+        example_en: Engineers organized commonly used prompts into versioned templates.
+        example_kind: generated_example
+
+  - simplified: 具身智能
+    pinyin: jùshēn zhìnéng
+    category: technical
+    senses:
+      - english: Embodied AI (AI integrated into physical robots or interactive agents)
+        example_zh: 具身智能领域今年吸引了大量硬件与控制研究人员。
+        example_en: The field of embodied AI attracted many hardware and control researchers this year.
+        example_kind: generated_example
+
+  - simplified: 评测
+    traditional: 評測
+    pinyin: píngcè
+    category: technical
+    senses:
+      - english: Evaluation; benchmark testing
+        example_zh: 独立评测机构公布了十个模型的最新测试结果。
+        example_en: An independent evaluation group published the latest test results for ten models.
+        example_kind: generated_example
+
+  - simplified: 基准
+    traditional: 基準
+    pinyin: jīzhǔn
+    category: technical
+    senses:
+      - english: Benchmark; baseline
+        example_zh: 这套基准测试主要考察真实编程场景下的修复能力。
+        example_en: This benchmark mainly evaluates bug-fixing ability in realistic coding scenarios.
+        example_kind: generated_example
+
+  - simplified: 榜单
+    traditional: 榜單
+    pinyin: bǎngdān
+    category: vocab
+    senses:
+      - english: Leaderboard; ranking list
+        example_zh: 仅看公开榜单分数很难反映真实使用体验。
+        example_en: Looking only at public leaderboard scores rarely reflects real-world usability.
+        example_kind: generated_example
+
+  - simplified: 刷榜
+    pinyin: shuābǎng
+    category: vocab
+    senses:
+      - english: Gaming benchmarks; tuning specifically to inflate leaderboard scores
+        note: Pejorative slang implying overfitting to known test sets rather than genuine generalization.
+        example_zh: 不少开发者呼吁用动态测试集防止刷榜行为。
+        example_en: Many developers call for dynamic test sets to prevent benchmark gaming.
+        example_kind: generated_example
+
+  - simplified: 落地
+    pinyin: luòdì
+    category: vocab
+    senses:
+      - english: Practical deployment; commercialization; putting into real-world production
+        example_zh: 行业讨论的焦点正从演示效果转向实际落地。
+        example_en: Industry discussion is shifting from demo polish to real-world deployment.
+        example_kind: generated_example
+
+  - simplified: 赋能
+    pinyin: fùnéng
+    category: vocab
+    senses:
+      - english: To empower; to enable (corporate/tech buzzword)
+        example_zh: 演讲者介绍了大模型如何为传统制造业赋能。
+        example_en: The speaker described how large models can empower traditional manufacturing.
+        example_kind: generated_example
+
+  - simplified: 降本增效
+    pinyin: jiàngběn zēngxiào
+    category: vocab
+    senses:
+      - english: Cost reduction and efficiency improvement
+        note: Ubiquitous corporate phrase in Chinese business and engineering reporting.
+        example_zh: 多家企业把自动化客服作为降本增效的切入点。
+        example_en: Several enterprises made automated customer service their entry point for cutting costs and improving efficiency.
+        example_kind: generated_example
+
+  - simplified: 卷
+    pinyin: juǎn
+    category: cultural
+    senses:
+      - english: To compete excessively; to engage in cutthroat competition (verb, clipped from 内卷)
+        example_zh: 大家都在卷响应速度和定价。
+        example_en: Everyone is competing fiercely on response speed and pricing.
+        example_kind: generated_example
+      - english: A roll; scroll; volume (noun or measure word)
+        example_zh: 图书馆保存着许多珍贵的手写长卷。
+        example_en: The library preserves many precious handwritten scrolls.
+        example_kind: generated_example
+
+  - simplified: 打工人
+    pinyin: dǎgōngrén
+    category: cultural
+    senses:
+      - english: Wage earner; salaried worker (self-deprecating internet term)
+        example_zh: 这款日程工具很受互联网打工人的欢迎。
+        example_en: This scheduling tool is very popular among internet office workers.
+        example_kind: generated_example
+
+  - simplified: 内测
+    traditional: 內測
+    pinyin: nèicè
+    category: vocab
+    senses:
+      - english: Closed beta; internal testing
+        example_zh: 新功能目前处于小范围邀请内测阶段。
+        example_en: The new feature is currently in a small invite-only closed beta.
+        example_kind: generated_example
+
+  - simplified: 首发
+    traditional: 首發
+    pinyin: shǒufā
+    category: vocab
+    senses:
+      - english: Debut; initial release; first launch
+        example_zh: 这篇技术博客在作者个人网站首发。
+        example_en: This technical blog post debuted on the author's personal website.
+        example_kind: generated_example
+
+  - simplified: 监管
+    traditional: 監管
+    pinyin: jiānguǎn
+    category: vocab
+    senses:
+      - english: Regulation; regulatory oversight
+        example_zh: 各国都在更新面向生成式人工智能的监管规则。
+        example_en: Countries are updating regulatory rules for generative AI.
+        example_kind: generated_example
+
+  - simplified: 备案
+    traditional: 備案
+    pinyin: bèi'àn
+    category: vocab
+    senses:
+      - english: Regulatory filing; official registration
+        note: In China's internet and AI governance, public-facing online services and generative AI offerings typically undergo administrative filing procedures.
+        example_zh: 面向公众开放服务前需要完成相关备案流程。
+        example_en: Relevant filing procedures must be completed before opening the service to the public.
+        example_kind: generated_example
+
+  - simplified: 算法备案
+    pinyin: suànfǎ bèi'àn
+    category: vocab
+    senses:
+      - english: Algorithm filing / registration
+        note: Refers specifically to registration of recommendation, synthesis, or decision-making algorithms with Chinese regulators.
+        example_zh: 公告显示已有多款大模型产品通过算法备案。
+        example_en: The notice shows that several large-model products have completed algorithm registration.
+        example_kind: generated_example
+
+  - simplified: 程序员
+    traditional: 程序員
+    pinyin: chéngxùyuán
+    category: vocab
+    senses:
+      - english: Programmer; software developer
+        example_zh: 代码补全工具已经成为很多程序员的日常助手。
+        example_en: Code completion tools have become a daily assistant for many programmers.
+        example_kind: generated_example
+
+  - simplified: 码农
+    traditional: 碼農
+    pinyin: mǎnóng
+    category: cultural
+    senses:
+      - english: '"Code farmer" (colloquial, self-deprecating term for software engineer)'
+        example_zh: 他在社区里自嘲是一个只会修漏洞的码农。
+        example_en: He joked in the community that he is just a code farmer who only fixes bugs.
+        example_kind: generated_example
+
+  - simplified: 独立开发者
+    traditional: 獨立開發者
+    pinyin: dúlì kāifāzhě
+    category: vocab
+    senses:
+      - english: Indie developer; solo software creator
+        example_zh: 借助编程助手，独立开发者也能维护复杂应用。
+        example_en: With coding assistants, indie developers can maintain complex applications too.
+        example_kind: generated_example
+
+  - simplified: 副业
+    traditional: 副業
+    pinyin: fùyè
+    category: vocab
+    senses:
+      - english: Side hustle; secondary source of income
+        example_zh: 许多工程师尝试在周末开发插件作为副业。
+        example_en: Many engineers try building plugins on weekends as a side project.
+        example_kind: generated_example
+
+  - simplified: 出圈
+    pinyin: chūquān
+    category: cultural
+    senses:
+      - english: Breaking out into the mainstream (literally "stepping out of one's niche circle")
+        example_zh: 这个开源项目因为一段演示视频迅速出圈。
+        example_en: This open-source project quickly broke into the mainstream thanks to a demo video.
+        example_kind: generated_example
+
+  - simplified: 爆款
+    pinyin: bàokuǎn
+    category: vocab
+    senses:
+      - english: Breakout hit; viral product
+        example_zh: 在工具赛道上做出真正的爆款并不容易。
+        example_en: Creating a true breakout hit in the productivity tools category is not easy.
+        example_kind: generated_example
+
+  - simplified: 生态
+    traditional: 生態
+    pinyin: shēngtài
+    category: vocab
+    senses:
+      - english: Ecosystem (developer, hardware, or platform ecosystem)
+        example_zh: 成熟的软件生态往往比单颗芯片参数更关键。
+        example_en: A mature software ecosystem is often more decisive than the specs of a single chip.
+        example_kind: generated_example
+
+  - simplified: 闭环
+    traditional: 閉環
+    pinyin: bìhuán
+    category: vocab
+    senses:
+      - english: Closed loop (self-reinforcing technical data loop or end-to-end business model)
+        example_zh: 产品团队希望形成数据收集与模型迭代的闭环。
+        example_en: The product team hopes to build a closed loop between data collection and model iteration.
+        example_kind: generated_example
+
+  - simplified: 护城河
+    traditional: 護城河
+    pinyin: hùchénghé
+    category: vocab
+    senses:
+      - english: Moat; durable competitive advantage
+        example_zh: 仅靠提示词模板很难构成长期的技术护城河。
+        example_en: Prompt templates alone rarely constitute a lasting technical moat.
+        example_kind: generated_example
+
+  - simplified: 价格战
+    traditional: 價格戰
+    pinyin: jiàgézhàn
+    category: vocab
+    senses:
+      - english: Price war
+        example_zh: 云厂商在接口调用费用上展开了新一轮价格战。
+        example_en: Cloud providers launched a new round of price wars over API call fees.
+        example_kind: generated_example
+
+  - simplified: 白菜价
+    traditional: 白菜價
+    pinyin: báicàijià
+    category: idiom
+    senses:
+      - english: Dirt-cheap price ("cabbage price")
+        example_zh: 随着推理优化，轻量级接口的定价接近白菜价。
+        example_en: With inference optimizations, lightweight API pricing has approached dirt-cheap levels.
+        example_kind: generated_example
+
+  - simplified: 融资
+    traditional: 融資
+    pinyin: róngzī
+    category: vocab
+    senses:
+      - english: Financing; fundraising (venture or corporate capital raise)
+        example_zh: 这家机器人初创公司宣布完成新一轮融资。
+        example_en: This robotics startup announced the completion of a new financing round.
+        example_kind: generated_example
+
+  - simplified: 估值
+    pinyin: gūzhí
+    category: vocab
+    senses:
+      - english: Valuation
+        example_zh: 市场对通用模型公司的估值变得更加谨慎。
+        example_en: The market has become more cautious about valuations for general-purpose model companies.
+        example_kind: generated_example
+
+  - simplified: 独角兽
+    traditional: 獨角獸
+    pinyin: dújiǎoshòu
+    category: vocab
+    senses:
+      - english: Unicorn (privately held startup valued at USD 1 billion or more)
+        example_zh: 过去两年里诞生了多家专注于视频生成的独角兽企业。
+        example_en: Over the past two years, several unicorn companies focused on video generation emerged.
+        example_kind: generated_example
+
+  - simplified: 寒冬
+    pinyin: hándōng
+    category: vocab
+    senses:
+      - english: Industry or funding winter ("cold winter")
+        example_zh: 创始人回忆了资本寒冬时期缩减预算的经历。
+        example_en: The founder recalled cutting budgets during the capital winter.
+        example_kind: generated_example
+
+  - simplified: 裁员
+    traditional: 裁員
+    pinyin: cáiyuán
+    category: vocab
+    senses:
+      - english: Layoffs; workforce reduction
+        example_zh: 部分业务线在重组过程中出现了裁员。
+        example_en: Some business units experienced layoffs during restructuring.
+        example_kind: generated_example
+
+  - simplified: 35岁危机
+    traditional: 35歲危機
+    pinyin: sānshíwǔ suì wēijī
+    category: cultural
+    senses:
+      - english: '"Age 35 crisis" (perceived mid-career job insecurity and ageism in China''s tech sector)'
+        note: Refers to widespread discussion of hiring barriers and restructuring pressures faced by tech workers around age 35.
+        example_zh: 论坛上经常能看到关于35岁危机和职业转型的讨论。
+        example_en: Discussions about the age-35 crisis and career transitions appear frequently on forums.
+        example_kind: generated_example
