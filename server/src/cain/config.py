@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     sources_file: str = str(REPO_SERVER_DIR / "config" / "sources.yaml")
     public_base_url: str = "http://localhost:5173"
     user_agent: str = "ChineseAINewsBot/0.1 (+https://github.com/dbirks/chinese-ai-news)"
+    # Sent on every LLM Collective call. The Collective's Activity page labels clients by the
+    # User-Agent's leading product token, so this shows up there as "chinese-ai-news".
+    # Keep the token free of words the Collective maps to other tools (e.g. "python/", "codex", "pi (").
+    llm_user_agent: str = "chinese-ai-news/0.1 (+https://github.com/dbirks/chinese-ai-news)"
     fetch_allow_private: bool = False  # ONLY tests may set this (local fixture servers)
     worker_id: str = ""
 

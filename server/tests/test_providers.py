@@ -371,3 +371,27 @@ def test_wrap_untrusted_strips_injected_delimiters():
     assert wrapped.count("<<<END ARTICLE>>>") == 1
     assert "<<<ARTICLE" in wrapped  # only the real opening delimiter remains
     assert wrapped.count("<<<ARTICLE") == 1
+
+
+def test_collective_sends_chinese_ai_news_user_agent():
+    """The Collective's Activity page labels clients from the User-Agent's leading product token."""
+    import httpx
+    import respx
+    from pydantic import BaseModel
+
+    from cain.providers.collective import CollectiveProvider
+
+    class Out(BaseModel):
+        ok: bool
+
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post("https://llm.test/v1/chat/completions").mock(
+            return_value=httpx.Response(200, json={"id": "r1", "model": "m",
+                                                   "choices": [{"message": {"content": '{"ok": true}'}}]})
+        )
+        CollectiveProvider("https://llm.test/v1", "k").generate_structured(
+            model="m", system="s", user="u", schema=Out, timeout_s=5)
+        ua = route.calls[0].request.headers["user-agent"]
+    assert ua.lower().startswith("chinese-ai-news/")
+    for needle in ("python/", "python-httpx", "codex", "pi (", "continue", "cursor", "aider", "openai/"):
+        assert needle not in ua.lower()

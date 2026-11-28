@@ -12,6 +12,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from cain import log
+from cain.config import settings
 from cain.providers.base import (
     InvalidOutput,
     ModelResult,
@@ -79,7 +80,7 @@ class CollectiveProvider:
             return self._http().post(
                 f"{self.base_url}/chat/completions",
                 json=payload,
-                headers={"Authorization": f"Bearer {self._api_key}"},
+                headers={"Authorization": f"Bearer {self._api_key}", "User-Agent": settings().llm_user_agent},
                 timeout=timeout_s,
             )
         except httpx.TimeoutException as exc:

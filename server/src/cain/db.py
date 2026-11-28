@@ -4,6 +4,7 @@ Use `with db.conn() as c:` (autocommits on success, rolls back on exception). Ro
 """
 from __future__ import annotations
 
+import atexit
 import contextlib
 import pathlib
 from collections.abc import Iterator
@@ -19,7 +20,7 @@ MIGRATIONS_DIR = pathlib.Path(__file__).resolve().parents[2] / "migrations"
 
 _pool: ConnectionPool | None = None
 
-__all__ = ["conn", "migrate", "Jsonb", "reset_pool"]
+__all__ = ["Jsonb", "conn", "migrate", "reset_pool"]
 
 
 def _get_pool() -> ConnectionPool:
@@ -33,6 +34,16 @@ def _get_pool() -> ConnectionPool:
             open=True,
         )
     return _pool
+
+
+def _close_at_exit() -> None:
+    try:
+        reset_pool()
+    except Exception:  # noqa: BLE001 — best effort at interpreter shutdown
+        pass
+
+
+atexit.register(_close_at_exit)
 
 
 def reset_pool() -> None:
