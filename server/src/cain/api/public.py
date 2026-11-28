@@ -1,0 +1,320 @@
+"""Public API endpoints (docs/ARCHITECTURE.md §8). No auth; JSON only."""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import ConfigDict, Field
+
+from cain import db
+from cain.api import feeds, ratelimit, schemas
+from cain.ids import new_id
+
+router = APIRouter(prefix="/api", tags=["public"])
+
+
+class GlossaryDetail(schemas.GlossaryEntry):
+    model_config = ConfigDict(extra="ignore")
+
+    related_articles: list[schemas.StoryCard] = Field(default_factory=list)
+
+
+def _err(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+def _current_article_row(article_id: str) -> dict[str, Any] | None:
+    with db.conn() as c:
+        return c.execute(
+            """
+            SELECT a.id, a.status, a.suppressed, a.current_snapshot_id,
+                   s.withdrawn_at AS snap_withdrawn
+            FROM articles a
+            LEFT JOIN publication_snapshots s ON s.id = a.current_snapshot_id
+            WHERE a.id = %s
+            """,
+            (article_id,),
+        ).fetchone()
+
+
+# ─────────────── home & feeds ───────────────
+
+@router.get("/home", response_model=schemas.HomeResponse)
+def home() -> schemas.HomeResponse:
+    return feeds.home()
+
+
+def _page(fn, cursor, limit, form, topic, source, section):
+    try:
+        return fn(cursor=cursor, limit=limit, form=form, topic=topic, source=source, section=section)
+    except ValueError as exc:
+        raise _err(400, "invalid_cursor", str(exc)) from exc
+
+
+@router.get("/latest", response_model=schemas.Page[schemas.StoryCard])
+def latest(cursor: str | None = None, limit: int | None = None, form: str | None = None,
+           topic: str | None = None, source: str | None = None,
+           section: str | None = None) -> schemas.Page[schemas.StoryCard]:
+    return _page(feeds.latest, cursor, limit, form, topic, source, section)
+
+
+@router.get("/ranked", response_model=schemas.Page[schemas.StoryCard])
+def ranked(cursor: str | None = None, limit: int | None = None, form: str | None = None,
+           topic: str | None = None, source: str | None = None,
+           section: str | None = None) -> schemas.Page[schemas.StoryCard]:
+    return _page(feeds.ranked, cursor, limit, form, topic, source, section)
+
+
+@router.get("/voices", response_model=schemas.Page[schemas.StoryCard])
+def voices(cursor: str | None = None, limit: int | None = None, form: str | None = None,
+           topic: str | None = None, source: str | None = None,
+           section: str | None = None) -> schemas.Page[schemas.StoryCard]:
+    return _page(feeds.voices, cursor, limit, form, topic, source, section)
+
+
+# ─────────────── article ───────────────
+
+@router.get("/articles/{article_id}", response_model=schemas.ArticleView)
+def article_view(article_id: str = Path(min_length=1)):
+    row = _current_article_row(article_id)
+    if row is None:
+        raise _err(404, "not_found", "Article not found.")
+    if row["status"] == "withdrawn" or row["snap_withdrawn"] is not None:
+        reason = "This article has been withdrawn."
+        with db.conn() as c:
+            snap = c.execute(
+                "SELECT withdrawn_reason FROM publication_snapshots "
+                "WHERE article_id = %s AND withdrawn_at IS NOT NULL "
+                "ORDER BY withdrawn_at DESC LIMIT 1", (article_id,)).fetchone()
+        if snap and snap["withdrawn_reason"]:
+            reason = snap["withdrawn_reason"]
+        return JSONResponse(status_code=410,
+                            content={"withdrawn": True, "reason": reason})
+    if row["current_snapshot_id"] is None:  # never published (or superseded without a current)
+        raise _err(404, "not_found", "Article not found.")
+    with db.conn() as c:
+        snap = c.execute("SELECT public_doc FROM publication_snapshots WHERE id = %s",
+                         (row["current_snapshot_id"],)).fetchone()
+    if snap is None:
+        raise _err(404, "not_found", "Article not found.")
+    try:
+        return schemas.ArticleView.model_validate(snap["public_doc"])
+    except Exception as exc:  # malformed snapshot doc
+        raise _err(500, "bad_snapshot", "Publication snapshot is malformed.") from exc
+
+
+# ─────────────── trends ───────────────
+
+@router.get("/trends", response_model=schemas.TrendBlock)
+def trends(window: int = Query(default=72, ge=1, le=720)) -> schemas.TrendBlock:
+    return feeds.trending_block(window_hours=window)
+
+
+@router.get("/trends/{snapshot_id}", response_model=schemas.TrendBlock)
+def trend_detail(snapshot_id: str = Path(min_length=1)) -> schemas.TrendBlock:
+    block = feeds.trend_by_id(snapshot_id)
+    if block is None:
+        raise _err(404, "not_found", "Trend snapshot not found.")
+    return block
+
+
+# ─────────────── glossary ───────────────
+
+@router.get("/glossary", response_model=schemas.Page[schemas.GlossaryEntry])
+def glossary(q: str = Query(default=""), category: str | None = None,
+             cursor: str | None = None,
+             limit: int = Query(default=30, ge=1, le=200)):
+    try:
+        from cain.glossary.lookup import search as glossary_search
+        items, next_cursor = glossary_search(q, category=category, limit=limit, cursor=cursor)
+    except ValueError as exc:
+        raise _err(400, "invalid_cursor", str(exc)) from exc
+    return schemas.Page[schemas.GlossaryEntry](items=items, next_cursor=next_cursor)
+
+
+@router.get("/glossary/{entry_id}")
+def glossary_entry(entry_id: str = Path(min_length=1)):
+    try:
+        from cain.glossary.lookup import get_entry
+    except ImportError as exc:
+        raise _err(503, "unavailable", "Glossary module unavailable.") from exc
+    entry = get_entry(entry_id)
+    if entry is None:
+        raise _err(404, "not_found", "Glossary entry not found.")
+    related = feeds.articles_for_glossary(entry["id"], limit=6)
+    detail = GlossaryDetail.model_validate({**entry, "related_articles": [c.model_dump() for c in related]})
+    return JSONResponse(content=detail.model_dump(mode="json"))
+
+
+@router.get("/featured-word", response_model=schemas.FeaturedWord | None)
+def featured_word():
+    return feeds._featured_word()
+
+
+# ─────────────── sources ───────────────
+
+_METHODOLOGY_FALLBACK = (
+    "# Methodology\n\n"
+    "We poll Chinese-language AI sources (feeds and pages we have rights to read), screen and "
+    "summarize items with models, run independent reviews, and publish only what passes the "
+    "rights and quality gate. Summaries link back to the original; we never republish full text "
+    "without permission. See docs/METHODOLOGY.md for the full document.\n"
+)
+
+
+def _methodology_md() -> str:
+    import pathlib
+
+    repo_root = pathlib.Path(db.MIGRATIONS_DIR).parents[1]
+    path = repo_root / "docs" / "METHODOLOGY.md"
+    try:
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    except OSError:
+        pass
+    return _METHODOLOGY_FALLBACK
+
+
+def _source_status(row: dict[str, Any]) -> str:
+    if not row["enabled"]:
+        return "paused"
+    if (row["consecutive_errors"] or 0) > 0:
+        return "error"
+    return "active"
+
+
+@router.get("/sources", response_model=schemas.SourcesResponse)
+def sources() -> schemas.SourcesResponse:
+    with db.conn() as c:
+        rows = c.execute(
+            """
+            SELECT src.* FROM sources src
+            WHERE src.enabled OR EXISTS (
+                SELECT 1 FROM articles a
+                JOIN publication_snapshots s ON s.id = a.current_snapshot_id
+                                            AND s.withdrawn_at IS NULL
+                WHERE a.source_id = src.id)
+            ORDER BY src.name ASC
+            """
+        ).fetchall()
+    items = [
+        schemas.SourceInfo(
+            id=r["id"], name=r["name"], name_zh=r["name_zh"], source_type=r["source_type"],
+            homepage=r["homepage"], topics=list(r["topics"] or []), rights_mode=r["rights_mode"],
+            region=r["region"], affiliation=r["affiliation"],
+            last_success_at=feeds.iso(r["last_success_at"]), status=_source_status(r),
+        )
+        for r in rows
+    ]
+    return schemas.SourcesResponse(sources=items, methodology_md=_methodology_md())
+
+
+# ─────────────── people ───────────────
+
+@router.get("/people/{entity_id}", response_model=schemas.PersonResponse)
+def person(entity_id: str = Path(min_length=1)) -> schemas.PersonResponse:
+    with db.conn() as c:
+        row = c.execute("SELECT * FROM entities WHERE id = %s", (entity_id,)).fetchone()
+    if row is None or row["status"] not in ("approved", "unreviewed"):
+        raise _err(404, "not_found", "Person not found.")
+    profile = row["profile"] or {}
+    roles = profile.get("roles") or []
+    person = schemas.PersonResponse(
+        id=row["id"], kind=row["kind"], name_en=row["name_en"], name_zh=row["name_zh"],
+        context_note=profile.get("why_relevant") or row["disambiguation"],
+        roles=[r for r in (schemas.EntityRole.model_validate(x) for x in roles if isinstance(x, dict))],
+        status=row["status"],
+        articles=feeds.articles_for_entity(entity_id, limit=30),
+    )
+    return person
+
+
+# ─────────────── search ───────────────
+
+@router.get("/search", response_model=schemas.SearchResponse)
+def search(q: str = Query(min_length=1, max_length=200), cursor: str | None = None,
+           limit: int | None = Query(default=None, ge=1, le=50)):
+    try:
+        page, glossary_hits = feeds.search(q, cursor=cursor, limit=limit)
+    except ValueError as exc:
+        raise _err(400, "invalid_cursor", str(exc)) from exc
+    return schemas.SearchResponse(items=page.items, next_cursor=page.next_cursor,
+                                  glossary=glossary_hits)
+
+
+# ─────────────── corrections ───────────────
+
+def _target_is_public(target_type: str, target_id: str) -> bool:
+    checks = {
+        "article": (
+            "SELECT 1 AS ok FROM articles a "
+            "JOIN publication_snapshots s ON s.id = a.current_snapshot_id "
+            "AND s.withdrawn_at IS NULL WHERE a.id = %s AND NOT a.suppressed"),
+        "term": "SELECT 1 AS ok FROM glossary_entries WHERE id = %s AND status = 'approved'",
+        "trend": (
+            "SELECT 1 AS ok FROM trend_items ti "
+            "JOIN trend_snapshots ts ON ts.id = ti.snapshot_id "
+            "WHERE ti.id = %s AND ts.status = 'published'"),
+        "source": "SELECT 1 AS ok FROM sources WHERE id = %s AND enabled",
+    }
+    sql = checks.get(target_type)
+    if sql is None:
+        return False
+    with db.conn() as c:
+        return c.execute(sql, (target_id,)).fetchone() is not None
+
+
+@router.post("/corrections", response_model=schemas.CorrectionReceipt, status_code=202)
+def post_correction(payload: schemas.CorrectionIn, request: Request):
+    if not _target_is_public(payload.target_type, payload.target_id):
+        raise _err(404, "target_not_found", "Correction target not found or not public.")
+    client_hash = ratelimit.correction_client_hash(
+        request.client.host if request.client else None,
+        request.headers.get("user-agent"),
+    )
+    if not ratelimit.correction_allowed(client_hash):
+        raise _err(429, "rate_limited", "Too many corrections submitted. Try again later.")
+    cid = new_id("cor")
+    with db.conn() as c:
+        c.execute(
+            """
+            INSERT INTO corrections (id, target_type, target_id, target_version, segment_id,
+                                     category, message, contact, client_hash)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (cid, payload.target_type, payload.target_id, payload.target_version,
+             payload.segment_id, payload.category, payload.message, payload.contact, client_hash),
+        )
+    return schemas.CorrectionReceipt(id=cid, status="received")
+
+
+# ─────────────── health ───────────────
+
+@router.get("/health", response_model=schemas.Health)
+def health():
+    ok = True
+    last_poll_at = None
+    last_trend_at = None
+    try:
+        with db.conn() as c:
+            c.execute("SELECT 1")
+            last_poll_at = feeds.iso(c.execute(
+                "SELECT max(last_success_at) AS t FROM sources").fetchone()["t"])
+            last_trend_at = feeds.iso(c.execute(
+                "SELECT max(calculated_at) AS t FROM trend_snapshots "
+                "WHERE status = 'published'").fetchone()["t"])
+    except Exception:  # noqa: BLE001 - health reports DB failure, never raises
+        ok = False
+    queue_stats: dict[str, Any] = {}
+    if ok:
+        try:
+            from cain.jobs.queue import stats as queue_stats_fn
+            queue_stats = queue_stats_fn()
+        except Exception:  # noqa: BLE001 - health must answer even if queue stats fail
+            queue_stats = {}
+    body = schemas.Health(ok=ok, db=ok, last_poll_at=last_poll_at,
+                          last_trend_at=last_trend_at, queue=queue_stats)
+    if not ok:
+        return JSONResponse(status_code=503, content=body.model_dump(mode="json"))
+    return body
