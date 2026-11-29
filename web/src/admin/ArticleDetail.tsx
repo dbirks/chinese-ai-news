@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAdmin, PageTitle, Msg, Mono, Badge, Collapsible, ReasonForm, SelectField, Field, fmt } from './adminShared'
+import { AdminError, adminFetch, errorMessage, trimmed } from './api'
 import styles from './admin.module.css'
 
 interface Segment { id: string; ordinal: number; kind: string; text: string }
@@ -62,7 +63,7 @@ export function ArticleDetail() {
       <Summaries summaries={data.summaries} articleId={a.id} onDone={reload} />
       {data.translations.map((t) => <TranslationBlock key={t.id} trn={t} revisions={data.revisions} articleId={a.id} onDone={reload} />)}
       <Runs runs={data.runs} />
-      <Snapshots snapshots={data.snapshots} />
+      <Snapshots snapshots={data.snapshots} articleId={a.id} currentSnapshotId={a.current_snapshot_id} onDone={reload} />
       <Actions articleId={a.id} data={data} onDone={reload} />
     </div>
   )
@@ -305,27 +306,112 @@ function Runs({ runs }: { runs: Run[] }) {
   )
 }
 
-function Snapshots({ snapshots }: { snapshots: Snapshot[] }) {
+function Snapshots({
+  snapshots,
+  articleId,
+  currentSnapshotId,
+  onDone,
+}: {
+  snapshots: Snapshot[]
+  articleId: string
+  currentSnapshotId: string | null
+  onDone: () => void
+}) {
   if (snapshots.length === 0) return null
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionH2}>Publication snapshots</h2>
+      <p className={styles.muted}>
+        Snapshots are append-only (PROV-04). Rolling back moves the current pointer to an earlier
+        version; it never rewrites history, and the gate re-checks the rights that version may
+        still be published under.
+      </p>
       <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead><tr><th>id</th><th>mode</th><th>published</th><th>withdrawn</th></tr></thead>
+        <table className={styles.table} data-testid="snapshot-table">
+          <thead><tr><th>id</th><th>mode</th><th>published</th><th>withdrawn</th><th></th></tr></thead>
           <tbody>
             {snapshots.map((s) => (
-              <tr key={s.id}>
-                <td><Mono>{s.id}</Mono></td>
+              <tr key={s.id} data-testid={`snapshot-row-${s.id}`}>
+                <td><Mono>{s.id}</Mono>{s.id === currentSnapshotId ? <Badge tone="ok">current</Badge> : null}</td>
                 <td><Mono>{s.mode}</Mono>{s.mode_reason ? <div className={styles.muted}>{s.mode_reason}</div> : null}</td>
                 <td><Mono>{fmt(s.published_at)}</Mono></td>
                 <td><Mono>{fmt(s.withdrawn_at)}</Mono></td>
+                <td>{s.id === currentSnapshotId ? null : <RollbackForm articleId={articleId} snapshotId={s.id} onDone={onDone} />}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
     </section>
+  )
+}
+
+/**
+ * PROV-04 rollback: POST /api/admin/articles/{id}/rollback {snapshot_id, reason}. The route
+ * arrives with the same release as this form, so a 404 is reported as an unavailable feature,
+ * not as a failed edit.
+ */
+function RollbackForm({ articleId, snapshotId, onDone }: { articleId: string; snapshotId: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
+
+  const submit = async () => {
+    const r = trimmed(reason)
+    if (!r) { setError('A reason is required.'); setOk(null); return }
+    setBusy(true)
+    setError(null)
+    setOk(null)
+    try {
+      await adminFetch(`/articles/${encodeURIComponent(articleId)}/rollback`, {
+        method: 'POST',
+        body: { snapshot_id: snapshotId, reason: r },
+      })
+      setOk('Rolled back.')
+      setReason('')
+      setOpen(false)
+      onDone()
+    } catch (err) {
+      setError(err instanceof AdminError && err.status === 404
+        ? 'Not available on this server'
+        : errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div data-testid={`rollback-${snapshotId}`}>
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.btnSm}`}
+        onClick={() => setOpen((o) => !o)}
+        data-testid={`rollback-open-${snapshotId}`}
+      >
+        Roll back to this version
+      </button>
+      {open ? (
+        <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void submit() }} data-testid={`rollback-form-${snapshotId}`}>
+          <div className={styles.label}>Roll back to <Mono>{snapshotId}</Mono></div>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor={`rollback-reason-${snapshotId}`}>Reason (required)</label>
+            <textarea
+              id={`rollback-reason-${snapshotId}`}
+              data-testid={`rollback-reason-${snapshotId}`}
+              className={styles.textarea}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+          <Msg error={error} ok={ok} />
+          <button type="submit" className={`${styles.btn} ${styles.btnDanger}`} disabled={busy} data-testid={`rollback-submit-${snapshotId}`}>
+            {busy ? 'Working…' : 'Roll back'}
+          </button>
+        </form>
+      ) : null}
+    </div>
   )
 }
 

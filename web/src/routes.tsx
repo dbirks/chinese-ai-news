@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
 import { LatestPage } from './pages/LatestPage'
+import { TopPage } from './pages/TopPage'
 import { VoicesPage } from './pages/VoicesPage'
 import { ArticlePage } from './pages/ArticlePage'
 import { TrendingPage } from './pages/TrendingPage'
@@ -22,6 +23,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="latest" element={<LatestPage />} />
+        <Route path="top" element={<TopPage />} />
         <Route path="voices" element={<VoicesPage />} />
         <Route path="a/:id" element={<ArticlePage />} />
         <Route path="trending" element={<TrendingPage />} />

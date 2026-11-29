@@ -13,7 +13,29 @@ interface Overview {
   last_trend_snapshot: { id: string; calculated_at: string; window_hours: number; status: string } | null
   open_corrections: number
   recent_dead_jobs: { id: number; kind: string; attempts: number; last_error: string | null; error_class: string | null; updated_at: string }[]
+  /** NFR-04: measured discovery → first publication, added alongside this screen. */
+  lag?: Lag | null
 }
+
+interface Lag {
+  window_hours?: number
+  p50_minutes: number | null
+  p90_minutes: number | null
+  n: number
+  /** Separate from the pipeline's own delay: how late the feed learned about the piece. */
+  source_delay?: { p50_minutes?: number | null; n?: number } | null
+}
+
+/** "48 min" / "2 h 05 min" / "—" for an unmeasured figure. */
+function minutes(m: number | null | undefined): string {
+  if (m === null || m === undefined || !Number.isFinite(m)) return '—'
+  const whole = Math.round(m)
+  if (whole < 60) return `${whole} min`
+  return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')} min`
+}
+
+/** NFR-04: the publish-within-two-hours target, in minutes. */
+const TARGET_MINUTES = 120
 
 function age(sec: number | null): string {
   if (sec === null || !Number.isFinite(sec)) return '—'
@@ -95,6 +117,11 @@ export function Overview() {
           </p>
         </section>
 
+        <section className={styles.card} data-testid="overview-lag-card">
+          <h2 className={styles.cardTitle}>Publish lag (24h)</h2>
+          <LagCard lag={o.lag} />
+        </section>
+
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Review & corrections</h2>
           {kv([
@@ -152,6 +179,57 @@ export function Overview() {
       </section>
     </div>
   )
+}
+
+/**
+ * NFR-04 freshness: how long discovery → first publication took over the last
+ * day, against the two-hour target. Honest about not measuring: a server that
+ * doesn't report lag says so, and an empty day is stated as empty rather than
+ * shown as a zero-minute lag.
+ */
+function LagCard({ lag }: { lag: Lag | null | undefined }) {
+  if (!lag) {
+    return <p className={styles.muted} data-testid="overview-lag-missing">Not reported by this server.</p>
+  }
+  const n = lag.n ?? 0
+  const p50 = lag.p50_minutes
+  const p90 = lag.p90_minutes
+  const delay = lag.source_delay ?? null
+  const verdict = lagVerdict(p50, p90)
+  return (
+    <>
+      {kv([
+        ['p50 found → published', minutes(p50)],
+        ['p90', minutes(p90)],
+        ['published in window', n],
+        ['source delay p50', minutes(delay?.p50_minutes)],
+        ['items with a source delay', delay?.n ?? 0],
+      ])}
+      <p style={{ marginTop: 'var(--s2)' }} data-testid="overview-lag-note">
+        {n === 0 ? (
+          <span className={styles.muted}>Nothing was published in this window.</span>
+        ) : (
+          <Badge tone={verdict.tone}>{verdict.text}</Badge>
+        )}
+      </p>
+      <p className={styles.muted} style={{ fontSize: 12, marginTop: 'var(--s1)' }}>
+        Over the last {lag.window_hours ?? 24} hours. Target: publish eligible items within 2 hours
+        of discovery. Source delay is the authors&apos; side: how long the original took to appear
+        in a feed we could see.
+      </p>
+    </>
+  )
+}
+
+/**
+ * The two-hour target is about individual items, so a good median with a bad tail
+ * is not a pass: p50 over the bar fails outright, p90 over it says how many missed.
+ */
+function lagVerdict(p50: number | null, p90: number | null): { tone: 'ok' | 'warn' | 'bad'; text: string } {
+  if (p50 === null) return { tone: 'warn', text: 'not measured' }
+  if (p50 > TARGET_MINUTES) return { tone: 'bad', text: 'over the 2 h target' }
+  if (p90 !== null && p90 > TARGET_MINUTES) return { tone: 'warn', text: 'median inside 2 h, but the tail misses it' }
+  return { tone: 'ok', text: 'within the 2 h target' }
 }
 
 function RetryJob({ jobId, onDone }: { jobId: number; onDone: () => void }) {

@@ -1,5 +1,6 @@
-// Feed pages on synthetic fixture data (filters → URL, cursor pagination,
-// honest empty/error states, voices attribution, sources rights wording).
+// Feed pages on synthetic fixture data (filters → URL, ranked view + selection
+// reasons, cursor pagination, honest empty/error states, voices attribution,
+// sources rights wording).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,6 +13,7 @@ import searchJson from '../../api/fixtures/search.json'
 import personJson from '../../api/fixtures/person.json'
 import { ApiError } from '../../api/client'
 import { LatestPage } from '../../pages/LatestPage'
+import { TopPage } from '../../pages/TopPage'
 import { VoicesPage } from '../../pages/VoicesPage'
 import { SourcesPage } from '../../pages/SourcesPage'
 import { SearchPage } from '../../pages/SearchPage'
@@ -20,6 +22,7 @@ import { PeoplePage } from '../../pages/PeoplePage'
 // Keep the real useFeed / vocabularies; mock only the network-shaped fetchers.
 const api = vi.hoisted(() => ({
   getLatest: vi.fn(),
+  getRanked: vi.fn(),
   getVoices: vi.fn(),
   getSources: vi.fn(),
   search: vi.fn(),
@@ -35,6 +38,14 @@ const latestPage2: Page<StoryCard> = {
   items: [(latestJson as Page<StoryCard>).items[0]],
   next_cursor: null,
 }
+
+/** Latest with one snake_case topic added, so the topic label conversion is exercised. */
+function withTopic(page: Page<StoryCard>, topic: string): Page<StoryCard> {
+  const [first, ...rest] = page.items
+  return { ...page, items: [{ ...first, topics: [...first.topics, topic] }, ...rest] }
+}
+
+const topicPage = withTopic(latestPage1, 'open_weights')
 const voices = voicesJson as Page<StoryCard>
 const sources = sourcesJson as { sources: unknown[]; methodology_md: string }
 const searchRes = searchJson as { items: StoryCard[] & { snippet: string }[]; next_cursor: null; glossary: unknown[] }
@@ -59,6 +70,8 @@ beforeEach(() => {
   // Shared defaults: the filter select's source list, and an empty search.
   api.getSources.mockResolvedValue(sources)
   api.search.mockResolvedValue({ items: [], next_cursor: null, glossary: [] })
+  // The ranked view serves the same sample rows as latest (one carries why_selected).
+  api.getRanked.mockResolvedValue(latestPage1)
 })
 
 afterEach(() => {
@@ -147,6 +160,88 @@ describe('/latest', () => {
     expect(screen.getAllByTestId('mode-chip').length).toBeGreaterThan(0)
     // the archival story carries no publish time → "—" in the time column + archive chip
     expect(screen.getByTestId('archival-chip').textContent).toBe('archive')
+  })
+
+  it('does not claim a selection reason on the chronological list', async () => {
+    api.getLatest.mockResolvedValue(latestPage1) // one fixture row does carry why_selected
+    renderAt('/latest', '/latest', <LatestPage />)
+    await screen.findByTestId('story-list')
+    expect(screen.queryAllByTestId('story-why')).toEqual([])
+  })
+
+  it('links to the ranked view from the description', async () => {
+    api.getLatest.mockResolvedValue(latestPage1)
+    renderAt('/latest', '/latest', <LatestPage />)
+    const link = await screen.findByTestId('ranked-link')
+    expect(link.getAttribute('href')).toBe('/top')
+  })
+
+  it('offers the topics of the loaded stories and writes ?topic=', async () => {
+    api.getLatest.mockResolvedValue(topicPage)
+    renderAt('/latest', '/latest', <LatestPage />)
+    await screen.findByTestId('story-list')
+    const select = screen.getByTestId('filter-topic')
+    // snake_case tag in the URL, human words on screen
+    await within(select).findByRole('option', { name: 'Open weights' })
+    await userEvent.selectOptions(select, 'open_weights')
+    expect(screen.getByTestId('location').textContent).toBe('/latest?topic=open_weights')
+    expect(api.getLatest).toHaveBeenLastCalledWith(expect.objectContaining({ topic: 'open_weights' }))
+  })
+
+  it('keeps an active topic visible in the select while the filtered list is empty', async () => {
+    api.getLatest.mockResolvedValue({ items: [], next_cursor: null })
+    renderAt('/latest?topic=open_weights', '/latest', <LatestPage />)
+    await screen.findByTestId('feed-empty')
+    const select = screen.getByTestId('filter-topic') as HTMLSelectElement
+    expect(select.value).toBe('open_weights')
+    expect(within(select).getByRole('option', { name: 'Open weights' })).toBeTruthy()
+  })
+})
+
+describe('/top', () => {
+  it('states the ranking basis and shows each row\u2019s selection reason', async () => {
+    api.getRanked.mockResolvedValue(latestPage1)
+    renderAt('/top', '/top', <TopPage />)
+    await screen.findByTestId('story-list')
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Top stories')
+    expect(screen.getByTestId('top-page').textContent).toContain(
+      'Ranked by depth, originality and relevance over the last week — not by popularity.',
+    )
+
+    // only the sample lead story carries a reason, and it reads as a sentence
+    const whys = screen.getAllByTestId('story-why')
+    expect(whys.length).toBe(1)
+    expect(whys[0].textContent).toContain("Why it's here: Sample fixture:")
+    expect(api.getRanked).toHaveBeenCalledWith(expect.objectContaining({ topic: null, section: null }))
+  })
+
+  it('filters the ranked list with the same bar and URL params', async () => {
+    api.getRanked.mockResolvedValue(topicPage)
+    renderAt('/top', '/top', <TopPage />)
+    await screen.findByTestId('story-list')
+
+    await userEvent.click(screen.getByTestId('filter-section-voices'))
+    await waitFor(() =>
+      expect(screen.getByTestId('location').textContent).toBe('/top?section=voices'),
+    )
+    expect(api.getRanked).toHaveBeenLastCalledWith(expect.objectContaining({ section: 'voices' }))
+
+    const select = screen.getByTestId('filter-topic')
+    await within(select).findByRole('option', { name: 'Open weights' })
+    await userEvent.selectOptions(select, 'open_weights')
+    expect(screen.getByTestId('location').textContent).toBe('/top?section=voices&topic=open_weights')
+    expect(api.getRanked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ section: 'voices', topic: 'open_weights' }),
+    )
+  })
+
+  it('says so when nothing is ranked yet, without inventing reasons', async () => {
+    api.getRanked.mockResolvedValue({ items: [], next_cursor: null })
+    renderAt('/top', '/top', <TopPage />)
+    expect((await screen.findByTestId('feed-empty')).textContent).toBe(
+      'Nothing has been ranked yet. Stories are scored as they are processed.',
+    )
   })
 })
 

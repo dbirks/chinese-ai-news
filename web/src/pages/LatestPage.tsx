@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { feedParams, filterQuery, getLatest, hasActiveFilters, useFeed } from '../api/feeds'
 import { FeedFilters } from '../components/feed/FeedFilters'
 import { StoryList } from '../components/feed/StoryList'
@@ -22,7 +22,8 @@ export function LatestPage() {
       <header className={styles.header}>
         <h1 className={styles.h1}>Latest</h1>
         <p className={styles.description}>
-          Everything we&apos;ve published, newest first. Ordered by original publication time.
+          Everything we&apos;ve published, newest first. Ordered by original publication time.{' '}
+          <Link to="/top" className={pageStyles.rankedLink} data-testid="ranked-link">See the ranked list</Link>.
         </p>
         <FeedFilters sources={sources} />
       </header>

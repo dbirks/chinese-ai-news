@@ -9,6 +9,7 @@ const NAV: { to: string; label: string; end?: boolean }[] = [
   { to: '/admin', label: 'Overview', end: true },
   { to: '/admin/review', label: 'Review' },
   { to: '/admin/articles', label: 'Articles' },
+  { to: '/admin/entities', label: 'Entities' },
   { to: '/admin/sources', label: 'Sources' },
   { to: '/admin/jobs', label: 'Jobs' },
   { to: '/admin/trends', label: 'Trends' },

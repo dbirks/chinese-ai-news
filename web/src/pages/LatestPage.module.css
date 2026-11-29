@@ -2,3 +2,14 @@
 .latest {
   /* header spacing handled in feed.module.css; no overrides yet */
 }
+
+/* "See the ranked list" inside the description sentence: reads as text, not a button */
+.rankedLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rankedLink:hover {
+  color: var(--ink);
+}

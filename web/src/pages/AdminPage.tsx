@@ -13,6 +13,7 @@ import { ReviewQueue } from '../admin/ReviewQueue'
 import { Jobs } from '../admin/Jobs'
 import { Trends } from '../admin/Trends'
 import { Glossary } from '../admin/Glossary'
+import { Entities } from '../admin/Entities'
 import { Corrections } from '../admin/Corrections'
 import { Budget } from '../admin/Budget'
 
@@ -26,6 +27,7 @@ export function AdminPage() {
         <Route path="review" element={<ReviewQueue />} />
         <Route path="articles" element={<Articles />} />
         <Route path="articles/:id" element={<ArticleDetail />} />
+        <Route path="entities" element={<Entities />} />
         <Route path="sources" element={<Sources />} />
         <Route path="sources/:id" element={<SourceDetail />} />
         <Route path="jobs" element={<Jobs />} />

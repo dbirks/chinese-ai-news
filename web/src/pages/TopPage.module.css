@@ -1,0 +1,17 @@
+/* /top — the ranked view. Only page-specific tweaks on top of feed.module.css.
+   Tokens only (docs/ARCHITECTURE.md §9). */
+
+.top {
+  /* the rail, header and filters all come from the shared feed styles */
+}
+
+/* "Latest" inside the description sentence must read as text, not as a button */
+.inlineLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.inlineLink:hover {
+  color: var(--ink);
+}

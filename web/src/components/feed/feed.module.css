@@ -190,6 +190,16 @@
   color: var(--muted);
 }
 
+/* ranked "why this story" explanation (UX-02): an italic sentence, not a badge */
+.why {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
 .metaRow {
   margin: 0;
   display: flex;
