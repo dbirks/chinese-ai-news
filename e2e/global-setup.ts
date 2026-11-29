@@ -62,7 +62,12 @@ export default async function globalSetup(): Promise<void> {
   if (webSourcesAreNewer()) run('pnpm', ['--dir', '../web', 'exec', 'vite', 'build'], HERE)
 
   // 2. Throwaway database. DROP ... WITH (FORCE) so a leftover connection from an aborted run can't block it.
-  const psql = (sql: string): void => run('docker', ['exec', 'cain-pg', 'psql', '-U', 'cain', '-c', sql], REPO)
+  // Via psycopg (already a server dependency) so it works against the local `cain-pg` container and CI's service alike.
+  const adminUrl = process.env.CAIN_E2E_ADMIN_URL ?? 'postgresql://cain:cain@127.0.0.1:55433/postgres'
+  const psql = (sql: string): void =>
+    run('uv', ['run', 'python', '-c',
+      'import sys, psycopg; c = psycopg.connect(sys.argv[1], autocommit=True); c.execute(sys.argv[2])',
+      adminUrl, sql], path.join(REPO, 'server'))
   psql(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE)`)
   psql(`CREATE DATABASE ${E2E_DB}`)
 
