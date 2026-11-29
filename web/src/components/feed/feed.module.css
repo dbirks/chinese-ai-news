@@ -317,12 +317,15 @@
 
   .filters {
     flex-direction: column;
+    flex-wrap: nowrap; /* wrap + column makes each line max-content wide → sideways page scroll */
     align-items: stretch;
     gap: var(--s3);
-    padding: var(--s3) var(--gutter);
+    padding: var(--s3) 0;
   }
 
   .chips {
+    min-width: 0;
+    max-width: 100%;
     overflow-x: auto;
     scrollbar-width: thin;
     padding-bottom: var(--s1);
