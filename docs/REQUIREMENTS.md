@@ -451,4 +451,3 @@ clusterer seams are module functions behind pydantic contracts, and nothing canc
 - **NFR-07**: no metrics endpoint and no alerting; only structured logs, `/api/health` and admin views.
 - **PIPE-08**: the reconcile sweep does not check stale reviews or spending anomalies.
 - **AC-28 / AC-29**: acceptance coverage stops at `bootstrap --json` idempotency and component-level a11y; deploy, outage, restore and full accessibility audits are manual.
-- **No e2e suite**: `docs/ARCHITECTURE.md` §1 promises `e2e/` Playwright specs for AC-xx; only `e2e/package.json` exists (untracked in git), so no browser-level acceptance test runs in CI.
