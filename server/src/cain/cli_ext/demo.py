@@ -1,9 +1,11 @@
 """`cain demo seed`: fill an EMPTY database with obviously synthetic demo content (for e2e tests and screenshots).
 
-It serves a small generated mini-site (two "(sample)" sources, one summary-only and one with full rights as an owned
-fixture) from a local HTTP server inside this process, then runs the real pipeline against it with the deterministic
-fake model provider until the queue is idle. It refuses to run against a database that has non-demo sources, so demo
-content can never mix with live data.
+It serves a small generated mini-site (three "(sample)" sources) from a local HTTP server inside this process, then
+runs the real pipeline against it with the deterministic fake model provider until the queue is idle. Two sources have
+full rights (`demo_lab` as an owned fixture, `demo_notes` on the owner's private-tailnet basis per ADR 0005) and publish;
+the third (`demo_limited`, summary_only) can never clear the completeness gate, so its text stays stored-but-unpublished
+for the rights e2e spec. It refuses to run against a database that has non-demo sources, so demo content can never mix
+with live data.
 """
 from __future__ import annotations
 
@@ -63,6 +65,25 @@ _TOPICS = [
 ]
 
 
+# Articles for the third, rights-limited demo source. Under ADR 0005 an item is only published when
+# its full translation and summary have passed review, so a summary_only source can never satisfy the
+# gate: these two articles keep their stored original text in the database and never appear anywhere
+# publicly. Their text is deliberately unique in the corpus so `e2e/tests/rights.spec.ts` can prove
+# none of it reaches a page or an /api response.
+_LIMITED_TOPICS = [
+    ("示例：区域算力调度的试点报告", [
+        "示例通讯注意到，某地试点了跨区域算力调度，把夜间空闲的示例集群借给白天的推理任务。",
+        "报告作者把这套机制称为“示例调度”，并强调试点只有三家单位参与，数据不能外推。",
+        "文中没有出现真实公司或人名，全部角色都是示例角色。",
+    ]),
+    ("示例：中文语料授权的小范围调查", [
+        "这份示例调查访问了五位示例受访者，询问他们如何看待中文语料的授权方式。",
+        "多数受访者表示，示例方案至少让授权条件写得更清楚了一些。",
+        "调查结尾声明：以上回答只用于端到端测试，不代表任何真实观点。",
+    ]),
+]
+
+
 def _rfc822(dt: datetime) -> str:
     return format_datetime(dt.astimezone(UTC), usegmt=True)
 
@@ -71,13 +92,19 @@ def _site(base_hours_ago: int = 1) -> tuple[dict[str, bytes], list[dict]]:
     """Return (path → body) routes and the demo source rows (feed URLs filled in later)."""
     now = datetime.now(UTC)
     routes: dict[str, bytes] = {"/robots.txt": b"User-agent: *\nAllow: /\n"}
+    # ADR 0005: both publishable demo sources carry full rights (owned fixture / the owner's private
+    # tailnet basis), because anything below `full` can never clear the completeness gate. The third
+    # source stays summary_only on purpose: it is the corpus used to test that rule.
     sources = [
         {"id": "demo_notes", "name": "Demo Engineer Notes (sample)", "name_zh": "示例工程笔记",
-         "rights_mode": "summary_only", "rights_basis": "public_feed_summary", "source_type": "independent_blog",
+         "rights_mode": "full", "rights_basis": "owner_private_tailnet", "source_type": "independent_blog",
          "section_hint": "open_source", "topics": _TOPICS[0::2]},
         {"id": "demo_lab", "name": "Demo Lab Journal (sample)", "name_zh": "示例实验室期刊",
          "rights_mode": "full", "rights_basis": "owned_fixture", "source_type": "lab",
          "section_hint": "models_research", "topics": _TOPICS[1::2]},
+        {"id": "demo_limited", "name": "Demo Limited Wire (sample)", "name_zh": "示例受限通讯",
+         "rights_mode": "summary_only", "rights_basis": "public_feed_summary", "source_type": "journalism",
+         "section_hint": "industry_society", "topics": _LIMITED_TOPICS},
     ]
     for s in sources:
         items = []

@@ -17,8 +17,9 @@ test.beforeAll(async ({ playwright }) => {
 
 /** Each page and the element that proves its data has arrived (not just the shell). */
 const PAGES: { name: string; path: string; ready: string }[] = [
-  { name: 'home', path: '/', ready: 'trending-strip' },
+  { name: 'home', path: '/', ready: 'trending-rail' },
   { name: 'latest', path: '/latest', ready: 'latest-page' },
+  { name: 'top', path: '/top', ready: 'top-page' },
   { name: 'voices', path: '/voices', ready: 'voices-page' },
   { name: 'article', path: '', ready: 'article-page' },
   { name: 'trending', path: '/trending', ready: 'trending-page' },

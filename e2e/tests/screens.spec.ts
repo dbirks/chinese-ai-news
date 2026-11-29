@@ -27,8 +27,9 @@ test.beforeAll(async ({ playwright }) => {
 
 /** Each visit is repeatable: it navigates from wherever the page is and lands on the shot target. */
 const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unknown> }[] = [
-  { name: 'home', ready: 'trending-strip', visit: (p) => p.goto('/') },
+  { name: 'home', ready: 'trending-rail', visit: (p) => p.goto('/') },
   { name: 'latest', ready: 'latest-page', visit: (p) => p.goto('/latest') },
+  { name: 'top', ready: 'top-page', visit: (p) => p.goto('/top') },
   { name: 'voices', ready: 'voices-page', visit: (p) => p.goto('/voices') },
   {
     name: 'article',

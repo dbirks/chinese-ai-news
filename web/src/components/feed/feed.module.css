@@ -83,9 +83,12 @@
 
 .selects {
   display: flex;
+  flex-wrap: wrap; /* three selects don't fit beside each other at tablet widths */
   align-items: center;
-  gap: var(--s4);
+  gap: var(--s3) var(--s4);
   margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .selectLabel {
@@ -99,6 +102,7 @@
 }
 
 .select {
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s2);
   font-family: var(--font-mono);

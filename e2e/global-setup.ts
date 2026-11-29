@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '..')
@@ -18,10 +18,12 @@ const REPO = path.resolve(HERE, '..')
 export const E2E_DB = 'cain_e2e'
 export const PORT = 9700
 export const BASE_URL = `http://127.0.0.1:${PORT}`
+export const E2E_ADMIN_TOKEN = 'e2e-token'
+
 export const E2E_ENV: Record<string, string> = {
   CAIN_DATABASE_URL: `postgresql://cain:cain@127.0.0.1:55433/${E2E_DB}`,
   CAIN_LLM_PROVIDER: 'fake',
-  CAIN_ADMIN_TOKEN: 'e2e-token',
+  CAIN_ADMIN_TOKEN: E2E_ADMIN_TOKEN,
 }
 
 function run(command: string, args: string[], cwd: string): void {
@@ -102,26 +104,75 @@ export interface StoryCard {
   source: { id: string; name: string }
 }
 
-/** Published demo stories: `demo_lab` has full rights (zh+en segments), `demo_notes` is summary_only. */
-export async function demoStories(request: APIRequestContext): Promise<{ lab: StoryCard; notes: StoryCard }> {
-  const res = await request.get('/api/latest?limit=20')
+/** Published demo stories from one source, newest first (ADR 0005: every one of them is `mode: full`). */
+export async function demoArticles(request: APIRequestContext, sourceId: string): Promise<StoryCard[]> {
+  const res = await request.get('/api/latest?limit=50')
   if (!res.ok()) throw new Error(`cain demo seed content missing: /api/latest -> ${res.status()}`)
   const items = (await res.json()).items as StoryCard[]
-  const lab = items.find((i) => i.source.id === 'demo_lab' && i.mode === 'full')
-  const notes = items.find((i) => i.source.id === 'demo_notes')
-  if (!lab) throw new Error('no published demo_lab (full rights) story in /api/latest')
-  if (!notes) throw new Error('no published demo_notes (summary_only) story in /api/latest')
-  return { lab, notes }
+  const found = items.filter((i) => i.source.id === sourceId)
+  if (found.length === 0) throw new Error(`no published ${sourceId} story in /api/latest`)
+  return found
 }
 
-/** Every published full-rights demo story (source `demo_lab`), newest first. */
+/**
+ * Every published full-rights demo story (source `demo_lab`), newest first.
+ *
+ * `demo_lab` (owned fixture) and `demo_notes` (owner_private_tailnet) both clear the ADR 0005 gate;
+ * `demo_limited` is summary_only and can therefore never appear here.
+ */
 export async function demoLabArticles(request: APIRequestContext): Promise<StoryCard[]> {
-  const res = await request.get('/api/latest?limit=20')
-  if (!res.ok()) throw new Error(`/api/latest -> ${res.status()}`)
-  const items = (await res.json()).items as StoryCard[]
-  const labs = items.filter((i) => i.source.id === 'demo_lab' && i.mode === 'full')
-  if (labs.length === 0) throw new Error('no published demo_lab (full rights) story in /api/latest')
+  const labs = await demoArticles(request, 'demo_lab')
+  if (!labs.every((i) => i.mode === 'full')) throw new Error('a demo_lab story was published below full mode')
   return labs
+}
+
+/** One summary_only demo article as the admin sees it: stored original text, no public snapshot. */
+export interface LimitedArticle {
+  id: string
+  status: string
+  snapshot_id: string | null
+  original_title: string
+  /** Text of every stored source segment (admin only — never in a public response). */
+  segments: string[]
+}
+
+/** Sign the API request context in as the admin (the e2e token, never a real one). */
+export async function adminLogin(request: APIRequestContext): Promise<void> {
+  const res = await request.post('/api/admin/login', { data: { token: E2E_ADMIN_TOKEN } })
+  if (!res.ok()) throw new Error(`admin login failed: ${res.status()}`)
+}
+
+/**
+ * The demo_limited articles (rights_mode summary_only) straight from the admin API.
+ *
+ * Under ADR 0005 these are held in the pipeline (`enriching`) instead of published as summary cards,
+ * so they exist in the database with their original text and must not exist anywhere in public.
+ */
+export async function demoLimitedArticles(request: APIRequestContext): Promise<LimitedArticle[]> {
+  await adminLogin(request)
+  const list = await request.get('/api/admin/articles?source=demo_limited&limit=50')
+  if (!list.ok()) throw new Error(`/api/admin/articles?source=demo_limited -> ${list.status()}`)
+  const items = (await list.json()).items as { id: string; original_title: string }[]
+  if (items.length === 0) throw new Error('cain demo seed produced no demo_limited articles')
+
+  const out: LimitedArticle[] = []
+  for (const item of items) {
+    const detail = await request.get(`/api/admin/articles/${item.id}`)
+    if (!detail.ok()) throw new Error(`/api/admin/articles/${item.id} -> ${detail.status()}`)
+    const body = await detail.json()
+    const segments: string[] = []
+    for (const revision of body.revisions ?? []) {
+      for (const segment of revision.segments ?? []) segments.push(String(segment.text ?? ''))
+    }
+    out.push({
+      id: item.id,
+      status: String(body.article.status ?? ''),
+      snapshot_id: body.article.current_snapshot_id ?? null,
+      original_title: String(body.article.original_title ?? item.original_title ?? ''),
+      segments: segments.filter((s) => s.trim() !== ''),
+    })
+  }
+  return out
 }
 
 /** Whitespace-free text for leak comparisons (JSON spacing and HTML wrapping must not matter). */
@@ -130,14 +181,20 @@ export function compact(text: string): string {
 }
 
 /**
- * Put the reader into Chinese with vocabulary highlights on (VOC-05). The demo term annotations are
- * learning-only, so their triggers only exist once "Mandarin highlights" is on and the 中文 layer shows.
+ * Put the reader into Chinese with vocabulary highlights on (VOC-05).
+ *
+ * The demo term annotations all sit on the 中文 layer and are learning-only, so the page shows the
+ * reading toggles only after the 中文 tab is picked — that is the "controls appear when they can do
+ * something" rule the UI is built around, so this helper follows it rather than fighting it.
  */
 export async function showChineseHighlights(page: Page): Promise<Locator> {
-  const learning = page.getByTestId('toggle-learning')
-  if ((await learning.getAttribute('aria-checked')) !== 'true') await learning.click()
+  await expect(page.getByTestId('reading-view')).toBeVisible()
   const zhTab = page.getByTestId('lang-tab-zh')
-  if (await zhTab.isVisible().catch(() => false)) await zhTab.click()
+  await expect(zhTab, 'every published demo story is bilingual, so the 中文 tab must be there').toBeVisible()
+  await zhTab.click()
+  const learning = page.getByTestId('toggle-learning')
+  await expect(learning, 'the 中文 layer carries learning-only terms, so its toggle appears with it').toBeVisible()
+  if ((await learning.getAttribute('aria-checked')) !== 'true') await learning.click()
   const firstTrigger = page
     .getByTestId('reading-view')
     .locator('[data-segment-id] button[aria-haspopup="dialog"]')
