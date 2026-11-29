@@ -83,10 +83,10 @@ def _site(base_hours_ago: int = 1) -> tuple[dict[str, bytes], list[dict]]:
         items = []
         for i, (title, paras) in enumerate(s["topics"]):
             path = f"/{s['id']}/post-{i + 1}.html"
-            ps = "".join(f"<p>{escape(p)}</p>" for p in paras)
+            ps = "\n".join(f"<p>{escape(p)}</p>" for p in paras)
             routes[path] = (f'<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>{escape(title)}'
-                            f'</title></head><body><article><h1>{escape(title)}</h1>'
-                            f'<p class="byline">作者：示例作者{i + 1}</p>{ps}</article></body></html>').encode()
+                            f'</title></head><body>\n<article>\n<h1>{escape(title)}</h1>\n'
+                            f'<p class="byline">作者：示例作者{i + 1}</p>\n{ps}\n</article>\n</body></html>').encode()
             items.append((title, path, now - timedelta(hours=base_hours_ago + 5 * i)))
         s["items"] = items
     return routes, sources

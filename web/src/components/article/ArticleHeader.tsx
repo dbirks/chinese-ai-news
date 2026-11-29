@@ -52,7 +52,7 @@ export function ArticleHeader({ article }: ArticleHeaderProps) {
   const reasonText = reason
     ? withheld
       ? `Why there is no more text here: ${capitalize(reason)}`
-      : `${capitalize(reason)}.`
+      : capitalize(reason).replace(/\.?\s*$/, '.')
     : null
 
   return (

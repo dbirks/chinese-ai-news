@@ -124,7 +124,7 @@ function ClaimBullet({
   learning: boolean
 }) {
   const tag = CLAIM_TAGS[claim.claim_type] ?? null
-  const evidence = claim.segment_ids.length > 0 ? claim.segment_ids.join(', ') : null
+  const evidence = claim.segment_ids.length > 0 ? claim.segment_ids.map(paragraphNumber).join(', ') : null
   return (
     <li className={styles.claim} data-testid={`tldr-claim-${index}`}>
       <span className={styles.dot} aria-hidden="true">
@@ -160,7 +160,7 @@ function ClaimBullet({
                 title={`Source segments this claim is drawn from: ${evidence}`}
               >
                 <span className="visually-hidden">{'Source segments this claim is drawn from: '}</span>
-                {claim.segment_ids.map((id) => `¶${id}`).join(' ')}
+                {claim.segment_ids.map((id) => `¶${paragraphNumber(id)}`).join(' ')}
               </span>
             ) : null}
           </span>
@@ -168,4 +168,10 @@ function ClaimBullet({
       </span>
     </li>
   )
+}
+
+/** Readers see paragraph numbers ("rev_x:s3" or "s3" → "3"), never internal revision ids. */
+function paragraphNumber(id: string): string {
+  const m = /(?:^|:)s(\d+)$/.exec(id)
+  return m ? m[1] : id
 }

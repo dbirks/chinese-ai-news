@@ -327,6 +327,12 @@ def extract_article(html: str, url: str) -> ExtractResult:
     if body.strip():
         segments = _segment_lines(body, html)
         scope = "full_text"
+        # trafilatura's baseline mode can flatten a short page into one block; when the page's own
+        # article/main container clearly has more paragraphs, keep that structure (stable segment ids).
+        if len(segments) <= 1:
+            structured = _fallback_segments(html)
+            if sum(1 for seg in structured if seg.kind == "p") >= 2:
+                segments = structured
     else:
         segments = _fallback_segments(html)
         scope = "partial_text"
