@@ -202,9 +202,17 @@ def _enqueue_annotate(article_id: str, revision_id: str) -> None:
         row = c.execute("SELECT id FROM translation_versions WHERE revision_id = %s ORDER BY version DESC LIMIT 1",
                         (revision_id,)).fetchone()
     trn = row["id"] if row else ""
-    queue.enqueue("annotate", {"article_id": article_id, "revision_id": revision_id},
-                  key=f"annotate:{article_id}:{revision_id}:{config_hash('annotate', prompt.id)}:{trn}",
-                  resource=resource_for("annotate"), priority=50)
+    job_id = queue.enqueue("annotate", {"article_id": article_id, "revision_id": revision_id},
+                           key=f"annotate:{article_id}:{revision_id}:{config_hash('annotate', prompt.id)}:{trn}",
+                           resource=resource_for("annotate"), priority=50)
+    if job_id is None:
+        # Annotation for this exact translation already ran (e.g. via a dead-job hook before this review finally
+        # passed), so it won't trigger a publish again: ask the gate directly. Keyed per review state change.
+        with db.conn() as c:
+            rv = c.execute("SELECT id FROM review_versions WHERE target_id = %s ORDER BY created_at DESC LIMIT 1",
+                           (trn,)).fetchone()
+        queue.enqueue("publish", {"article_id": article_id},
+                      key=f"publish:{article_id}:after-review:{rv['id'] if rv else trn}")
 
 
 def _summary_status(revision_id: str) -> str | None:
