@@ -458,20 +458,20 @@ local only, `ci.yml` does not run them).
 | AC-25 | `acceptance/test_ac_rights_security.py::test_ac25_correction`; `test_admin.py::test_translation_correction`; `web/src/components/article/article.test.tsx` (corrections); `web/src/admin/admin.test.tsx` (reason-gated writes) |
 | AC-26 | `acceptance/test_ac_rights_security.py::test_ac26_admin_auth`; `acceptance/test_ac_security_gaps.py::test_admin_requires_session`; `::test_admin_unsafe_methods_require_csrf`; `test_admin.py::test_unauthenticated_admin_401_no_data`; `::test_public_client_cannot_see_admin_data` |
 | AC-27 | `acceptance/test_ac_reading_trends.py::test_ac27_search_and_withdrawal`; `test_api_public.py::test_search_chinese_and_english`; `::test_withdrawn_absent_from_feeds_and_search`; `web/src/components/feed/feed.test.tsx` ("/search") |
-| AC-28 | `acceptance/test_ac_rights_security.py::test_ac28_bootstrap_idempotent` only — the fresh-environment deploy, provider-outage and restore clauses of AC-28 are documented in `docs/RUNBOOK.md` and were exercised by hand, not automated |
+| AC-28 | `acceptance/test_ac28_deploy_outage_restore.py` (fresh bootstrap ×2, provider outage → throttled jobs + public reads served + recovery, dump → restore into a fresh DB serves the same articles); `acceptance/test_ac_rights_security.py::test_ac28_bootstrap_idempotent` |
 | AC-29 | `e2e/tests/a11y.spec.ts` (axe: zero serious/critical violations on home, latest, voices, article, trending, glossary, saved, sources at 1280 and 390; one h1 per page; keyboard reaches nav); `e2e/tests/article.spec.ts` (keyboard open/Escape/focus return, phone sheet fits viewport); `e2e/tests/home.spec.ts` (no sideways scroll at 390) |
 
 ---
 
 ## Known gaps (P0 MUST)
 
-Closed since the first traceability pass: RNK-03, CLS-01 and SRC-05 now have tests (`server/tests/test_final_gaps.py`).
+Closed since the first traceability pass: AC-28 and NFR-05 (nightly backups plus an automated restore test). RNK-03, CLS-01 and SRC-05 now have tests (`server/tests/test_final_gaps.py`).
 PIPE-08 now reports stale reviews and spend anomalies, ED-06 adds a content-mix report, and ANN-07 adds annotation
 suppression (admin Overview / article detail). NFR-01 and AC-29 now run in CI (the `e2e` job gates image publishing).
 RIGHTS-04, PIPE-07, PROV-04, ENT-01, NFR-04 and SEC-02/06 are implemented (see their rows).
 
 Renegotiated in docs/DECISIONS.md (what ships instead, and the follow-up):
-UX-03 (D-017), NFR-07 (D-018), NFR-03 (D-019), NFR-05 and AC-28 restore (D-020, D-021), the publication model (D-022),
+UX-03 (D-017), NFR-07 (D-018), NFR-03 (D-019), the publication model (D-022),
 reader-facing provenance and corrections (D-023), trend display (D-024), ED-08 (D-025), ING-03 (D-026), ARCH-02 (D-027),
 SEC-05 (D-028).
 

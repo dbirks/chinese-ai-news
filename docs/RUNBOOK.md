@@ -161,23 +161,27 @@ still raw-SQL territory. The move is recorded in `editorial_actions` with the ac
 
 ## Backups and restore
 
-Postgres is the only state. Daily dump (run from a machine with cluster access):
+Nightly at 03:30 UTC the `chinese-ai-news-backup` CronJob (home-k8s) runs `cain backup dump`. It writes a portable gzip
+file (one JSON header plus COPY data per table, no `pg_dump` version coupling) to the `chinese-ai-news-backups` PVC and
+keeps 14 days. Run one by hand:
 
 ```sh
-$K exec deploy/chinese-ai-news-postgres -- pg_dump -U cain -Fc cain > cain-$(date +%F).dump
+K="kubectl --context admin@home -n default"
+$K create job --from=cronjob/chinese-ai-news-backup backup-manual-$(date +%s)
+$K exec deploy/chinese-ai-news-worker -- cain backup dump /tmp/now.cainbak.gz --json   # ad hoc, inside a pod
 ```
 
-Restore into a fresh environment:
+Restore into a fresh, empty database (local or in-cluster). It applies migrations first and refuses to run against a
+database that has data, or against a dump from a newer schema:
 
 ```sh
-docker run -d --name cain-restore -e POSTGRES_USER=cain -e POSTGRES_PASSWORD=cain -e POSTGRES_DB=cain -p 127.0.0.1:55499:5432 postgres:18
-docker cp cain-2026-11-28.dump cain-restore:/tmp/d.dump
-docker exec cain-restore pg_restore -U cain -d cain --clean --if-exists /tmp/d.dump
-CAIN_DATABASE_URL=postgresql://cain:cain@127.0.0.1:55499/cain uv run cain bootstrap --json   # applies newer migrations
+CAIN_DATABASE_URL=postgresql://cain:cain@127.0.0.1:55499/cain uv run cain backup restore cain-20261129T033000Z.cainbak.gz --json
 ```
 
-Retention: dumps contain source text used for summaries. Keep them private and delete them after 30 days. That 30-day
-rule is an instruction to a human — no job enforces it.
+Admin sessions are not included, so sign in again afterwards. AC-28 (fresh bootstrap, provider outage and
+dump/restore round-trip) is automated in `server/tests/acceptance/test_ac28_deploy_outage_restore.py`.
+
+Dumps contain fetched article text. Keep them private and don't copy them off the cluster without need.
 
 ## Retention pruning (RIGHTS-04)
 
