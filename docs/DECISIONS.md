@@ -21,6 +21,19 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only; font switcher removed (owner, 2026-11-28). |
 | D-015 | accepted | Live sources summary/link-only by default (ADR 0004). |
 
+## Renegotiated P0 requirements (2026-11-28)
+
+These P0 items are met in a narrower form than the spec describes. Each entry gives what ships, why, and the follow-up.
+The owner can reopen any of them.
+
+| ID | Requirement | What ships instead | Follow-up |
+| --- | --- | --- | --- |
+| D-017 / UX-03 | Group near-duplicate reports into a story | Near-duplicates and syndicated copies are detected (simhash + `article_relations`), skipped from enrichment and kept out of feeds and rankings, so five copies never show as five stories. Independent analyses stay as separate items, and event-level grouping is shown on the Trending page (clusters list their supporting articles). There is no dedicated "story" page that groups copies under one headline. | P1: story pages that list syndicated copies and related analyses under one event |
+| D-018 / NFR-07 | Metrics and alerting on sustained issues | Structured JSON logs, `/api/health`, the admin Overview (queue, budget, source health, publish lag, dead jobs) and the daily reconcile sweep. No Prometheus endpoint and no paging. | Add a metrics endpoint and alerts once the home cluster's monitoring stack is chosen |
+| D-019 / NFR-03 | p75 LCP ≤ 2.5s, INP ≤ 200ms measured | Structural measures are in place (snapshot reads, cached responses, no model calls on page requests, self-hosted fonts). Nothing has been measured yet. | Measure on the tailnet deployment with a documented device and network profile |
+| D-020 / NFR-05 | Backups and a tested restore | Restore is documented and was exercised manually (RUNBOOK "Backups and restore"). There is no scheduled backup job in the cluster. | Add a CronJob that runs pg_dump to the cluster's backup volume |
+| D-021 / AC-28 | Fresh deploy, provider outage and restore, automated | Bootstrap idempotency is automated. The fresh deploy is exercised by CI and Flux on every push. Provider-outage behaviour is covered by transient-error and budget tests. Restore is manual (D-020). | Same as D-020 |
+
 ## Open decisions
 
 - Final brand and domain; visual design agent deliverables.

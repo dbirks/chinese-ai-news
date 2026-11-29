@@ -1,0 +1,17 @@
+# SEC-06: automated dependency update / vulnerability PRs for every lockfile in the repo.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /server
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm   # pnpm lockfile
+    directory: /web
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: monthly }
