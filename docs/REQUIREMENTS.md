@@ -389,9 +389,8 @@ PIPE-07).
 
 ## Acceptance criteria (spec §16)
 
-Server tests live in `server/tests/acceptance/` (`pytest`), web tests in `web/src/**/*.test.tsx` (`vitest`). There is
-no Playwright suite committed, so AC-13/14/17/18/29 coverage is jsdom-component level and AC-28 is bootstrap level;
-those rows say so.
+Server tests live in `server/tests/acceptance/` (`pytest`), web tests in `web/src/**/*.test.tsx` (`vitest`), browser
+tests in `e2e/tests/*.spec.ts` (Playwright against the real API with `cain demo seed` content, 71 tests).
 
 | AC | Tests |
 | --- | --- |
@@ -412,7 +411,7 @@ those rows say so.
 | AC-15 | `acceptance/test_ac_annotations.py::test_ac15_two_approved_people_sharing_one_chinese_name_stay_unresolved`; `web/src/components/feed/feed.test.tsx` ("/people/:id" cases) |
 | AC-16 | `acceptance/test_ac_annotations.py::test_ac16_the_sense_that_fits_the_article_is_the_one_shipped`; `web/src/components/annotations/annotations.test.tsx` ("marks uncertainty and separates contextual use from the alternate sense") |
 | AC-17 | `acceptance/test_ac_annotations.py::test_ac17_repeated_term_first_card_plus_learning_only_occurrences`; `web/src/components/annotations/annotations.test.tsx` ("reader toggles": persists, restores position) |
-| AC-18 | `web/src/lib/vocab.test.ts` (save/idempotence/unavailable-storage cases); `web/src/components/annotations/annotations.test.tsx` ("save from a card"); `web/src/components/glossary/glossary.test.tsx` ("saved words + review mode"). No server test — saves never leave the browser |
+| AC-18 | `e2e/tests/vocab.spec.ts` (save from a card → reload → /saved → review reveal → remove; blocked storage explains the limitation); `web/src/lib/vocab.test.ts`; `web/src/components/glossary/glossary.test.tsx` |
 | AC-19 | `acceptance/test_ac_reading_trends.py::test_ac19_redirect_and_featured_word`; `web/src/components/glossary/glossary.test.tsx` ("keeps a saved id working after the entry was merged elsewhere"); `server/tests/test_glossary.py::test_get_entry_redirect_and_retired` |
 | AC-20 | `acceptance/test_ac_rights_security.py::test_ac20_rights_public_surfaces`; `acceptance/test_ac_security_gaps.py::test_related_cards_do_not_expose_summary_only_source_text`; `test_publish.py::test_assert_no_forbidden_catches_a_leaked_segment`; `test_translate.py::test_translate_refuses_without_translation_rights` |
 | AC-21 | `acceptance/test_ac_rights_security.py::test_ac21_revoke_and_withdraw`; `test_publish.py::test_revoke_source_rights_downgrades_every_article`; `::test_revoke_to_link_only_withdraws_the_story`; `test_admin.py::test_withdraw_hides_public_article` |
@@ -423,7 +422,7 @@ those rows say so.
 | AC-26 | `acceptance/test_ac_rights_security.py::test_ac26_admin_auth`; `acceptance/test_ac_security_gaps.py::test_admin_requires_session`; `::test_admin_unsafe_methods_require_csrf`; `test_admin.py::test_unauthenticated_admin_401_no_data`; `::test_public_client_cannot_see_admin_data` |
 | AC-27 | `acceptance/test_ac_reading_trends.py::test_ac27_search_and_withdrawal`; `test_api_public.py::test_search_chinese_and_english`; `::test_withdrawn_absent_from_feeds_and_search`; `web/src/components/feed/feed.test.tsx` ("/search") |
 | AC-28 | `acceptance/test_ac_rights_security.py::test_ac28_bootstrap_idempotent` only — the fresh-environment deploy, provider-outage and restore clauses of AC-28 are documented in `docs/RUNBOOK.md` and were exercised by hand, not automated |
-| AC-29 | No automated audit exists. Nearest coverage: `web/src/components/annotations/annotations.test.tsx` (keyboard, Escape, focus return, phone bottom sheet), `web/src/components/glossary/glossary.test.tsx` (review deck keyboard/Escape, save controls), `web/src/components/article/article.test.tsx` (narrow layout). Manual keyboard/touch checks and screenshots live in `screenshots/`; `e2e/` holds a `package.json` with no specs |
+| AC-29 | `e2e/tests/a11y.spec.ts` (axe: zero serious/critical violations on home, latest, voices, article, trending, glossary, saved, sources at 1280 and 390; one h1 per page; keyboard reaches nav); `e2e/tests/article.spec.ts` (keyboard open/Escape/focus return, phone sheet fits viewport); `e2e/tests/home.spec.ts` (no sideways scroll at 390) |
 
 ---
 
