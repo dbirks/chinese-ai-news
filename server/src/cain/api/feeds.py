@@ -297,7 +297,11 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
                  require_summary: bool = False) -> list[dict[str, Any]]:
     where = f" AND {_SORT_TS} >= now() - make_interval(hours => %s)"
     params: list[Any] = [hours]
-    if section:
+    if section == "voices":
+        # Same membership as /voices (OPN-01): opinion/interview pieces from any section, plus the voices section.
+        where += (" AND ((s.public_doc->'forms' ? 'opinion' OR s.public_doc->'forms' ? 'interview')"
+                  " OR s.public_doc->>'section' = 'voices')")
+    elif section:
         where += " AND s.public_doc->>'section' = %s"
         params.append(section)
     if require_summary:
@@ -345,17 +349,25 @@ def home() -> schemas.HomeResponse:
 
     order = pipeline_config().get("sections", {}).get("order", DEFAULT_SECTION_ORDER) \
         or DEFAULT_SECTION_ORDER
-    sections = []
-    for key in order:
+    # Each story appears in one column only. Voices picks first (an opinion piece filed under another
+    # section belongs in Voices on the front page), then the others in display order.
+    shown: set[str] = {top_id} if top_id else set()
+    picked: dict[str, list[dict[str, Any]]] = {}
+    for key in sorted(order, key=lambda k: k != "voices"):
         # Summarized stories first; link-only cards only fill the column when there aren't enough.
-        docs = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=4, require_summary=True)
-        if len(docs) < 4:
-            seen = {d["doc"]["id"] for d in docs}
-            extra = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=8)
-            docs += [d for d in extra if d["doc"]["id"] not in seen][: 4 - len(docs)]
-        sections.append(schemas.SectionBlock(
-            key=key, name=SECTION_NAMES.get(key, key.replace("_", " ").title()),
-            items=_cards(docs)))
+        pool = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=12, require_summary=True)
+        pool += _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=12)
+        docs: list[dict[str, Any]] = []
+        for d in pool:
+            doc_id = d["doc"]["id"]
+            if doc_id not in shown and all(doc_id != x["doc"]["id"] for x in docs):
+                docs.append(d)
+            if len(docs) == 4:
+                break
+        shown.update(d["doc"]["id"] for d in docs)
+        picked[key] = docs
+    sections = [schemas.SectionBlock(key=key, name=SECTION_NAMES.get(key, key.replace("_", " ").title()),
+                                     items=_cards(picked[key])) for key in order]
 
     with db.conn() as c:
         row = c.execute("SELECT max(last_success_at) AS last_poll FROM sources").fetchone()
