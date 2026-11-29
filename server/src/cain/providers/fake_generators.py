@@ -29,7 +29,7 @@ __all__ = ["install", "uninstall"]
 
 _SEG_LINE = re.compile(r"^\[s(\d+)\] \(([^)]*)\) (.*)$", re.MULTILINE)
 _SHORT_ID = re.compile(r"\bs(\d+)\b")
-_TITLE = re.compile(r"^Title:\s*(.+)$", re.MULTILINE)
+_TITLE = re.compile(r"^(?:Original title|Title):\s*(.+)$", re.MULTILINE)
 _INPUT_SCOPE = re.compile(r"^Input scope:\s*(\S+)", re.MULTILINE)
 _SPEAKER = re.compile(r"([一-鿿A-Za-z0-9·]{2,10}?)(?:说|表示|认为|提到|强调)")
 
