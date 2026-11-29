@@ -1,12 +1,20 @@
 # Chinese AI News
 
 A self-hostable, English-first window into Chinese-language writing about AI and technology: independent engineers'
-blogs, lab announcements, developer communities and journalism. Each item gets a machine-written TL;DR that a second model
-checks against the original. Pages show which model wrote and checked each summary and when (provenance), and readers can
-learn Mandarin terms inline through dotted underlines.
+blogs, lab announcements, developer communities and journalism. Each item is translated in full, gets a machine-written
+TL;DR, and both are checked segment by segment against the original by a second model. Pages say who translated and who
+checked each piece and when (provenance), and readers can learn Mandarin terms inline through dotted underlines.
 
-Live content is **summary and link only** by default. Full bilingual translations are shown only where a source's license
-or permission allows (see [ADR 0004](docs/adr/0004-rights-default.md)).
+What you will find here is finished work only. **An item is published once its full text has been translated segment by
+segment, that translation has passed an independent second-model review, and the summary has passed its own review**
+(ADR 0005, owner decision 2026-11-28); link-only and summary-only cards are no longer published, and an item still in
+progress simply isn't on the page. Live sources carry `rights_mode: full` on the basis `owner_private_tailnet` — this
+deployment is a private, tailnet-only site, and every item links back prominently to its original; the rights machinery
+(per-source mode, the gate, withdrawal) is untouched, so a future public site goes back to summary/link cards with a
+config change. See [ADR 0005](docs/adr/0005-full-translation-publishing.md) and
+[ADR 0004](docs/adr/0004-rights-default.md). The trade the owner accepted is throughput: each story costs a chunked
+translation plus two reviews, so fewer items reach the page and the queue finishes what it starts first
+(`[stage_priority]`).
 
 | Doc | What it's for |
 | --- | --- |
@@ -71,7 +79,9 @@ Tests never call the internet or a real model. CI (`.github/workflows/ci.yml`) r
 
 - Secrets and URLs: environment variables `CAIN_*` (see `.env.example` and `server/src/cain/config.py`).
 - Behaviour: `server/config/pipeline.toml`, re-read live by the worker. It sets the model per role, concurrency per
-  model (inkling ≤ 1), budgets, cadences, ranking and trend weights. See the `tune-pipeline` skill.
+  model (flash 2, inkling ≤ 1), the publication policy (ADR 0005: `[publication] require_full_translation`,
+  `require_summary`, `max_chars`), daily/monthly token budgets, queue order, cadences, retention windows, ranking and
+  trend weights. See the `tune-pipeline` skill.
 - Sources: `server/config/sources.yaml`. See the `add-source` skill.
 - Prompts: `server/src/cain/prompts/<stage>.vN.md`, versioned; bump N to change one.
 

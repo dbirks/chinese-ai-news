@@ -21,6 +21,7 @@ server/                     uv project, package `cain` (Python 3.14)
     trends/                 clustering + scoring + snapshot
     search/                 query builder over publication_snapshots
     api/                    FastAPI app: app.py, public.py, admin.py, schemas.py (pydantic response models)
+    admin/                  editorial layer: auth.py, service.py, entities.py (ENT-01 registry CRUD), retention.py (RIGHTS-04 prune), rollback.py (PROV-04 snapshot pointer)
     cli.py                  `cain` ops CLI (typer); every command supports --json
   migrations/NNNN_*.sql     plain SQL, applied by `cain db migrate`
   config/pipeline.toml      tunables;  config/sources.yaml  source registry seed;  config/glossary.yaml seed terms
@@ -39,7 +40,7 @@ Processes: `cain api` (uvicorn, port 8000), `cain worker` (dispatcher + N worker
 - Time: timestamptz UTC; API emits ISO-8601 with `Z`. Unknown is `null`, never "now".
 - All public responses are built from `publication_snapshots.public_doc` (allowlisted projection, API-01). Public endpoints never read article_revisions/source_segments directly.
 - Untrusted text (feeds, pages, model output) is never rendered as HTML. Segments are plain text + `kind`. The web renders text nodes only.
-- Error classes: `transient` (retry with backoff), `permanent` (no retry; dead), `budget` (pause, retry later), `rights` (never retry).
+- Error classes: `transient` (retry with backoff), `permanent` (no retry; dead), `budget` (pause, retry later), `rights` (never retry), `throttled` (HTTP 429 from the model server: wait and retry **without consuming an attempt**, `runner.Throttled`).
 - Logging: structured JSON lines via `logging` (`cain.log.get(name)`); include job_id/run_id; never log secrets or full article bodies.
 
 ## 3. Data model
@@ -48,10 +49,18 @@ See `server/migrations/0001_init.sql` (commented). Key state machine on `article
 
 ```
 discovered → extracted → screened → enriching → eligible → published
-                   ↘ skipped (irrelevant/spam/over cap)     ↘ review_required (gate held)
+                   ↘ skipped (irrelevant/spam/over cap/over length)   ↘ review_required (gate held)
 any → failed (stage exhausted) | blocked (rights) | withdrawn (editor/rights) ; published → superseded (new snapshot)
 ```
 Legal transitions are enforced by `cain.pipeline.state.transition(article_id, to, reason)`.
+
+**One edge bypasses the table (ADR 0005).** An article that is already live but no longer satisfies the
+completeness policy is unpublished *quietly* by `publish/snapshot.py`: the live snapshot gets
+`withdrawn_at` + `withdrawn_reason = 'incomplete'`, and the status goes back to `enriching` (written on the row the
+publisher already holds locked, because `published → enriching` is an automatic unpublish, not an editorial move —
+`state.ALLOWED` never anticipated it and editorial statuses are never overwritten). The article keeps
+`status_reason = "incomplete: Still being translated and checked."` so an operator can tell "not finished yet" apart
+from an editor's hold. See §7.
 
 ## 4. Jobs and pipeline
 
@@ -65,35 +74,60 @@ claim(worker: str, kinds: list[str] | None, limits: dict[str, int], lease_s: int
     # whose resource bucket has fewer running jobs than limits[resource] (no limit if absent);
     # FOR UPDATE SKIP LOCKED; set running, lease, attempts+1; insert job_attempts row.
 complete(job_id, worker, result: dict | None = None) -> None
-fail(job_id, worker, error: str, error_class: str) -> None
+fail(job_id, worker, error: str, error_class: str, *, retry_after_s: int | None = None) -> bool
     # transient: re-queue with run_after = now + backoff(attempts) (exp base 30s, cap 1h, ±20% jitter) until max_attempts → dead
     # permanent|rights: dead immediately. budget: state=queued, run_after=now+15min, attempts not counted.
+    # throttled (429): state=queued, run_after=now+retry_after_s (default 120 s = [timeouts].rate_limit_wait_s),
+    #   attempts not counted — a rate limit is not the article's fault.
 heartbeat(job_id, worker, lease_s) -> bool       # extend lease; False if lease lost
 reap_expired() -> int                             # running + lease expired → queued (attempt outcome lease_expired)
 stats() -> dict                                   # counts by kind/state, oldest queued age
 ```
 Idempotency keys: `f"{kind}:{article_or_source_id}:{revision_id or ''}:{config_hash}"` — config_hash = short hash of the role's model id + prompt version, so unchanged inputs are never reprocessed (PIPE-02) while a prompt bump legitimately re-runs.
 
+Stored priority = the caller's `priority` plus the `[stage_priority]` boost for the job kind, so later pipeline stages
+(publish 600 → extract 50) drain before fresh items take the shared model slots: an article that has started is
+finished and published before a new one begins.
+
 ### Resource buckets
-`model:flash`, `model:inkling` (limits from `[concurrency]`), `host:<hostname>` (limit `per_host`), `fetch` (limit `fetch_total`). A stage that calls a model sets `resource = "model:" + role_alias`.
+`model:flash`, `model:inkling` (limits from `[concurrency]` — shipped: flash 2, inkling 1), `host:<hostname>` (limit `per_host`), `fetch` (limit `fetch_total`). A stage that calls a model sets `resource = "model:" + role_alias`. Each call caps its output at `[budget].max_output_tokens` (per-stage override `[budget].max_output_tokens_by_stage`), read in `pipeline/runs.py:_call`.
 
 ### Stages (job kinds) — each handler is `def handle(job: Job) -> dict` in `cain/pipeline/<kind>.py`
 | kind | input payload | does | enqueues next |
 |---|---|---|---|
 | `poll_source` | {source_id} | conditional GET via adapter; record source_polls; upsert articles (dedupe on canonical URL + fingerprint) | `extract` per new article |
 | `extract` | {article_id} | fetch page (if rights allow storage), trafilatura → segments, revision (content_hash dedupe), near-dup simhash | `screen` |
-| `screen` | {article_id, revision_id} | cheap model classify + score (forms, section, topics, relevance, spam, dimensions) | `summarize` if score ≥ enrich_min_screen and under cap, else status skipped |
-| `summarize` | {revision_id} | StructuredSummary (§5) with segment evidence | `review_summary` |
-| `review_summary` | {summary_id} | independent review → review_versions | `translate` (if rights excerpt/full) else `annotate` |
+| `screen` | {article_id, revision_id} | cheap model classify + score (forms, section, topics, relevance, spam, dimensions) | `summarize` if score ≥ `[stages].enrich_min_screen` and under `enrich_per_source_daily`; `skipped` for spam/irrelevant/`below_threshold`/`daily_cap`/`too_long` (over `[publication].max_chars`). A skipped item only reaches `publish` when it has a live snapshot to take down (ADR 0005) |
+| `summarize` | {revision_id} | StructuredSummary (§5) with segment evidence | `review_summary` (`publish` for title-only input) |
+| `review_summary` | {summary_id} | independent review → review_versions | `translate` where the effective rights reach `full`; otherwise the item is **not** enriched further (§4 routing note; legacy config: `translate` on excerpt/full, else `annotate`) |
 | `translate` | {revision_id} | segment-aligned translation in bounded chunks | `review_translation` |
-| `review_translation` | {translation_id} | fidelity review, findings; bounded revision loop | `annotate` |
+| `review_translation` | {translation_id} | fidelity review, findings; bounded revision loop (re-`translate` up to `[review].max_revision_attempts`) | `annotate` |
 | `annotate` | {revision_id} | entity mentions + glossary candidates → validated annotation_occurrences | `publish` |
-| `publish` | {article_id} | gate (§7) → atomic publication snapshot | — |
+| `publish` | {article_id} | gate (§7) → atomic publication snapshot; an incomplete article is held back quietly (§3) | — |
 | `trends` | {} | cluster + score + synthesis → trend snapshot (hourly) | — |
 | `featured_word` | {day} | pick daily word | — |
 | `reconcile` | {} | stalled leases, stale artifacts, withdrawn-in-index checks (daily) | — |
 
 The dispatcher (`cain.jobs.scheduler.tick()`, every `dispatch_interval_s`) enqueues `poll_source` for due sources (`next_due_at <= now`, enabled, not in backoff) with key `poll_source:<id>:<due slot>`, plus `trends`/`featured_word`/`reconcile` on their cadences, and calls `reap_expired()`.
+
+### Routing under the completeness policy (ADR 0005)
+
+With `[publication].require_full_translation` on (what ships), the only route that can produce a page is
+`screen → summarize → review_summary → translate → review_translation → annotate → publish`. Two branches are
+dropped because they would spend model time on a story the gate cannot publish (`pipeline/screen.py:offer_publish_or_withdraw`,
+`pipeline/review_summary.py:_enqueue_next_stage`):
+
+* an article longer than `[publication].max_chars` is marked `skipped` / reason `too_long` before the first
+  translation chunk, so one huge post cannot hold a shared model slot for hundreds of chunks;
+* an article whose **effective** rights (revision `rights_mode` ∧ source `rights_mode`) are below `full` is never
+  translated and never annotated — there will be no reader-facing text of ours. It reaches the publisher only when a
+  live snapshot has to come down.
+
+Setting `require_full_translation = false` and `require_summary = false` restores the ADR 0004 routing (excerpt rights
+translated, un-enriched items published as summary/link cards); set `max_chars = 0` with them for the pre-guard behaviour,
+since the length guard applies whenever it is above zero whatever the flags say. Tests pin both behaviours through
+`server/tests/publication_policy.py`, which monkeypatches `gate.publication_config` (`LEGACY` = all three off,
+`FULL_ONLY` = what ships).
 
 ## 5. Model provider layer (`cain.providers`)
 
@@ -131,12 +165,19 @@ class ModelProvider(Protocol):
 Offsets are **Unicode code points** (Python `str` indices; JS must use `Array.from(text)` not UTF-16 indices) into the exact text of the target segment (`artifact_type`/`artifact_id`/`segment_id`). `surface_hash = sha256(surface)`. A builder validates `text[start:end] == surface` before insert; the publisher re-validates against the snapshot text and drops invalid ones (ANN-02).
 
 ## 7. Publication gate and public document
-`publish.gate.evaluate(article_id) -> GateDecision{mode, reason, summary_id, translation_id, hold: bool}`:
-1. Rights: mode ≤ `article_revisions.rights_mode`; `link_only` if no passing summary; `blocked/withdrawn` → no publish.
-2. Summary shown only if its latest review `result in (passed, passed_minor)`, independent or disclosed.
+`publish.gate.evaluate(conn, article_id) -> GateDecision{publishable, mode, reason, summary_id, translation_id, hold, hold_reason, code, rights_mode, title_only, incomplete_cause}`:
+1. Rights: mode ≤ min(`article_revisions.rights_mode`, `sources.rights_mode`); `link_only` if no passing summary; `blocked/withdrawn` → no publish. A model output can never raise the ceiling (RIGHTS-02/03).
+2. Summary shown only if its latest review `result in (passed, passed_minor)` (and `passed_minor` only with `[review].allow_minor`), independent or disclosed. On a `summary_only` source, a summary that reproduces ≥ 16 consecutive characters of the original is withheld and the item drops to a link card (`_summary_copies_source`, RIGHTS-02).
 3. Translation shown only if mode ∈ {excerpt, full}, translation `complete` (or scope=excerpt), review passed (minor allowed per config) and reviewed version == displayed version (VER-06).
 4. Annotations only those valid for the exact displayed text.
-`publish.snapshot.publish(article_id)` builds `public_doc` (shape = `ArticleView` below) inside one transaction, inserts a snapshot, flips `articles.current_snapshot_id`, marks the previous snapshot superseded. Withdrawal sets `withdrawn_at` and nulls `current_snapshot_id` (AC-21).
+5. **Completeness (ADR 0005).** With `[publication].require_full_translation` / `require_summary` on, an article is not
+   publishable at all until its full text is translated **and** that translation passed review, and its summary passed
+   its own review. The decision comes back `publishable = false`, `code = gate.INCOMPLETE`,
+   `incomplete_cause ∈ {rights, summary, translation}` (rights reported first — below `full` the policy can never be
+   satisfied). A same-model review counts: VER-03 requires disclosing the missing independence, not withholding the story.
+   Both flags are read through `gate.publication_config()`, the one place the policy is consulted.
+
+`publish.snapshot.publish(article_id)` builds `public_doc` (shape = `ArticleView` below) inside one transaction, inserts a snapshot, flips `articles.current_snapshot_id`, marks the previous snapshot superseded. Withdrawal sets `withdrawn_at` and nulls `current_snapshot_id` (AC-21). A `code = INCOMPLETE` decision is handled by `_hold_incomplete`, not by the editorial withdrawal path: live snapshots come down with `withdrawn_reason = 'incomplete'`, the article returns to `enriching` (§3), `status_reason` records the reason, and the first notice per article is one log line (`_note_once_per_article`) so a busy source cannot fill the log. `max_publication_chars()` is the length guard used by routing (§4), not by the gate itself. `cain article publish <id>` re-runs the same gate by hand and reports `{published, mode, reason, held…}`.
 
 ## 8. Public HTTP API (`/api`, JSON, no auth)
 Types are pydantic models in `cain/api/schemas.py`; the web mirrors them in `web/src/api/types.ts` (generated: `pnpm gen:api` from `/api/openapi.json`).
@@ -151,7 +192,7 @@ interface StoryCard {
   published_at: string | null; discovered_at: string; is_archival: boolean
   teaser: string[]            // first 1–3 TL;DR bullets (empty for link_only)
   mode: Mode; original_url: string; why_selected: string | null; score: number | null
-  dither_seed: number         // deterministic per article, for the dither art
+  dither_seed: number         // deterministic per article; still projected, no longer drawn (see the note below)
 }
 interface TrendItem { id: string; cluster_id: string | null; rank: number; kind: 'event'|'topic'|'discussion'; label: 'emerging'|'established'|'renewed_discussion'|'single_source'
   confirmation: string; title_en: string; title_zh: string | null; synthesis: string | null
@@ -185,7 +226,7 @@ interface ArticleView extends StoryCard {
   corrections: { public_note: string; at: string }[]; related: StoryCard[] }
 ```
 Endpoints:
-- `GET /api/home` → HomeResponse
+- `GET /api/home` → HomeResponse (`top_pick` + `trending` block + section columns + featured word + pipeline freshness)
 - `GET /api/latest?cursor&form&topic&source&section` → Page<StoryCard> (ordered by coalesce(published_at, discovered_at) desc; both times shown)
 - `GET /api/ranked?…` same filters, ranked; `GET /api/voices?…` (forms ∋ opinion|interview or section=voices)
 - `GET /api/articles/{id}` → ArticleView (404 if not published; 410 with `{withdrawn:true}` if withdrawn)
@@ -194,13 +235,25 @@ Endpoints:
 - `GET /api/sources` → {sources:[SourceRef & {topics, rights_mode, region, affiliation, last_success_at, status}], methodology_md}
 - `GET /api/people/{entity_id}` → EntityCard & {articles: StoryCard[]}
 - `GET /api/search?q&cursor` → Page<StoryCard & {snippet}> (+ `glossary` hits) — only over snapshot search_text
-- `POST /api/corrections` {target_type,target_id,target_version?,segment_id?,category,message,contact?} → 202; rate limit 5/hour per client hash
+- `POST /api/corrections` {target_type,target_id,target_version?,segment_id?,category,message,contact?} → 202; rate limit 5/hour per client hash (`api/ratelimit.py:CORRECTIONS_PER_HOUR`). Kept live by the glossary-entry report form (`pages/GlossaryEntryPage.tsx`); the article page no longer carries one (ADR 0005 owner decision, D-023).
 - `GET /api/health` → {ok, db, last_poll_at, last_trend_at, queue}
 
-Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSite=Strict session cookie; all other admin routes require it plus header `X-CSRF: 1` on writes. Routes: sources (list/create/update/enable/disable/poll-now), articles (list by status, detail with revisions/segments/runs/reviews/translations), review queue (approve/hold/reject with reason), rights change, reprocess (stage), withdraw, pins/suppress, trends (merge/split/pin/rumor), glossary CRUD + feature word, corrections (list/resolve), jobs (stats/list/retry/cancel), budget (today/usage).
+Notes on public fields (ADR 0005 + owner UI decisions D-022/D-023): the projection still emits `title_zh`, `mode`,
+`dither_seed` and `reading.{mode,reason}` unchanged — the contract did not shrink. What changed is what a reader sees:
+on the shipped config every published story is `mode: 'full'`, the article page shows no Chinese subtitle, no mode
+badge and no report-a-problem control, and the front-page lead block uses the trending rail rather than per-article
+`dither_seed` art (the section columns' dithered bands keep their own colour token). `provenance` keeps exact model
+ids and full timestamps in the payload, and admin shows them; the reader page renders friendly names via
+`web/src/lib/models.ts:modelName` plus four dates behind a collapsed Details list (`last_updated_at` is payload-only).
+`corrections[]` (resolved public notes) is still rendered.
+`trending` items keep `label` (`emerging`/`single_source`/…) and `confirmation` in the API; `/trending` cards render only
+the `renewed_discussion` chip plus the confirmation words, and the home `TrendingRail` is plain titles + source counts —
+the owner took the "emerging signal" / "single source" badges out of the reader surfaces.
+
+Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSite=Strict session cookie; all other admin routes require it plus header `X-CSRF: 1` on writes. Routes: sources (list/create/update/enable/disable/poll-now/rights), articles (list by status, detail with revisions/segments/runs/reviews/translations, approve/hold/reject, reprocess, withdraw, pin/suppress, reclassify, **rollback** `{snapshot_id, reason}`), entity registry (**list/create/update/approve/retire** — `admin/entities.py`; approval requires a dated role with an https source), **retention/prune** (POST, applies `[retention]` windows), review queue, rights change, trends (merge/split/pin/rumor/recompute), glossary CRUD + feature word, corrections (list/resolve), jobs (stats/list/retry/cancel), budget (today/usage), submit-url. The admin article page is where a held-back story is diagnosed: status + `status_reason`, snapshots with `withdrawn_at` (plus the automatic `withdraw` row in the actions list, whose reason says "Still being translated and checked."), runs with exact model ids, and the rollback form.
 
 ## 9. Web
-- Routes: `/` home · `/latest` · `/voices` · `/a/:id` article · `/trending` · `/glossary` · `/glossary/:id` · `/saved` · `/sources` · `/people/:id` · `/search` · `/admin/*`.
+- Routes: `/` home · `/latest` · `/top` (ranked, `getRanked`) · `/voices` · `/a/:id` article · `/trending` · `/glossary` · `/glossary/:id` · `/saved` · `/sources` · `/people/:id` · `/search` · `/admin/*` (incl. `/admin/entities`).
 - Styling: plain CSS. `src/styles/tokens.css` defines every colour/font/spacing token; components use CSS modules (`Component.module.css`) and tokens only — no raw hex outside tokens.css. Fonts: Source Serif 4 + IBM Plex Sans/Mono, self-hosted via @fontsource (owner decision 2026-11-28; the A/B switcher was removed).
 - Data: `src/api/client.ts` (`getHome()`, `getLatest(params)`, …) returning typed results; `src/api/fixtures/*.json` for component dev/tests.
 - Saved vocabulary: `src/lib/vocab.ts` — localStorage key `cain.vocab.v1` `{version:1, entries:{[glossaryId]: {saved_at, sense_id?, article_id?}}}`; graceful when storage throws; emits a `cain:vocab` window event so all views stay in sync (SAVE-01..05).
