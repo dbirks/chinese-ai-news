@@ -72,6 +72,8 @@ stage_max_input_chars = 24000
 reserve_per_call_tokens = 6000
 # Output cap per model call (reasoning + JSON). Long articles need room or the JSON is cut off.
 max_output_tokens = 8000
+# Long translation reviews can spend the whole cap on reasoning and return empty content.
+max_output_tokens_by_stage = { review_translation = 16000, translate = 12000 }
 
 [retention]
 # RIGHTS-04: days before stored text and run diagnostics are dropped (0 disables that part).
