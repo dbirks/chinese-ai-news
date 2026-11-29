@@ -1,8 +1,6 @@
 // Trends (ADM-06): last snapshot items + merge/split/mark/pin (all cluster-scoped, reason-gated) and
-// recompute. NOTE (see report NOTES): the admin API exposes no read endpoint for trend clusters — the
-// only readable block is the public /api/trends, whose items carry the trend_item id (tri_), NOT the
-// event_cluster id (clu_) that merge/split/mark/pin require. Each action therefore takes an editable
-// cluster-id field so an operator can target the real cluster; recompute runs POST /trends/recompute.
+// recompute. Each action targets the item's event cluster id (prefilled from the API, editable); recompute runs
+// POST /trends/recompute.
 import { useCallback, useEffect, useState } from 'react'
 import { adminFetch, errorMessage } from './api'
 import { PageTitle, Msg, Mono, Badge, ReasonForm, Field, fmt } from './adminShared'
@@ -64,8 +62,8 @@ export function Trends() {
 }
 
 function TrendCluster({ item, onDone }: { item: TrendItem; onDone: () => void }) {
-  // The public block only exposes the trend-item id; the admin actions require the cluster id.
-  const [clusterId, setClusterId] = useState(item.id)
+  // Trend items carry their event cluster id; the field stays editable for merge targets.
+  const [clusterId, setClusterId] = useState(item.cluster_id ?? item.id)
   const [into, setInto] = useState('')
   const [splitPicks, setSplitPicks] = useState<string[]>([])
   const [confirmation, setConfirmation] = useState('unconfirmed')

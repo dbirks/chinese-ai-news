@@ -200,7 +200,7 @@ def ranked(*, cursor: str | None = None, limit: int | None = None, form: str | N
 # ─────────────── trends ───────────────
 
 _TREND_ITEM_SQL = """
-    SELECT ti.id, ti.rank, ti.kind, ti.label, ti.title_en, ti.title_zh, ti.synthesis,
+    SELECT ti.id, ti.cluster_id, ti.rank, ti.kind, ti.label, ti.title_en, ti.title_zh, ti.synthesis,
            ti.independent_sources, ti.total_mentions, ti.first_seen_at, ti.last_seen_at,
            ti.article_ids, ti.pinned, ec.confirmation
     FROM trend_items ti
@@ -239,7 +239,8 @@ def _item_rows(c: Any, snapshot_id: str) -> list[dict[str, Any]]:
         if not articles:
             continue  # drop trend items left with 0 public articles
         items.append({
-            "id": r["id"], "rank": r["rank"], "kind": r["kind"], "label": r["label"],
+            "id": r["id"], "cluster_id": r["cluster_id"], "rank": r["rank"], "kind": r["kind"],
+            "label": r["label"],
             "confirmation": r["confirmation"] or "unknown", "title_en": r["title_en"],
             "title_zh": r["title_zh"], "synthesis": r["synthesis"],
             "independent_sources": r["independent_sources"], "total_mentions": r["total_mentions"],

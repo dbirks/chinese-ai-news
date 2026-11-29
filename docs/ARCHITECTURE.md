@@ -153,7 +153,7 @@ interface StoryCard {
   mode: Mode; original_url: string; why_selected: string | null; score: number | null
   dither_seed: number         // deterministic per article, for the dither art
 }
-interface TrendItem { id: string; rank: number; kind: 'event'|'topic'|'discussion'; label: 'emerging'|'established'|'renewed_discussion'|'single_source'
+interface TrendItem { id: string; cluster_id: string | null; rank: number; kind: 'event'|'topic'|'discussion'; label: 'emerging'|'established'|'renewed_discussion'|'single_source'
   confirmation: string; title_en: string; title_zh: string | null; synthesis: string | null
   independent_sources: number; total_mentions: number; first_seen_at: string | null; last_seen_at: string | null
   articles: { id: string; title_en: string; source: string; published_at: string | null }[] }

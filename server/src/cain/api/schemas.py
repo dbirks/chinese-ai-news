@@ -57,6 +57,7 @@ class TrendItem(BaseModel):
     model_config = _ALLOW
 
     id: str
+    cluster_id: str | None = None  # stable event cluster id (editor merge/split targets)
     rank: int
     kind: str
     label: str

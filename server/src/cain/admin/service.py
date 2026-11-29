@@ -1504,7 +1504,7 @@ def budget_usage(*, days: int = 14) -> dict[str, Any]:
     by_day: dict[str, dict[str, Any]] = {}
     for r in rows:
         key = r["day"].isoformat()
-        entry = by_day.setdefault(key, {"tokens_used": 0, "daily_limit": daily_limit,
+        entry = by_day.setdefault(key, {"day": key, "tokens_used": 0, "daily_limit": daily_limit,
                                         "stages": {}, "models": {}})
         tokens = int(r["tokens"] or 0) + int(r["reserved"] or 0)
         entry["tokens_used"] += tokens
