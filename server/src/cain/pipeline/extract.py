@@ -42,6 +42,19 @@ MIN_BODY_CHARS = 200  # below this the page is a stub; prefer a longer feed exce
 NEARDUP_WINDOW_DAYS = 14
 NEARDUP_CANDIDATE_CAP = 2000
 NEARDUP_THRESHOLD = 6  # differing bits, as in cain.extract.fingerprint.near_duplicate
+#: SEC-02: a body whose declared type is not one of these is not an article page — parsing a PDF
+#: or an image as HTML would invent content out of binary noise.
+TEXT_CONTENT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
+
+
+def _content_type(headers: dict[str, str]) -> str:
+    """The media type of a response, without parameters ('text/html; charset=utf-8' → 'text/html')."""
+    raw = str((headers or {}).get("content-type") or "")
+    return raw.split(";", 1)[0].strip().lower()
+
+
+def _content_allowed(headers: dict[str, str]) -> bool:
+    return _content_type(headers) in TEXT_CONTENT_TYPES
 
 
 def _now() -> datetime:
@@ -91,6 +104,33 @@ def _rights_revision(article: dict, source: dict, reason: str) -> str:
         _mark_extracted(c, article["id"])
     _enqueue_screen(article["id"], revision_id, source)
     return revision_id
+
+
+def _feed_only_revision(article: dict, source: dict, *, status: str, reason: str) -> dict[str, Any]:
+    """Revise from what the *feed* gave us when the page body could not be used (SEC-02).
+
+    The article stays in the pipeline with the source's own excerpt (or just its title) and the
+    revision records why the page was never read; nothing is inferred from bytes we cannot parse.
+    """
+    excerpt = article.get("feed_summary")
+    scope = "feed_excerpt" if excerpt else "title_only"
+    segments = [{"kind": "p", "text": excerpt}] if excerpt else []
+    content_hash = sha256_text(normalize_text(excerpt or article["original_title"]))
+    revision_id = _existing_revision_id(article["id"], content_hash)
+    if revision_id is None:
+        revision_id = _insert_revision(article, source, scope=scope, status=status,
+                                      stored_text=bool(excerpt), title=article["original_title"],
+                                      segments=segments, content_hash=content_hash, simhash=None,
+                                      reason=reason)
+    with db.conn() as c:
+        c.execute("UPDATE articles SET current_revision_id = %s, updated_at = now() WHERE id = %s",
+                  (revision_id, article["id"]))
+        _mark_extracted(c, article["id"])
+    _enqueue_screen(article["id"], revision_id, source)
+    logger.info("page body unusable; continuing from the feed text",
+                extra={"article_id": article["id"], "revision_id": revision_id,
+                       "extraction_status": status})
+    return {"revision_id": revision_id, "scope": scope, "extraction_status": status, "reason": reason}
 
 
 def _insert_revision(article: dict, source: dict, *, scope: str, status: str, stored_text: bool,
@@ -264,7 +304,6 @@ def handle(job: queue.Job) -> dict:
         try:
             result = fetch(url, timeout_s=timeout_s,
                            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
-            html = result.body.decode("utf-8", "replace")
         except FetchError as exc:
             if exc.error_class == "rights":
                 with db.conn() as c:
@@ -275,6 +314,13 @@ def handle(job: queue.Job) -> dict:
                     state.transition(c, article_id, "failed", f"fetch: {exc}")
                 raise PermanentError(str(exc)) from exc
             raise TransientError(str(exc)) from exc
+
+        # SEC-02: trust the declared type. A PDF/image/JSON body is not a page: keep what the feed
+        # already gave us and say so in extraction_status instead of parsing bytes as HTML.
+        if not _content_allowed(result.headers):
+            return _feed_only_revision(article, source, status="unsupported",
+                                       reason=f"content-type: {_content_type(result.headers) or 'missing'}")
+        html = result.body.decode("utf-8", "replace")
 
     # 4. extract + segment
     if not (html or "").strip():  # a 200 with no body is a flaky answer, not an empty article

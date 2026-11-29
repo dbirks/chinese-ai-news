@@ -49,10 +49,21 @@ max_revision_attempts = 2
 [budget]
 # Token budgets (Collective is self-hosted; cost estimate 0 but tokens are capped).
 daily_tokens = 4_000_000
+# PIPE-07: the calendar-month (UTC) ceiling. Enrichment pauses when committed usage plus
+# in-flight reservations for the current month would pass it, exactly like the daily cap.
+monthly_tokens = 60_000_000
 stage_max_input_chars = 24000
 reserve_per_call_tokens = 6000
 # Output cap per model call (reasoning + JSON). Long articles need room or the JSON is cut off.
 max_output_tokens = 8000
+
+[retention]
+# RIGHTS-04: days before stored text and run diagnostics are dropped (0 disables that part).
+# raw_text_days applies only to revisions whose rights decision was summary_only/link_only —
+# text we were never allowed to republish. Failed-artifact diagnostics (raw model output, error
+# text) go after failed_artifact_days. Run by the daily `reconcile` sweep or `cain retention prune`.
+raw_text_days = 90
+failed_artifact_days = 30
 
 [schedule]
 dispatch_interval_s = 30

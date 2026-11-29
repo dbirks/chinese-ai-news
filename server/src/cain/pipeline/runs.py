@@ -4,9 +4,9 @@ Wraps every call with the two cross-cutting guarantees the product spec demands:
 
 * **PROV-01** — one ``processing_runs`` row per attempt with provider, requested/resolved
   model, prompt id + hash, timestamps, tokens, request ref and output hash.
-* **PIPE-07** — a daily token budget checked against *committed usage plus in-flight
-  reservations* under an advisory lock; over budget raises ``BudgetPaused`` (the queue parks
-  the job for 15 minutes instead of burning the cap).
+* **PIPE-07** — a daily *and* monthly token budget checked against *committed usage plus
+  in-flight reservations* under an advisory lock; over either raises ``BudgetPaused`` (the queue
+  parks the job for 15 minutes instead of burning the cap).
 
 Failures are translated into the queue's error classes (§2): provider trouble, invalid
 output and timeouts are transient (retried with backoff, bounded by the job's attempts),
@@ -39,6 +39,7 @@ DIAGNOSTIC_TRUNCATE = 2000
 
 _BUDGET_DEFAULTS = {
     "daily_tokens": 4_000_000,
+    "monthly_tokens": 60_000_000,
     "stage_max_input_chars": 24_000,
     "reserve_per_call_tokens": 6_000,
 }
@@ -59,9 +60,13 @@ def _canonical_hash(data: dict[str, Any]) -> str:
 
 def _reserve(*, stage: str, provider_name: str, model_id: str, article_id: str | None, revision_id: str | None,
              input_artifact_ids: list[str], initiator: str) -> tuple[str, int | None]:
-    """Lock, check the day's budget, write the run row + reservation. Returns (run_id, ledger_id)."""
+    """Lock, check the day's and month's budgets, write the run row + reservation.
+
+    Returns ``(run_id, ledger_id)``; ``ledger_id`` is ``None`` when a budget pause was recorded.
+    """
     reserve = int(_cfg_value("budget", "reserve_per_call_tokens"))
     daily = int(_cfg_value("budget", "daily_tokens"))
+    monthly = int(_cfg_value("budget", "monthly_tokens"))
     run_id = ids.new_id("run")
     now = datetime.now(UTC)
     with db.conn() as c:
@@ -73,8 +78,23 @@ def _reserve(*, stage: str, provider_name: str, model_id: str, article_id: str |
             WHERE day = (now() AT TIME ZONE 'utc')::date
             """
         ).fetchone()["n"]
+        reason = None
         if used + reserve > daily:
-            logger.warning("budget_paused", extra={"stage": stage, "run_id": run_id, "used": used, "daily": daily})
+            reason = f"daily token budget reached ({used} used + {reserve} reserved > {daily})"
+        elif monthly > 0:
+            # PIPE-07: the month ceiling is checked over the same ledger, one calendar (UTC) month.
+            month_used = c.execute(
+                """
+                SELECT COALESCE(SUM(tokens + reserved_tokens), 0) AS n
+                FROM budget_ledger
+                WHERE day >= (date_trunc('month', now() AT TIME ZONE 'utc')::date)::date
+                """
+            ).fetchone()["n"]
+            if month_used + reserve > monthly:
+                reason = f"monthly token budget reached ({month_used} used + {reserve} reserved > {monthly})"
+        if reason is not None:
+            logger.warning("budget_paused", extra={"stage": stage, "run_id": run_id,
+                                                   "used": used, "daily": daily, "monthly": monthly})
             c.execute(
                 """
                 INSERT INTO processing_runs (id, stage, article_id, revision_id, input_artifact_ids, provider,
@@ -84,7 +104,7 @@ def _reserve(*, stage: str, provider_name: str, model_id: str, article_id: str |
                 """,
                 (
                     run_id, stage, article_id, revision_id, input_artifact_ids, provider_name, model_id,
-                    now, now, initiator, f"daily token budget reached ({used} used + {reserve} reserved > {daily})",
+                    now, now, initiator, reason,
                 ),
             )
             return run_id, None  # committed with the context manager; caller raises BudgetPaused
@@ -193,7 +213,7 @@ def run_model(
         initiator=initiator,
     )
     if ledger_id is None:
-        raise BudgetPaused(f"daily model token budget reached before {stage} ({model_id})")
+        raise BudgetPaused(f"model token budget reached before {stage} ({model_id})")
 
     diagnostics: list[str] = []
     max_chars = int(_cfg_value("budget", "stage_max_input_chars"))

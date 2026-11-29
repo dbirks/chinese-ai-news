@@ -23,6 +23,8 @@ ACTOR = "cli"
 _articles_app = typer.Typer(no_args_is_help=True, help="Inspect articles (admin view).")
 _article_app = typer.Typer(no_args_is_help=True, help="Editorial actions on one article.")
 _trends_app = typer.Typer(no_args_is_help=True, help="Trends.")
+_entities_app = typer.Typer(no_args_is_help=True, help="Entity registry (ENT-01).")
+_retention_app = typer.Typer(no_args_is_help=True, help="Retention windows (RIGHTS-04).")
 
 
 def _emit(data: Any, as_json: bool, human_lines: list[str]) -> None:
@@ -57,10 +59,14 @@ def register(app: typer.Typer) -> None:
     app.add_typer(_articles_app, name="articles")
     app.add_typer(_article_app, name="article")
     app.add_typer(_trends_app, name="trends")
+    app.add_typer(_entities_app, name="entities")
+    app.add_typer(_retention_app, name="retention")
 
     _register_articles(_articles_app)
     _register_article(_article_app)
     _register_trends(_trends_app)
+    _register_entities(_entities_app)
+    _register_retention(_retention_app)
     _register_budget(app)
 
 
@@ -270,6 +276,21 @@ def _register_article(article_app: typer.Typer) -> None:
         _emit(data, as_json, [(f"publish: {data.get('published')} mode={data.get('mode')} "
                               f"reason={data.get('reason')}")])
 
+    @article_app.command("rollback")
+    def article_rollback(article_id: str, snapshot_id: str,
+                         reason: str = typer.Option(..., "--reason"),
+                         as_json: bool = typer.Option(False, "--json")) -> None:
+        """Point an article back at an earlier version that is still eligible (PROV-04)."""
+        from cain.admin import rollback
+
+        try:
+            data = rollback.rollback(article_id, snapshot_id, actor=ACTOR, reason=reason)
+        except AdminError as exc:
+            _fail(exc.message)
+            return
+        _emit(data, as_json, [(f"rolled {article_id} back to {snapshot_id} "
+                              f"(mode={data['mode']}, was {data['previous_snapshot_id']})")])
+
 
 # ─────────────── trends ───────────────
 
@@ -280,6 +301,91 @@ def _register_trends(trends_app: typer.Typer) -> None:
         data = service.recompute_trends()
         _emit(data, as_json,
               [f"snapshot {data['snapshot_id']} status={data['status']} items={data['items']}"])
+
+
+# ─────────────── entities ───────────────
+
+def _register_entities(entities_app: typer.Typer) -> None:
+    @entities_app.command("list")
+    def entities_list(q: str = typer.Option(None, "--q", help="name or alias substring"),
+                      kind: str = typer.Option(None, "--kind"),
+                      status: str = typer.Option(None, "--status"),
+                      limit: int = typer.Option(25, "--limit"),
+                      as_json: bool = typer.Option(False, "--json")) -> None:
+        """Search the entity registry (names and aliases)."""
+        from cain.admin import entities
+
+        data = entities.list_entities(q=q, kind=kind, status=status, limit=limit)
+        lines = []
+        for ent in data["entities"]:
+            names = " / ".join(n for n in (ent.get("name_zh"), ent.get("name_en")) if n)
+            clash = f"  shares-name={','.join(ent['same_name'])}" if ent.get("same_name") else ""
+            lines.append(f"{ent['id']:20} {ent['kind']:12} {ent['status']:11} {names}{clash}")
+        _emit(data, as_json, lines or ["(no entities)"])
+
+    @entities_app.command("add")
+    def entities_add(file: str = typer.Option(..., "--file", help="entities.yaml to sync"),
+                     reason: str = typer.Option("entity registry file sync", "--reason"),
+                     as_json: bool = typer.Option(False, "--json")) -> None:
+        """Upsert entity profiles from a YAML file (created unreviewed; approve separately)."""
+        from cain.admin import entities
+
+        try:
+            data = entities.sync_from_file(file, actor=ACTOR, reason=reason)
+        except AdminError as exc:
+            _fail(exc.message)
+            return
+        lines = [(f"created={len(data['created'])} updated={len(data['updated'])} "
+                  f"skipped={len(data['skipped'])}")]
+        lines += [f"  ! {s['id']}: {s['error']}" for s in data["skipped"]]
+        _emit(data, as_json, lines)
+
+    @entities_app.command("approve")
+    def entities_approve(entity_id: str, reason: str = typer.Option(..., "--reason"),
+                         as_json: bool = typer.Option(False, "--json")) -> None:
+        """Approve a profile — needs dated, https-sourced evidence (ENT-01/02)."""
+        from cain.admin import entities
+
+        try:
+            data = entities.approve(entity_id, actor=ACTOR, reason=reason)
+        except AdminError as exc:
+            _fail(exc.message)
+            return
+        _emit(data, as_json, [f"approved {entity_id}"
+                              + (f" (shares name with {', '.join(data['same_name'])})"
+                                 if data["same_name"] else "")])
+
+    @entities_app.command("retire")
+    def entities_retire(entity_id: str, reason: str = typer.Option(..., "--reason"),
+                        as_json: bool = typer.Option(False, "--json")) -> None:
+        """Retire a profile: it stops resolving against mentions."""
+        from cain.admin import entities
+
+        try:
+            data = entities.retire(entity_id, reason=reason, actor=ACTOR)
+        except AdminError as exc:
+            _fail(exc.message)
+            return
+        _emit(data, as_json, [f"retired {entity_id}"])
+
+
+# ─────────────── retention ───────────────
+
+def _register_retention(retention_app: typer.Typer) -> None:
+    @retention_app.command("prune")
+    def retention_prune(dry_run: bool = typer.Option(False, "--dry-run",
+                                                     help="report what would be cleared"),
+                        as_json: bool = typer.Option(False, "--json")) -> None:
+        """Drop stored text and old run diagnostics that passed their retention window (RIGHTS-04)."""
+        from cain.admin import retention
+
+        data = retention.prune(dry_run=dry_run)
+        lines = [
+            (f"raw_text_days={data['raw_text_days']} failed_artifact_days={data['failed_artifact_days']} "
+             f"{'(dry run) ' if dry_run else ''}revisions={data['revisions_cleared']} "
+             f"segments={data['segments_cleared']} diagnostics={data['diagnostics_cleared']}"),
+        ]
+        _emit(data, as_json, lines)
 
 
 # ─────────────── budget ───────────────

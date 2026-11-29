@@ -75,6 +75,8 @@ _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _ADAPTERS = ("rss", "html_list")
 RIGHTS_MODES = ("link_only", "summary_only", "excerpt", "full")
 _SECTIONS = ("models_research", "voices", "open_source", "industry_society")
+#: NFR-04: the ingest-to-publish window the overview measures (the spec's freshness target is 2 h)
+LAG_WINDOW_HOURS = 24
 
 # stage → the payload builder reprocess() uses to re-enqueue a pipeline stage manually.
 _STAGE_PAYLOAD: dict[str, tuple[str, str]] = {
@@ -165,6 +167,57 @@ def logout(request: Any) -> dict[str, Any]:
 
 # ─────────────── overview ───────────────
 
+def _lag_stats(c: Any) -> dict[str, Any]:
+    """NFR-04: measured ingest-to-publish lag and the separate source-discovery delay.
+
+    ``lag`` is (first publication of the article − discovery) over the articles that first went
+    public inside the window: the pipeline's own delay. ``source_delay`` is (discovery − the
+    source's stated publication time) for the same articles, which is the source's delay and is
+    *not* the pipeline's fault — the spec asks for those two to be distinguished. No data → ``n: 0``
+    and null percentiles, never a made-up number.
+    """
+    rows = c.execute(
+        f"""
+        WITH first_pub AS (
+            SELECT a.id, a.discovered_at, a.published_at, min(ps.published_at) AS first_published_at
+            FROM articles a
+            JOIN publication_snapshots ps ON ps.article_id = a.id
+            GROUP BY a.id
+            HAVING min(ps.published_at) >= now() - make_interval(hours => {int(LAG_WINDOW_HOURS)})
+        ), ingest_lag AS (
+            SELECT count(*) AS n,
+                   percentile_cont(0.5) WITHIN GROUP (
+                       ORDER BY EXTRACT(EPOCH FROM (first_published_at - discovered_at)) / 60.0) AS p50,
+                   percentile_cont(0.9) WITHIN GROUP (
+                       ORDER BY EXTRACT(EPOCH FROM (first_published_at - discovered_at)) / 60.0) AS p90
+            FROM first_pub
+        ), source_delay AS (
+            SELECT count(*) AS n,
+                   percentile_cont(0.5) WITHIN GROUP (
+                       ORDER BY EXTRACT(EPOCH FROM (discovered_at - published_at)) / 60.0) AS p50
+            FROM first_pub WHERE published_at IS NOT NULL
+        )
+        SELECT ingest_lag.n AS lag_n, ingest_lag.p50 AS lag_p50, ingest_lag.p90 AS lag_p90,
+               source_delay.n AS delay_n, source_delay.p50 AS delay_p50
+        FROM ingest_lag, source_delay
+        """
+    ).fetchone()
+
+    def _minutes(value: Any) -> float | None:
+        return None if value is None else round(float(value), 1)
+
+    return {
+        "window_hours": LAG_WINDOW_HOURS,
+        "p50_minutes": _minutes(rows["lag_p50"]),
+        "p90_minutes": _minutes(rows["lag_p90"]),
+        "n": int(rows["lag_n"] or 0),
+        "source_delay": {
+            "p50_minutes": _minutes(rows["delay_p50"]),
+            "n": int(rows["delay_n"] or 0),
+        },
+    }
+
+
 def overview() -> dict[str, Any]:
     """Queue + budget + source health + article counts + trends/corrections/dead jobs (ADM-02)."""
     from cain.jobs import queue
@@ -211,6 +264,8 @@ def overview() -> dict[str, Any]:
             "SELECT count(*) AS n FROM corrections WHERE status = 'open'"
         ).fetchone()["n"])
 
+        lag = _lag_stats(c)
+
         dead = c.execute(
             "SELECT id, kind, attempts, last_error, error_class, updated_at FROM jobs "
             "WHERE state = 'dead' ORDER BY updated_at DESC LIMIT 10"
@@ -232,6 +287,7 @@ def overview() -> dict[str, Any]:
             "backing_off": int(health["backing_off"]),
         },
         "articles_by_status": by_status,
+        "lag": lag,
         "last_trend_snapshot": None if last_trend is None else {
             "id": last_trend["id"], "calculated_at": _iso(last_trend["calculated_at"]),
             "window_hours": last_trend["window_hours"], "status": last_trend["status"],

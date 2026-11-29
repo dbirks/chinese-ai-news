@@ -1,6 +1,6 @@
 """`reconcile` job handler (PIPE-08, ARCHITECTURE §4): the daily consistency sweep.
 
-Three things the rest of the pipeline can assume are *not* automatically true:
+Four things the rest of the pipeline can assume are *not* automatically true:
 
 1. **Stalled leases** — a worker that died mid-job must not hold a job forever
    (:func:`cain.jobs.queue.reap_expired`).
@@ -11,6 +11,9 @@ Three things the rest of the pipeline can assume are *not* automatically true:
    back, or a source whose rights basis was downgraded to ``link_only`` while its snapshot still
    carries a summary/excerpt, must be re-run through the publication gate. The gate, not this
    sweep, decides the resulting mode; we only trigger a republish.
+4. **Retention windows (RIGHTS-04)** — stored page text the source never allowed us to republish,
+   and raw diagnostics from old run failures, are pruned by :mod:`cain.admin.retention`. The sweep
+   is the scheduled half of that workflow; ``cain retention prune`` is the manual one.
 
 The publish stage is imported lazily: it is owned by another worker, and when it is not present
 yet the sweep counts the affected snapshots as ``revalidate.pending`` and says so honestly in
@@ -30,7 +33,7 @@ from cain.jobs.runner import register
 
 logger = log.get("pipeline.reconcile")
 
-__all__ = ["handle", "snapshots_to_revalidate", "stale_sources"]
+__all__ = ["handle", "retention_summary", "snapshots_to_revalidate", "stale_sources"]
 
 #: how much older than its own interval a source may go without success before it is 'stale'
 STALE_FACTOR = 3
@@ -156,12 +159,25 @@ def _dead_jobs() -> int:
     return int(row["n"])
 
 
+def retention_summary() -> dict[str, Any]:
+    """Apply the retention windows; a failure here must not abort the rest of the sweep."""
+    from cain.admin import retention  # deferred: the sweep is a job, the admin layer owns retention
+
+    try:
+        return retention.prune()
+    except Exception as exc:  # noqa: BLE001 - reported honestly instead of silently skipped
+        logger.error("retention prune failed", extra={"error": f"{type(exc).__name__}: {exc}"})
+        return {"error": f"{type(exc).__name__}: {exc}", "revisions_cleared": 0,
+                "segments_cleared": 0, "diagnostics_cleared": 0}
+
+
 @register("reconcile")
 def handle(job: Job) -> dict[str, Any]:
     reaped = queue.reap_expired()
     stale = stale_sources()
     rows = snapshots_to_revalidate()
     revalidation = _revalidate(rows)
+    retention = retention_summary()
     with db.conn() as c:
         c.execute(
             """
@@ -183,6 +199,7 @@ def handle(job: Job) -> dict[str, Any]:
             "pending": 0 if revalidation["module_available"] else len(rows),
         },
         "dead_jobs_24h": dead_jobs,
+        "retention": retention,
     }
     set_state("reconcile", summary)
     logger.info("reconcile", extra={k: v for k, v in summary.items() if k != "revalidate"})

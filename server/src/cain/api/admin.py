@@ -107,6 +107,46 @@ class ReprocessBody(BaseModel):
     reason: str = Field(min_length=1)
 
 
+class RollbackBody(BaseModel):
+    snapshot_id: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+
+
+class EntityCreate(BaseModel):
+    reason: str = Field(min_length=1)
+    kind: str
+    name_zh: str | None = None
+    name_en: str | None = None
+    aliases: list[str] | None = None
+    disambiguation: str | None = None
+    # The profile shape (dated, sourced roles) is validated by cain.admin.entities, which the
+    # CLI drives with the same rules — one validator, two entry points.
+    profile: dict[str, Any] | None = None
+    status: str | None = None
+    id: str | None = None
+
+    def data(self) -> dict[str, Any]:
+        return {k: v for k, v in self.model_dump().items() if k != "reason" and v is not None}
+
+
+class EntityPatch(BaseModel):
+    reason: str = Field(min_length=1)
+    kind: str | None = None
+    name_zh: str | None = None
+    name_en: str | None = None
+    aliases: list[str] | None = None
+    disambiguation: str | None = None
+    profile: dict[str, Any] | None = None
+    status: str | None = None
+
+    def data(self) -> dict[str, Any]:
+        return {k: v for k, v in self.model_dump().items() if k != "reason" and v is not None}
+
+
+class ApproveEntityBody(BaseModel):
+    reason: str = Field(min_length=1)
+
+
 class PinBody(BaseModel):
     reason: str = Field(min_length=1)
     until: str | None = None
@@ -420,6 +460,79 @@ def reclassify(article_id: str, body: ReclassifyBody, actor: str = Actor) -> dic
                                           reason=body.reason, actor=actor)
     except AdminError as exc:
         raise _err(exc) from exc
+
+
+@router.post("/articles/{article_id}/rollback")
+def rollback_article(article_id: str, body: RollbackBody, actor: str = Actor) -> dict[str, Any]:
+    """PROV-04: point the article back at an earlier version that is *still* eligible."""
+    from cain.admin import rollback
+
+    try:
+        return rollback.rollback(article_id, body.snapshot_id, actor=actor, reason=body.reason)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+# ─────────────── entities (ENT-01, ADM-05) ───────────────
+
+@router.get("/entities")
+def list_entities(q: str | None = None, kind: str | None = None, status: str | None = None,
+                  limit: int = Query(default=25, ge=1, le=100), _: str = Actor) -> dict[str, Any]:
+    from cain.admin import entities
+
+    return entities.list_entities(q=q, kind=kind, status=status, limit=limit)
+
+
+@router.post("/entities")
+def create_entity(body: EntityCreate, actor: str = Actor) -> dict[str, Any]:
+    """Insert an unreviewed profile; approval is a separate, evidence-checked action (ENT-01)."""
+    from cain.admin import entities
+
+    try:
+        return entities.create(body.data(), actor=actor, reason=body.reason)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+@router.patch("/entities/{entity_id}")
+def update_entity(entity_id: str, body: EntityPatch, actor: str = Actor) -> dict[str, Any]:
+    from cain.admin import entities
+
+    try:
+        return entities.update(entity_id, body.data(), actor=actor, reason=body.reason)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+@router.post("/entities/{entity_id}/approve")
+def approve_entity(entity_id: str, body: ApproveEntityBody, actor: str = Actor) -> dict[str, Any]:
+    from cain.admin import entities
+
+    try:
+        return entities.approve(entity_id, actor=actor, reason=body.reason)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+@router.post("/entities/{entity_id}/retire")
+def retire_entity(entity_id: str, body: ApproveEntityBody, actor: str = Actor) -> dict[str, Any]:
+    from cain.admin import entities
+
+    try:
+        return entities.retire(entity_id, reason=body.reason, actor=actor)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+# ─────────────── retention (RIGHTS-04) ───────────────
+
+@router.post("/retention/prune")
+def retention_prune(_: str = Actor) -> dict[str, Any]:
+    """Apply the retention windows now instead of waiting for tonight's sweep (admin only: this
+    deletes stored text). The windows live in ``[retention]``; see ``cain retention prune``."""
+    from cain.admin import retention
+
+    return retention.prune()
 
 
 # ─────────────── translation correction (AC-25) ───────────────
