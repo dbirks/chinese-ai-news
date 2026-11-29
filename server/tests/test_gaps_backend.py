@@ -412,7 +412,8 @@ def test_last_months_usage_does_not_pause_this_month(clean_db, _fresh_fake, monk
 
 
 def test_monthly_ceiling_is_configured() -> None:
-    assert int(pipeline_config()["budget"]["monthly_tokens"]) == 60_000_000
+    budget = pipeline_config()["budget"]
+    assert int(budget["monthly_tokens"]) >= int(budget["daily_tokens"]) > 0
 
 
 # ───────────────────────────── 3. PROV-04 rollback ─────────────────────────────

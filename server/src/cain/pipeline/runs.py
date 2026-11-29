@@ -247,7 +247,9 @@ def run_model(
     try:
         result = _call(provider, model_id=model_id, prompt=prompt, schema=schema, user=user, timeout_s=timeout_s)
     except TransientProviderError as exc:
-        if getattr(exc, "status", None) == 429:
+        # 429 and gateway-side failures (502/503/504, connection refused): the Collective is busy or briefly down.
+        # Wait and retry without spending the job's attempts, so an outage can't kill the backlog.
+        if getattr(exc, "status", None) in (429, 502, 503, 504):
             wait = max(int(_cfg_value("timeouts", "rate_limit_wait_s")), int(exc.retry_after_s or 0))
             fail("rate_limited", "throttled", exc, retry_after_s=wait)
         fail("provider_error", "transient", exc)

@@ -86,7 +86,8 @@ class CollectiveProvider:
         except httpx.TimeoutException as exc:
             raise TransientProviderError(f"collective request timed out after {timeout_s:.0f}s") from exc
         except httpx.TransportError as exc:  # connection reset, DNS, protocol errors
-            raise TransientProviderError(f"collective connection failed: {type(exc).__name__}") from exc
+            # Treated like 503 (service unavailable): the gateway is down, not this request.
+            raise TransientProviderError(f"collective connection failed: {type(exc).__name__}", status=503) from exc
 
     def _complete(
         self, messages: list[dict[str, str]], *, model: str, timeout_s: float, max_tokens: int
