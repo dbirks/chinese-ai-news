@@ -718,3 +718,34 @@ def test_escalates_to_the_editorial_queue_only_when_the_summary_also_failed(fake
     assert article["status"] == "review_required"
     assert "translation review failed" in article["status_reason"]
     assert len(_jobs("annotate")) == 2  # pipeline still continues for both items
+
+
+@pytest.fixture(autouse=True)
+def _review_chunks_mirror_translation(monkeypatch, tmp_path):
+    """Most tests here describe review chunks that mirror translation chunks; drop the production override.
+
+    Done through the config file (CAIN_PIPELINE_CONFIG) because stage modules are reloaded between tests.
+    """
+    from cain.config import settings
+
+    src = pathlib.Path(settings().pipeline_config).read_text()
+    cfg_file = tmp_path / "pipeline.toml"
+    cfg_file.write_text("\n".join(line for line in src.splitlines() if not line.startswith("review_chunk_chars")))
+    monkeypatch.setenv("CAIN_PIPELINE_CONFIG", str(cfg_file))
+
+
+def test_review_chunk_chars_makes_smaller_review_chunks(fake, calls, monkeypatch, tmp_path):
+    """A smaller review_chunk_chars splits the review into more, shorter calls (long reviews ran out of output)."""
+    import os
+
+    art, rev = seed(eval_fixture(), rights="full", source_id="src-smallrev", segments=long_segments(12, 600))
+    add_summary(rev)
+    out = run_translate(art, rev)
+    src = pathlib.Path(os.environ["CAIN_PIPELINE_CONFIG"]).read_text()
+    small = tmp_path / "small.toml"
+    small.write_text(src.replace("[translate]", "[translate]\nreview_chunk_chars = 700", 1))
+    monkeypatch.setenv("CAIN_PIPELINE_CONFIG", str(small))
+    n_before = len(calls)
+    run_review(out["translation_id"])
+    review_calls = [c for c in calls[n_before:] if c["schema"].__name__ == "ReviewOutput"]
+    assert len(review_calls) > out["chunks"]

@@ -122,3 +122,7 @@ review_summary = 350
 summarize = 300
 screen = 100
 extract = 50
+
+[translate]
+chunk_chars = 3500
+review_chunk_chars = 1800  # smaller than translation chunks: long reviews returned empty content

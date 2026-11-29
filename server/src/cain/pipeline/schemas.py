@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Score = float | None
 SectionKey = Literal["models_research", "voices", "open_source", "industry_society"]
@@ -18,6 +18,67 @@ def _clamp(v: float | None) -> float | None:
     if v is None:
         return None
     return max(0.0, min(1.0, float(v)))
+
+
+# ─── leniency: repair near-miss model output instead of discarding a whole summary over one field ───
+_CLAIM_TYPES = {"author_claim", "attributed_opinion", "reported_fact", "research_claim", "announcement"}
+_ENTITY_KINDS = {"person", "organization", "model", "project"}
+_ROLES = {"author", "subject", "quoted", "mentioned", "interviewer"}
+_EVENT_KINDS = {"model_release", "funding", "paper", "policy", "interview", "debate", "other"}
+_MODALITIES = {"reported", "announced", "rumored", "hypothetical"}
+
+
+def _clip(v, n):
+    return v[:n] if isinstance(v, str) else v
+
+
+def _repair_summary(d: dict) -> dict:
+    """Clamp lengths, map unknown enum values to safe defaults, drop unusable items.
+
+    Content is never invented: unknown claim types become "author_claim" (still attributed and still reviewed
+    by the independent summary review), entities of unknown kind are dropped, events of unknown kind become
+    "other" and unknown modality becomes "reported".
+    """
+    d = dict(d)
+    d["title_en"] = _clip(d.get("title_en") or "", 300)
+    claims = []
+    for c in (d.get("tldr") or [])[:6]:
+        if not isinstance(c, dict) or not str(c.get("text") or "").strip():
+            continue
+        c = dict(c)
+        c["text"] = _clip(str(c["text"]), 400)
+        if c.get("claim_type") not in _CLAIM_TYPES:
+            c["claim_type"] = "author_claim"
+        c["segment_ids"] = [str(x) for x in (c.get("segment_ids") or [])][:12]
+        claims.append(c)
+    d["tldr"] = claims
+    d["thesis"] = _clip(d.get("thesis"), 400)
+    d["caveats"] = [_clip(str(x), 400) for x in (d.get("caveats") or [])][:6]
+    ents = []
+    for e in d.get("entities") or []:
+        if not isinstance(e, dict) or e.get("kind") not in _ENTITY_KINDS or not str(e.get("surface") or "").strip():
+            continue
+        e = dict(e)
+        e["surface"] = _clip(str(e["surface"]), 80)
+        if e.get("role") not in _ROLES:
+            e["role"] = "mentioned"
+        ents.append(e)
+    d["entities"] = ents[:20]
+    d["topics"] = [str(t) for t in (d.get("topics") or [])][:8]
+    evs = []
+    for ev in d.get("event_candidates") or []:
+        if not isinstance(ev, dict):
+            continue
+        ev = dict(ev)
+        if ev.get("kind") not in _EVENT_KINDS:
+            ev["kind"] = "other"
+        if ev.get("modality") not in _MODALITIES:
+            ev["modality"] = "reported"
+        ev["subject"] = _clip(str(ev.get("subject") or ""), 120)
+        ev["segment_ids"] = [str(x) for x in (ev.get("segment_ids") or [])][:12]
+        evs.append(ev)
+    d["event_candidates"] = evs[:6]
+    return d
 
 
 class ScreenOutput(BaseModel):
@@ -70,6 +131,11 @@ class StructuredSummary(BaseModel):
     entities: list[SummaryEntity] = Field(default_factory=list, max_length=20)
     topics: list[str] = Field(default_factory=list, max_length=8)
     event_candidates: list[EventCandidate] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _lenient(cls, data):
+        return _repair_summary(data) if isinstance(data, dict) else data
 
 
 class Finding(BaseModel):

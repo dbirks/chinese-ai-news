@@ -262,7 +262,9 @@ def handle(job: queue.Job) -> dict:
 
     prompt = load("review_translation")
     cfg = pipeline_config().get("translate") or {}
-    chunk_chars = int(cfg.get("chunk_chars", DEFAULT_CHUNK_CHARS))
+    # Reviews use smaller chunks than translation: a long chunk can make the reviewer spend its whole output
+    # budget reasoning and return empty content.
+    chunk_chars = int(cfg.get("review_chunk_chars", cfg.get("chunk_chars", DEFAULT_CHUNK_CHARS)))
     max_chars = int((pipeline_config().get("budget") or {}).get(
         "stage_max_input_chars", DEFAULT_MODEL_INPUT_CHARS))
 
