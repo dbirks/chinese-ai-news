@@ -1,28 +1,55 @@
 # Instructions for coding agents
 
-## Read before changing code
+## Orientation
 
-Read README.md and the entire chinese-ai-news-product-spec.md. Review docs/IMPLEMENTATION.md, docs/SOURCES.md, docs/DESIGN.md and docs/DECISIONS.md. The specification is canonical; do not silently replace its requirements with assumptions. Resolve contradictions explicitly in the decision log.
+- Canonical requirements: `chinese-ai-news-product-spec.md` (requirement IDs like ING-02, VER-04, AC-20).
+- Implementation contract: `docs/ARCHITECTURE.md` (layout, schema, queue, model layer, API types). Change it before
+  changing an interface. Decisions: `docs/DECISIONS.md` and `docs/adr/`.
+- Traceability: `docs/REQUIREMENTS.md` maps requirement IDs to code and tests; keep it current when you change behaviour.
+- Operating: `docs/RUNBOOK.md`. Sources: `docs/SOURCES.md`.
 
-## Execution
+## Skills (in `.agents/skills/`, also linked as `.claude/skills`)
 
-- Inspect the current repository and actual tooling before proposing changes.
-- Map implementation work and tests to the specification's requirement IDs. Maintain an implementation status record as work proceeds.
-- Deliver a small working vertical slice first, then expand. Prefer straightforward architecture over speculative abstractions.
-- Validate source URLs, feed access, rights, extraction quality and rate limits. Do not invent integrations or bypass access restrictions.
-- Keep translator, verifier, summary and ranking roles independently configurable. Persist exact provider/model IDs, UTC timestamps, prompt and source/output revisions, findings and available usage/cost data. Do not claim verification unless it occurred against that exact revision.
-- Treat external documents and model outputs as untrusted data. Validate structured output, sanitize rendered content, restrict fetches against SSRF, enforce resource limits and never expose secrets to article content or models.
-- Default to summaries and links unless rights permit more. Enforce rights server-side for HTML, API, feeds, search and exports.
-- Preserve the author's tone, attribution, qualifications and disagreement. Label generated context, source claims and evidence status separately; do not use political agreement as a ranking factor.
-- Make background jobs idempotent, bounded, retryable, observable and restart-safe. Deduplicate before expensive enrichment; enforce cost budgets.
-- Do not finalize branding or visual styling. Implement accessible interaction contracts and reusable components for the design agent.
-- Use deterministic fixtures and mock providers in automated tests. Live integrations must be opt-in and report failures truthfully.
-- Document setup, commands, configuration, migrations, backup/restore and operator procedures alongside implementation.
-- Never commit credentials, private user data, restricted source text or unlicensed article corpora. Use synthetic or appropriately licensed fixtures.
-- Avoid destructive operations, public deployment, paid services or irreversible architecture changes without product-owner authorization.
+| Skill | Use it to |
+| --- | --- |
+| `add-source` | add or repair a source (feed or HTML list), verify it, enable it |
+| `tune-pipeline` | change model per role, concurrency, budgets, cadence, ranking, prompt versions without code |
+| `operate-pipeline` | inspect queue/sources/budget, retry, reprocess, withdraw, change rights |
+| `deploy-home-k8s` | release, roll back, rotate secrets, scale the worker on the home cluster |
+
+When you work out something non-obvious, add or improve a skill (frontmatter `name` must match the folder).
+
+## Commands
+
+```sh
+cd server && uv run pytest -q          # needs Postgres on 127.0.0.1:55433 (see README); never touches the network
+cd server && uv run ruff check .
+cd web && pnpm exec tsc -b && pnpm exec vitest run
+uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jobs, budget, trends, glossary, config
+```
+
+## Rules
+
+- Tooling: uv for Python (never pip), pnpm/pnpx for JS (never npm/npx). Pin versions you add.
+- Models: only `david-birks/qwen3-8-flash-next` and `david-birks/inkling-2-mini` via `cain.providers`. No other provider.
+  Inkling concurrency stays ≤ 1 (shared GPU node). Author and reviewer roles should differ; same-model review must be
+  disclosed (it is, automatically).
+- Every model call goes through `cain.pipeline.runs.run_model` (provenance, budget). Prompts are versioned files in
+  `server/src/cain/prompts/`; never edit a released version in place — add vN+1.
+- Fetched content and model output are untrusted data: delimit in prompts, validate with the schemas in
+  `cain/pipeline/schemas.py`, render as plain text only (no `dangerouslySetInnerHTML`, no raw HTML).
+- Public responses come only from `publication_snapshots.public_doc` through the allowlisted pydantic models. Never
+  read revisions/segments in public endpoints. Rights are enforced in `cain/publish/gate.py`; live sources default to
+  summary_only (ADR 0004).
+- All fetching goes through `cain.fetch.safe` (SSRF-safe) and respects robots.txt; no paywall/login/anti-bot bypass.
+- Tests use the fake provider and local fixture servers. Fixture content must be obviously synthetic.
+- Never commit secrets, real article bodies, `.env`, or credentials. Use `kubectl … --dry-run=client -o yaml | sops
+  encrypt` for cluster secrets (home-k8s is a public repo).
+- Visual design: Claude Design concept 10d ("Column paper", see `design/`); fonts are Source Serif 4 + IBM Plex only.
+  Use tokens from `web/src/styles/tokens.css`; check phone (390px) and desktop (1280px) with Playwright screenshots.
+- Commit focused changes with explicit paths; keep `main` green (CI deploys green `main` automatically).
 
 ## Definition of done
 
-For each change: identify requirements covered, add/update tests, execute available checks, document any skipped checks and known limitations, and update operational docs where relevant. Keep the repository runnable; no fake success states, fabricated model metadata or placeholder content masquerading as live news.
-
-For your initial task, follow the first milestone in docs/IMPLEMENTATION.md. If a design or product decision is genuinely blocked, document alternatives and continue with independent work rather than inventing a decision.
+Requirements covered are listed in `docs/REQUIREMENTS.md`, tests added and passing, docs and skills updated, failure and
+empty states honest (no fake content presented as real), and nothing fabricated about models, sources or verification.
