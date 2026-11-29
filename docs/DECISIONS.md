@@ -19,7 +19,9 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-013 | accepted | Queue in Postgres with resource buckets (ADR 0002). |
 | D-014 | accepted | Models: Collective flash-next + inkling-2-mini only; author/reviewer split (ADR 0003). |
 | D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only; font switcher removed (owner, 2026-11-28). |
-| D-015 | accepted | Live sources summary/link-only by default (ADR 0004). |
+| D-015 | superseded | Live sources summary/link-only by default (ADR 0004) — superseded by D-022. |
+| D-022 | accepted | Owner: publish only fully translated + independently reviewed articles with a reviewed summary; live sources rights_mode full on the private tailnet (ADR 0005). Revisit before any public deployment. |
+| D-023 | accepted | Owner: article pages show friendly model names, no Chinese subtitle, no report-a-problem form, provenance in a box under the text (ADM-03 public form and PROV-02 exact-id display renegotiated; data unchanged, visible in admin). |
 
 ## Renegotiated P0 requirements (2026-11-28)
 
