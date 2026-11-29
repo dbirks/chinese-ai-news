@@ -121,13 +121,7 @@ test.describe('phone width (390x844)', () => {
 test.describe('tablet width (768x1024)', () => {
   test.use({ viewport: { width: 768, height: 1024 } })
 
-  // Real app bug, not a test bug: at 768px the feed filter row (`.selects` in
-  // web/src/components/feed/feed.module.css) lays its three selects out at 757px starting from the
-  // 28px gutter, so the Source select ends at x=785 and documentElement.scrollWidth is 785 against a
-  // 768 viewport. /latest, /top and /voices all measure 785 (see screenshots/e2e/latest-768.png,
-  // top-768.png, voices-768.png, which come out 785 wide). The phone (390) and desktop (1280) widths
-  // are clean. Owner of web/src/components/feed/feed.module.css: give `.selects` `min-width: 0` /
-  // `flex-wrap` (or `overflow-x: auto` like `.chips`) and un-fixme these two checks.
+  // Regression guard: the feed filter selects used to overflow sideways at 768px.
   test('the latest feed does not scroll sideways', async ({ page }) => {
     await page.goto('/latest')
     await expect(page.getByTestId('latest-page')).toBeVisible()
