@@ -694,7 +694,8 @@ def test_failed_synthesis_falls_back_to_the_deterministic_heading(clean_db, _fre
     ]
     item = snapshots.compute(72)["items"][0]
     assert item["synthesis"] is None
-    assert item["title_en"] == _cluster_row(item["cluster_id"])["label_en"]
+    # Fallback heading = the newest member article's reviewed English headline (never invented analysis).
+    assert item["title_en"] and item["title_en"] != _cluster_row(item["cluster_id"])["label_en"]
     # the fallback is contained: a later run with a healthy provider synthesises again
     second = snapshots.compute(72)["items"][0]
     assert second["synthesis"] is not None

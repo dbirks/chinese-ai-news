@@ -97,7 +97,19 @@ def _synthesis_input(state: dict[str, Any]) -> str:
 
 
 def _heading(state: dict[str, Any]) -> str:
-    """Deterministic heading for a cluster: its label, never an invented one (TREND-06)."""
+    """Deterministic heading for a cluster, never an invented one (TREND-06).
+
+    Prefer the reviewed English headline of its most recent member article (readable, and already checked);
+    fall back to the cluster label only when no member has one.
+    """
+    members = sorted(
+        state.get("mentions") or [],
+        key=lambda r: r.get("effective_at") or datetime.min.replace(tzinfo=UTC), reverse=True,
+    )
+    for row in members:
+        title = (row.get("title_en") or "").strip()
+        if title:
+            return title[:120]
     return (state.get("label") or f"Cluster {state['id']}")[:120]
 
 
