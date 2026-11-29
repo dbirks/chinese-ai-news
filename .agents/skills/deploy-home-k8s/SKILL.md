@@ -41,3 +41,10 @@ $K exec deploy/chinese-ai-news-worker -- cain jobs stats --json
 
 `kubectl --context admin@home -n default get secret chinese-ai-news-secrets -o jsonpath='{.data.CAIN_ADMIN_TOKEN}' | base64 -d`
 (show it only to the owner, never in logs or commits), then sign in at /admin.
+
+## Backups
+
+`chinese-ai-news-backup` CronJob (03:30 UTC) runs `cain backup dump` to the `chinese-ai-news-backups` PVC (14-day
+retention; an init container chowns the local-path dir for uid 10001). Manual run:
+`kubectl --context admin@home -n default create job --from=cronjob/chinese-ai-news-backup backup-manual-$(date +%s)`.
+Restore with `cain backup restore <file>` into an empty database (docs/RUNBOOK.md "Backups and restore").
