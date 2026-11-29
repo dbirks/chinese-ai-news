@@ -151,8 +151,12 @@ def _call(provider: Any, *, model_id: str, prompt: Prompt, schema: type[BaseMode
     """Provider call with a wall-clock guard so a wedged connection cannot hold the worker forever."""
 
     def invoke() -> ModelResult:
+        budget = pipeline_config().get("budget") or {}
+        stage_max = (budget.get("max_output_tokens_by_stage") or {}).get(prompt.stage)
+        max_tokens = int(stage_max or budget.get("max_output_tokens", 8000))
         return provider.generate_structured(
-            model=model_id, system=prompt.system, user=user, schema=schema, timeout_s=timeout_s
+            model=model_id, system=prompt.system, user=user, schema=schema, timeout_s=timeout_s,
+            max_tokens=max_tokens,
         )
 
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="model-call")

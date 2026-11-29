@@ -51,6 +51,8 @@ max_revision_attempts = 2
 daily_tokens = 4_000_000
 stage_max_input_chars = 24000
 reserve_per_call_tokens = 6000
+# Output cap per model call (reasoning + JSON). Long articles need room or the JSON is cut off.
+max_output_tokens = 8000
 
 [schedule]
 dispatch_interval_s = 30
