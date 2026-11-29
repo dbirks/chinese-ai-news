@@ -13,6 +13,8 @@ summarize = "flash"
 review_summary = "inkling"
 translate = "flash"
 review_translation = "inkling"
+# Used for a chunk only after the primary reviewer returned nothing on an earlier attempt; disclosed as self-checked.
+review_translation_fallback = "flash"
 annotate = "flash"
 entity = "flash"
 trend_synthesis = "flash"
@@ -48,6 +50,7 @@ enrich_per_source_daily = 8
 # VER-04: block on critical/major; allow minor with caveat?
 allow_minor = true
 max_revision_attempts = 2
+fallback_after_attempts = 2
 
 [publication]
 # ADR 0005 (owner decision): the site lists complete articles only. An item is publishable when its

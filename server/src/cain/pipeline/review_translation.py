@@ -283,10 +283,24 @@ def handle(job: queue.Job) -> dict:
         user = render(prompt, article=block.text,
                       translation=_escape_delimiters(json.dumps(payload, ensure_ascii=False, indent=1)))
         input_ids = [translation_id, *block.included_ids] + ([run_ids[0]] if run_ids else [])
-        run_id, out, _result = run_model(
-            stage="review_translation", role="review_translation", schema=ReviewOutput, prompt=prompt,
-            user=user, article_id=article_id, revision_id=revision_id, input_artifact_ids=input_ids,
-        )
+        try:
+            run_id, out, _result = run_model(
+                stage="review_translation", role="review_translation", schema=ReviewOutput, prompt=prompt,
+                user=user, article_id=article_id, revision_id=revision_id, input_artifact_ids=input_ids,
+            )
+        except TransientError:
+            # Some chunks make the reviewer return nothing every time. After the job has already retried, review
+            # just that chunk with the configured fallback role; independence is then recomputed from every
+            # chunk's actual model and disclosed (a same-model check is shown as "self-checked").
+            fallback = (pipeline_config().get("roles") or {}).get("review_translation_fallback")
+            after = int((pipeline_config().get("review") or {}).get("fallback_after_attempts", 2))
+            if not fallback or job.attempts < after:
+                raise
+            run_id, out, _result = run_model(
+                stage="review_translation", role="review_translation_fallback", schema=ReviewOutput,
+                prompt=prompt, user=user, article_id=article_id, revision_id=revision_id,
+                input_artifact_ids=input_ids,
+            )
         run_ids.append(run_id)
         shown = set(block.included_ids)
         chunk_covered, dropped = _map_covered(out.covered_segment_ids, sources, shown)
@@ -306,7 +320,12 @@ def handle(job: queue.Job) -> dict:
     author_model = (author_run or {}).get("resolved_model") or (author_run or {}).get("requested_model")
     reviewer_row = _run_model_row(run_ids[0])
     reviewer_model = reviewer_row and (reviewer_row.get("resolved_model") or reviewer_row.get("requested_model"))
-    independent = bool(reviewer_model) and bool(author_model) and reviewer_model != author_model
+    chunk_models = []
+    for rid in run_ids:
+        row = _run_model_row(rid) or {}
+        chunk_models.append(row.get("resolved_model") or row.get("requested_model"))
+    # Independent only if EVERY chunk was checked by a model other than the translator's.
+    independent = bool(author_model) and all(m and m != author_model for m in chunk_models)
 
     review_id = ids.new_id("rvw")
     with db.conn() as c:

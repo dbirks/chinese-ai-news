@@ -749,3 +749,25 @@ def test_review_chunk_chars_makes_smaller_review_chunks(fake, calls, monkeypatch
     run_review(out["translation_id"])
     review_calls = [c for c in calls[n_before:] if c["schema"].__name__ == "ReviewOutput"]
     assert len(review_calls) > out["chunks"]
+
+
+def test_empty_reviewer_chunk_falls_back_on_retry_and_is_disclosed_as_not_independent(fake):
+    """A chunk the primary reviewer can't answer is reviewed by the fallback role on a retried job (attempts ≥ 2),
+    and the stored review is then NOT independent (fallback = translator's model) — VER-03 disclosure."""
+    from cain.providers.base import InvalidOutput
+
+    art, rev = seed(eval_fixture(), rights="full", source_id="src-fallback")
+    add_summary(rev)
+    out = run_translate(art, rev)
+    # First job attempt: the primary reviewer returns nothing → transient failure, no review row.
+    fake.script["ReviewOutput"] = [InvalidOutput("collective returned empty content", raw="")]
+    with pytest.raises(TransientError):
+        run_review(out["translation_id"])
+    assert not _rows("review_versions", target_id=out["translation_id"])
+    # Retried job (attempts=2): primary fails again, fallback answers.
+    fake.script["ReviewOutput"] = [InvalidOutput("collective returned empty content", raw="")]
+    job = _job("review_translation", {"translation_id": out["translation_id"]})
+    job.attempts = 2
+    review_translation.handle(job)
+    row = _rows("review_versions", target_id=out["translation_id"])[-1]
+    assert row["independent"] is False
