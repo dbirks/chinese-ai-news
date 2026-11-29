@@ -579,8 +579,14 @@ def build_public_doc(
 
     fields = _classification_fields(c, decision.classification_id)
     score, why_selected = _score_fields(c, decision.score_id)
+    screen_title = None
+    if decision.classification_id:
+        row = c.execute("SELECT evidence->>'title_en' AS t FROM classifications WHERE id = %s",
+                        (decision.classification_id,)).fetchone()
+        screen_title = (row or {}).get("t")
+    # Link-only cards still get the screener's faithful English headline (a title is metadata, not body text).
     title_en = (summary["title_en"] if summary is not None and shows_summary else None) \
-        or ctx["original_title"]
+        or screen_title or ctx["original_title"]
 
     doc: dict[str, Any] = {
         "id": article_id,

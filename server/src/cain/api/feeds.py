@@ -347,7 +347,12 @@ def home() -> schemas.HomeResponse:
         or DEFAULT_SECTION_ORDER
     sections = []
     for key in order:
-        docs = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=4)
+        # Summarized stories first; link-only cards only fill the column when there aren't enough.
+        docs = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=4, require_summary=True)
+        if len(docs) < 4:
+            seen = {d["doc"]["id"] for d in docs}
+            extra = _ranked_docs(section=key, hours=24 * 7, exclude_id=top_id, limit=8)
+            docs += [d for d in extra if d["doc"]["id"] not in seen][: 4 - len(docs)]
         sections.append(schemas.SectionBlock(
             key=key, name=SECTION_NAMES.get(key, key.replace("_", " ").title()),
             items=_cards(docs)))
