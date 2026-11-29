@@ -250,7 +250,7 @@ def login(body: LoginBody, request: Request, response: Response) -> dict[str, An
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response) -> dict[str, Any]:
+def logout(request: Request, response: Response, _: str = Actor) -> dict[str, Any]:
     token = request.cookies.get(auth.COOKIE_NAME)
     revoked = auth.revoke_session(token) if token else False
     response.delete_cookie(auth.COOKIE_NAME, path="/api/admin")
