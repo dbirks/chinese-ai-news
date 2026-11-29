@@ -362,8 +362,8 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         if translation is not None:
             mode = rights
             reason = (
-                "Full bilingual text: the source permits republishing and the translation passed "
-                "independent review." if rights == FULL
+                "Full bilingual text: the source permits republishing and the translation passed review."
+                if rights == FULL
                 else "Excerpt: the source permits a limited excerpt and the translation passed review."
             )
         else:
