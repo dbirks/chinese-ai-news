@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 
 from cain import db, ids, log
 from cain.config import pipeline_config
-from cain.jobs.runner import BudgetPaused, PermanentError, TransientError
+from cain.jobs.runner import BudgetPaused, PermanentError, Throttled, TransientError
 from cain.prompts import Prompt
 from cain.providers import router
 from cain.providers.base import InvalidOutput, ModelResult, ProviderError, TransientProviderError, truncate
@@ -43,7 +43,7 @@ _BUDGET_DEFAULTS = {
     "stage_max_input_chars": 24_000,
     "reserve_per_call_tokens": 6_000,
 }
-_TIMEOUT_DEFAULTS = {"model_call_s": 240}
+_TIMEOUT_DEFAULTS = {"model_call_s": 240, "rate_limit_wait_s": 120}
 
 
 def _cfg_value(section: str, key: str) -> Any:
@@ -222,7 +222,8 @@ def run_model(
         diagnostics.append("input_truncated")
     timeout_s = float(_cfg_value("timeouts", "model_call_s"))
 
-    def fail(outcome: str, error_class: str, cause: Exception, *, raw: str | None = None) -> NoReturn:
+    def fail(outcome: str, error_class: str, cause: Exception, *, raw: str | None = None,
+             retry_after_s: int | None = None) -> NoReturn:
         """Record the failed attempt, settle the reservation, raise the queue's error class."""
         diagnostics.append(truncate(raw or str(cause), DIAGNOSTIC_TRUNCATE))
         _finish(
@@ -239,11 +240,16 @@ def run_model(
         )
         if error_class == "permanent":
             raise PermanentError(f"{stage}: {cause}") from cause
+        if error_class == "throttled":
+            raise Throttled(f"{stage}: {cause}", retry_after_s=retry_after_s or 120) from cause
         raise TransientError(f"{stage}: {cause}") from cause
 
     try:
         result = _call(provider, model_id=model_id, prompt=prompt, schema=schema, user=user, timeout_s=timeout_s)
     except TransientProviderError as exc:
+        if getattr(exc, "status", None) == 429:
+            wait = max(int(_cfg_value("timeouts", "rate_limit_wait_s")), int(exc.retry_after_s or 0))
+            fail("rate_limited", "throttled", exc, retry_after_s=wait)
         fail("provider_error", "transient", exc)
     except TimeoutError as exc:
         fail("timeout", "transient", exc)

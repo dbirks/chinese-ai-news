@@ -263,3 +263,19 @@ def test_backoff_schedule(attempts, want):
     for _ in range(50):
         d = queue.backoff(attempts).total_seconds()
         assert want * 0.8 - 0.001 <= d <= want * 1.2 + 0.001
+
+
+def test_throttled_waits_and_keeps_the_attempt(clean_db):
+    """HTTP 429 from the model server: requeue after the wait, don't consume an attempt (owner rule: 2 minutes)."""
+    from datetime import UTC, datetime, timedelta
+
+    from cain import db
+    from cain.jobs import queue
+
+    jid = queue.enqueue("summarize", {}, key="thr:1")
+    job = queue.claim("w", kinds=["summarize"])
+    assert queue.fail(job.id, "w", "429", "throttled", retry_after_s=120)
+    with db.conn() as c:
+        row = c.execute("SELECT state, attempts, run_after FROM jobs WHERE id = %s", (jid,)).fetchone()
+    assert row["state"] == "queued" and row["attempts"] == 0
+    assert row["run_after"] > datetime.now(UTC) + timedelta(seconds=100)

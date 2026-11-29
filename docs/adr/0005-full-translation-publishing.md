@@ -12,9 +12,9 @@ Link-only and summary-only cards are no longer published. Live sources move to `
 
 **Why.** The owner wants every item readable in full English, with a summary, and nothing half-processed on the page.
 
-**Risk.** Full translations of third-party articles are derivative works. The site is private (reachable only on the
-owner's tailnet) and not published publicly. Before any public deployment, revisit this per source: ask for permission,
-use an explicit license, or fall back to ADR 0004 summary/link mode. The rights machinery (per-source `rights_mode`,
+**Rights note.** The owner considered the copyright question and accepted it for this private, tailnet-only site: every
+article links back prominently to its original source. If the site is ever made public, revisit this per source
+(permission, explicit license, or ADR 0004 summary/link mode). The rights machinery (per-source `rights_mode`,
 the gate, withdrawal) is unchanged, so reverting is a config change: set sources back to `summary_only` and
 `[publication] require_full_translation = false`.
 

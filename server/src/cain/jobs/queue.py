@@ -37,7 +37,7 @@ BACKOFF_CAP_S = 3600
 MAX_CANDIDATES = 50  # how many queued candidates one claim examines before giving up
 BUDGET_PAUSE = timedelta(minutes=15)
 ERROR_TRUNCATE = 2000
-ERROR_CLASSES = frozenset({"transient", "permanent", "budget", "rights"})
+ERROR_CLASSES = frozenset({"transient", "permanent", "budget", "rights", "throttled"})
 
 
 @dataclass
@@ -225,12 +225,14 @@ def complete(job_id: int, worker: str, result: dict | None = None) -> bool:
     return True
 
 
-def fail(job_id: int, worker: str, error: str, error_class: str) -> bool:
+def fail(job_id: int, worker: str, error: str, error_class: str, *, retry_after_s: int | None = None) -> bool:
     """Record a failure and apply the retry policy for its error class (ARCHITECTURE §2/§4).
 
     transient → re-queue with exponential backoff, dead after max_attempts;
     permanent/rights → dead immediately;
-    budget → re-queue in 15 minutes without consuming an attempt.
+    budget → re-queue in 15 minutes without consuming an attempt;
+    throttled (HTTP 429 from the model server) → re-queue after ``retry_after_s`` (default 120 s) without
+    consuming an attempt.
     """
     if error_class not in ERROR_CLASSES:
         raise ValueError(f"unknown error_class {error_class!r}")
@@ -252,6 +254,9 @@ def fail(job_id: int, worker: str, error: str, error_class: str) -> bool:
         new_attempts = attempts
         if error_class == "budget":
             state, run_after, new_attempts = "queued", _now() + BUDGET_PAUSE, attempts - 1
+        elif error_class == "throttled":
+            wait = timedelta(seconds=max(1, int(retry_after_s or 120)))
+            state, run_after, new_attempts = "queued", _now() + wait, attempts - 1
         elif error_class == "transient" and attempts < max_attempts:
             state, run_after = "queued", _now() + backoff(attempts)
         else:  # permanent, rights, or transient with attempts exhausted

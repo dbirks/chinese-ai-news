@@ -19,7 +19,7 @@ trend_synthesis = "flash"
 
 [concurrency]
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
-"model:flash" = 1
+"model:flash" = 2  # owner 2026-11-28: two flash-next calls at once
 "model:inkling" = 1
 # Max simultaneous fetches per host, and total fetch jobs.
 per_host = 1
@@ -29,6 +29,8 @@ worker_threads = 6
 
 [timeouts]
 model_call_s = 240
+# HTTP 429 from the Collective: wait this long (or the server's Retry-After if longer), then retry. Owner rule.
+rate_limit_wait_s = 120
 fetch_s = 30
 
 [stages]

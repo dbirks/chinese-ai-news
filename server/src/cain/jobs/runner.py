@@ -41,6 +41,16 @@ class TransientError(JobError):
     error_class = "transient"
 
 
+class Throttled(JobError):
+    """The model server said 429: wait (default 2 minutes, owner rule) and retry without using an attempt."""
+
+    error_class = "throttled"
+
+    def __init__(self, message: str, *, retry_after_s: int = 120) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
+
+
 class PermanentError(JobError):
     error_class = "permanent"
 
@@ -106,7 +116,8 @@ def run_one(worker: str, limits: dict[str, int] | None = None, lease_s: int = 60
         queue.complete(job.id, worker, result)
         outcome = "succeeded"
     except JobError as exc:
-        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", exc.error_class)
+        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", exc.error_class,
+                   retry_after_s=getattr(exc, "retry_after_s", None))
         outcome = f"failed:{exc.error_class}"
         _after_failure(job)
     except Exception as exc:
