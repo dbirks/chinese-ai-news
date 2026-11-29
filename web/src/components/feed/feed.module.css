@@ -34,7 +34,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s3) var(--s5);
-  padding: var(--s4) var(--gutter);
+  padding: var(--s4) 0; /* the page container already provides the side gutter */
   border-bottom: 1px solid var(--rule-strong);
 }
 
