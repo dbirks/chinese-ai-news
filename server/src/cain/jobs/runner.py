@@ -63,6 +63,34 @@ def register(kind: str) -> Callable[[Callable[[Job], dict | None]], Callable[[Jo
     return deco
 
 
+# Hooks run after a job is marked dead (retries exhausted or permanent error), so one failed stage never strands
+# an article: e.g. a dead translation review still lets the reviewed summary be annotated and published.
+ON_DEAD: dict[str, Callable[[Job], None]] = {}
+
+
+def on_dead(kind: str) -> Callable:
+    def deco(fn: Callable[[Job], None]) -> Callable[[Job], None]:
+        ON_DEAD[kind] = fn
+        return fn
+
+    return deco
+
+
+def _after_failure(job: Job) -> None:
+    hook = ON_DEAD.get(job.kind)
+    if hook is None:
+        return
+    from cain import db
+
+    with db.conn() as c:
+        row = c.execute("SELECT state FROM jobs WHERE id = %s", (job.id,)).fetchone()
+    if row and row["state"] == "dead":
+        try:
+            hook(job)
+        except Exception:
+            logger.exception("on_dead hook failed", extra={"job_id": job.id, "kind": job.kind})
+
+
 def run_one(worker: str, limits: dict[str, int] | None = None, lease_s: int = 600) -> bool:
     """Claim one registered-kind job and run its handler. False when nothing was claimable."""
     job = queue.claim(worker, kinds=list(HANDLERS), limits=limits, lease_s=lease_s)
@@ -80,10 +108,12 @@ def run_one(worker: str, limits: dict[str, int] | None = None, lease_s: int = 60
     except JobError as exc:
         queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", exc.error_class)
         outcome = f"failed:{exc.error_class}"
+        _after_failure(job)
     except Exception as exc:
         logger.exception("job handler crashed", extra={"job_id": job.id, "kind": job.kind})
         queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", "transient")
         outcome = "failed:transient"
+        _after_failure(job)
     duration_ms = round((time.monotonic() - started) * 1000, 1)
     logger.info("job finish", extra={"job_id": job.id, "kind": job.kind, "worker": worker,
                                      "outcome": outcome, "duration_ms": duration_ms})

@@ -292,8 +292,13 @@ def _enqueue_review(translation_id: str) -> None:
 
 def _enqueue_annotate(article_id: str, revision_id: str) -> None:
     prompt = load("annotate")
+    # The key carries the newest translation version: a re-translation must re-annotate and republish.
+    with db.conn() as c:
+        row = c.execute("SELECT id FROM translation_versions WHERE revision_id = %s ORDER BY version DESC LIMIT 1",
+                        (revision_id,)).fetchone()
+    trn = row["id"] if row else ""
     queue.enqueue("annotate", {"article_id": article_id, "revision_id": revision_id},
-                  key=f"annotate:{article_id}:{revision_id}:{config_hash('annotate', prompt.id)}",
+                  key=f"annotate:{article_id}:{revision_id}:{config_hash('annotate', prompt.id)}:{trn}",
                   resource=resource_for("annotate"), priority=50)
 
 

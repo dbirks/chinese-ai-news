@@ -35,6 +35,7 @@ STAGE_MODULES: tuple[str, ...] = (
     "trends_job",
     "featured_job",
     "reconcile",
+    "dead_hooks",
 )
 
 
