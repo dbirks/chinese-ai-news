@@ -75,14 +75,17 @@ export function StoryRow({
           </p>
         ) : null}
         <p className={styles.metaRow}>
-          {story.section ? (
-            <span
-              className={styles.dot}
-              style={{ background: `var(--sec-${story.section})` }}
-              aria-hidden="true"
-            />
-          ) : null}
-          <span className={styles.meta}>{meta}</span>
+          <span className={styles.meta}>
+            {story.section ? (
+              // Inline with the text so a wrapping meta line never strands the dot on its own row.
+              <span
+                className={styles.dot}
+                style={{ background: `var(--sec-${story.section})` }}
+                aria-hidden="true"
+              />
+            ) : null}
+            {meta}
+          </span>
           {modeChip(story.mode)}
           {story.is_archival ? <span className={styles.chip} data-testid="archival-chip">archive</span> : null}
         </p>
@@ -92,6 +95,8 @@ export function StoryRow({
 }
 
 function modeChip(mode: Mode) {
+  // Every published story is a full translation now (ADR 0005), so that chip would be noise.
+  if (mode === 'full') return null
   if (mode === 'link_only') {
     return <span className={styles.chip} data-testid="mode-chip">link only</span>
   }

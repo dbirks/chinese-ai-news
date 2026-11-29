@@ -213,9 +213,11 @@
 }
 
 .dot {
+  display: inline-block;
   width: 7px;
   height: 7px;
-  flex: none;
+  margin-right: 6px;
+  vertical-align: 1px;
 }
 
 .meta {
