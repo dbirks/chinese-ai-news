@@ -465,23 +465,19 @@ local only, `ci.yml` does not run them).
 
 ## Known gaps (P0 MUST)
 
-- **ADM-05**: no article-annotation editing surface (the levers are reprocess / suppress / withdraw), and glossary admin edits have no test of their own and do not revalidate dependent annotations. Entity management itself now exists (ENT-01).
-- **UX-03**: near-duplicates are detected and suppressed but never grouped into a visible story.
-- **ED-06**: content-mix monitoring is absent; the topic taxonomy exists but nothing reports the resulting distribution.
-- **ED-08**: vulnerable-author protection is prompt-level only; no pseudonym/sensitive-attribute rule or sensitive-removal escalation in code, untested.
-- **ING-03**: article links are flattened to plain text and page license metadata is not read.
-- **RNK-03**: `pin` / `suppress` / `reclassify` admin endpoints have no automated test (feed effects are tested only).
-- **CLS-01**: the manual classification override (`reclassify_article`) ships untested.
-- **SRC-05**: the editor URL-submission path (`submit_url`) ships untested.
-- **VER-07 (P1)** / **TREND-02**: no debounced trend refresh after meaningful new coverage; hourly only (TREND-02 is otherwise complete).
-- **ARCH-02**: only `SourceAdapter` and `ModelProvider` are declared interfaces; translator / reviewer / summariser /
-clusterer seams are module functions behind pydantic contracts, and nothing cancels an in-flight provider call.
-- **RIGHTS-04**: retention covers the text we were never allowed to republish and old failure diagnostics only — no window for application logs or dump files, and no sensitive-removal escalation beyond ordinary withdrawal.
-- **SEC-05**: no recorded review of the model provider's data-retention/privacy settings.
-- **NFR-01**: the axe audit runs (`e2e/tests/a11y.spec.ts`) but only on demand — no CI job executes the `e2e/` suite, so a regression can land green.
-- **NFR-04**: lag is measured (24 h p50/p90 against the 2 h aim) but not per-priority, and nothing alerts when the aim is missed (see NFR-07).
-- **NFR-07**: no metrics endpoint and no alerting; only structured logs, `/api/health` and admin views.
-- **PIPE-08**: the reconcile sweep does not check stale reviews or spending anomalies.
-- **ANN-07**: no annotation review state — questionable notes can only be removed by reprocessing or withdrawing the article.
-- **AC-28 / AC-29**: acceptance coverage stops at `bootstrap --json` idempotency plus the local `e2e/` suite; deploy, outage and restore remain manual (D-020/D-021), and the e2e specs are not run in CI.
-- **ADR 0005 throughput** (not a spec gap, an accepted consequence): every published item now needs a chunked translation plus two reviews at 1 flash + 1 inkling call at a time, so `enrich_per_source_daily` and `[publication].max_chars` decide how much of a day's output actually reaches the site. Items that fall out are held or `skipped`, not published half-done.
+Closed since the first traceability pass: RNK-03, CLS-01 and SRC-05 now have tests (`server/tests/test_final_gaps.py`).
+PIPE-08 now reports stale reviews and spend anomalies, ED-06 adds a content-mix report, and ANN-07 adds annotation
+suppression (admin Overview / article detail). NFR-01 and AC-29 now run in CI (the `e2e` job gates image publishing).
+RIGHTS-04, PIPE-07, PROV-04, ENT-01, NFR-04 and SEC-02/06 are implemented (see their rows).
+
+Renegotiated in docs/DECISIONS.md (what ships instead, and the follow-up):
+UX-03 (D-017), NFR-07 (D-018), NFR-03 (D-019), NFR-05 and AC-28 restore (D-020, D-021), the publication model (D-022),
+reader-facing provenance and corrections (D-023), trend display (D-024), ED-08 (D-025), ING-03 (D-026), ARCH-02 (D-027),
+SEC-05 (D-028).
+
+Still open (owner-visible, not blocking):
+- **ADM-05**: there's no inline editor for a single annotation's text. Editors suppress it (ANN-07), or reprocess or withdraw the article.
+- **TREND-02**: trends refresh hourly only, with no debounced refresh after a batch of new articles.
+- **NFR-04**: lag is measured against the 2 h aim, but not per source priority, and nothing alerts on misses (see D-018).
+- **Throughput (ADR 0005)**: every published article needs a chunked translation plus two reviews, at 2 flash + 1 inkling
+  calls at a time. `enrich_per_source_daily`, `[publication].max_chars` and the daily token budget decide how much reaches the site.
