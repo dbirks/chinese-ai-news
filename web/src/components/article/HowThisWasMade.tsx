@@ -86,6 +86,8 @@ export function HowThisWasMade({ provenance }: { provenance: Provenance }) {
       label: 'Reviewed',
       at: provenance.translation?.review?.completed_at ?? provenance.summary?.review?.completed_at ?? null,
     },
+    // PROV-03: the fifth distinct event; never used to fake recency elsewhere.
+    { key: 'updated', label: 'Last updated', at: provenance.last_updated_at },
   ]
 
   return (

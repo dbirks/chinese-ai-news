@@ -320,7 +320,7 @@ describe('article page — how this was made', () => {
     expect(details.tagName).toBe('DETAILS')
     expect(details.open).toBe(false)
     const labels = Array.from(details.querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual(['Source published', 'Found by us', 'Translated', 'Reviewed'])
+    expect(labels).toEqual(['Source published', 'Found by us', 'Translated', 'Reviewed', 'Last updated'])
     // dates only — the processing clock never shows a time to readers
     expect(details.textContent).not.toMatch(/\d{2}:\d{2}/)
   })
