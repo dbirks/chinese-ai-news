@@ -26,7 +26,7 @@ function ageOrUnknown(iso: string | null, now: Date): string {
 }
 
 /**
- * One 6b-rail row: mono time column on the left; title, Chinese title, first
+ * One 6b-rail row: mono time column on the left; title, first
  * teaser bullet and the full mono meta line on the right. Both timestamps are
  * shown (ING-05); the section dot is decorative and the name is spelled out,
  * so colour is never the only signal. `showWhy` adds the editorial selection
@@ -62,9 +62,6 @@ export function StoryRow({
         <h2 className={styles.title}>
           <Link to={`/a/${story.id}`}>{story.title_en}</Link>
         </h2>
-        {story.title_zh ? (
-          <p className={styles.titleZh} lang="zh-Hans">{story.title_zh}</p>
-        ) : null}
         {showAuthor ? (
           <p className={styles.author} data-testid="story-author">
             {story.author ?? 'Author unattributed'} in {story.source?.name ?? 'Unknown source'}

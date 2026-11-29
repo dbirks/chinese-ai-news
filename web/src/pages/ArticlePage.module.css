@@ -1,5 +1,5 @@
-/* /a/:id page frame: one reading column (max 720px), a 260px provenance rail from 1100px,
-   sticky reader toggles below it, and the honest failure states. Tokens only (docs/ARCHITECTURE.md §9). */
+/* /a/:id page frame: one centred reading column (max 720px) and the honest failure states.
+   Tokens only (docs/ARCHITECTURE.md §9). */
 
 .page {
   display: grid;
@@ -13,60 +13,6 @@
 
 .column {
   min-width: 0;
-}
-
-.rail {
-  min-width: 0;
-}
-
-.railInner {
-  position: sticky;
-  top: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  padding: var(--s4);
-  border: 1px solid var(--rule);
-  background: var(--paper);
-}
-
-/* Phone / tablet: the reader toggles stay reachable while scrolling the column. */
-.togglesBar {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  background: var(--paper);
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-  padding: var(--s2) 0;
-  margin: var(--s4) 0 var(--s2);
-}
-
-.provFold {
-  margin-top: var(--s5);
-  border-top: 1px solid var(--rule-strong);
-  padding-top: var(--s2);
-}
-
-.provFoldSummary {
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  padding: var(--s3) 0;
-  min-height: var(--tap);
-  display: inline-block;
-}
-
-.provFoldSummary:hover {
-  color: var(--ink);
-}
-
-.provFoldSummary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* ── loading skeleton (paper bars, no spinner) ───────────────────────────── */
@@ -165,16 +111,6 @@
 
 .state a {
   color: var(--accent);
-}
-
-@media (min-width: 1100px) {
-  .page {
-    grid-template-columns: minmax(0, 720px) 260px;
-    justify-content: center;
-    gap: 44px;
-    max-width: var(--maxw);
-    align-items: start;
-  }
 }
 
 @media (max-width: 699px) {

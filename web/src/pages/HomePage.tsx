@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getHome } from '../api/client'
 import type { HomeResponse, SectionKey } from '../api/types'
 import { TopPick } from '../components/home/TopPick'
-import { TrendingStrip } from '../components/home/TrendingStrip'
+import { TrendingRail } from '../components/home/TrendingRail'
 import { SectionColumn } from '../components/home/SectionColumn'
 import { dateHHMM } from '../lib/time'
 import styles from './HomePage.module.css'
@@ -27,7 +27,15 @@ function LoadingHome() {
           <div className={styles.bar} style={{ width: '84%' }} />
           <div className={styles.bar} style={{ width: '60%' }} />
         </div>
-        <div className={styles.artCol} />
+        <div className={styles.railCol}>
+          <div className={`${styles.bar} ${styles.railHead}`} />
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div className={styles.railRow} key={row}>
+              <div className={styles.bar} style={{ width: '90%' }} />
+              <div className={styles.bar} style={{ width: '45%' }} />
+            </div>
+          ))}
+        </div>
       </div>
       <div className={styles.loadRow}>
         {[0, 1, 2, 3].map((col) => (
@@ -44,7 +52,7 @@ function LoadingHome() {
   )
 }
 
-/** Home page (design 10d): top pick, trending band, four section columns. */
+/** Home page (design 10d): top pick with the trending rail beside it, then four section columns. */
 export function HomePage() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
@@ -88,8 +96,17 @@ export function HomePage() {
           Stories may be out of date.
         </p>
       ) : null}
-      {home.top_pick ? <TopPick story={home.top_pick} sectionName={sectionName(home.top_pick.section)} /> : null}
-      {home.trending ? <TrendingStrip trends={home.trending} /> : null}
+      {home.top_pick ? (
+        <TopPick
+          story={home.top_pick}
+          sectionName={sectionName(home.top_pick.section)}
+          trends={home.trending}
+        />
+      ) : home.trending ? (
+        <div className={styles.trendingAlone}>
+          <TrendingRail trends={home.trending} />
+        </div>
+      ) : null}
       <div className={styles.sections}>
         {home.sections.map((section) => <SectionColumn key={section.key} section={section} />)}
       </div>

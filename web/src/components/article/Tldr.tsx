@@ -1,6 +1,6 @@
-// TL;DR block (READ-01.3, SUM-01..03, OPN-02/03, UX-01): clearly generated, clearly attributed.
-// Opinion claims keep the model's own attribution wording ("The author argues…") — we never
-// restate an argument as settled fact, and we show who is speaking when the record says so.
+// Summary block (READ-01.3, SUM-01..03, OPN-03, UX-01): the generated bullets, plainly.
+// Opinion claims keep the record's own speaker ("The author argues…") — we never restate an
+// argument as settled fact, and input-scope limits stay visible.
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
 import { AnnotatedText } from '../annotations/AnnotatedText'
@@ -8,14 +8,6 @@ import styles from './article.module.css'
 
 type Tldr = NonNullable<ArticleView['tldr']>
 type Claim = Tldr['claims'][number]
-
-/** Per-claim labels (OPN-03): only claim kinds that are somebody's view get tagged. */
-const CLAIM_TAGS: Record<string, string> = {
-  author_claim: 'author’s claim',
-  attributed_opinion: 'attributed opinion',
-  research_claim: 'claimed finding',
-  announcement: 'announcement',
-}
 
 /** Input-scope notes (SUM-02): what the summariser was actually given. */
 export function scopeNote(inputScope: string | null | undefined): string | null {
@@ -43,9 +35,8 @@ export function Tldr({ tldr, annotations, articleId }: TldrProps) {
   return (
     <section className={styles.tldr} data-testid="tldr" aria-labelledby="tldr-heading">
       <h2 className={styles.blockHeading} id="tldr-heading">
-        TL;DR
+        Summary
       </h2>
-      <p className={styles.blockLabel}>Generated summary — not a translation</p>
 
       {!tldr ? (
         <p className={styles.muted} data-testid="tldr-empty">
@@ -60,8 +51,7 @@ export function Tldr({ tldr, annotations, articleId }: TldrProps) {
           ) : null}
 
           {tldr.thesis ? (
-            <p className={styles.thesis}>
-              <span className={styles.thesisLabel}>The argument</span>
+            <p className={styles.thesis} data-testid="tldr-thesis">
               <span className={styles.thesisText}>{tldr.thesis}</span>
             </p>
           ) : null}
@@ -123,8 +113,6 @@ function ClaimBullet({
   articleId: string
   learning: boolean
 }) {
-  const tag = CLAIM_TAGS[claim.claim_type] ?? null
-  const evidence = claim.segment_ids.length > 0 ? claim.segment_ids.map(paragraphNumber).join(', ') : null
   return (
     <li className={styles.claim} data-testid={`tldr-claim-${index}`}>
       <span className={styles.dot} aria-hidden="true">
@@ -146,32 +134,7 @@ function ClaimBullet({
           articleId={articleId}
           pinyin={false}
         />
-        {tag || evidence ? (
-          <span className={styles.claimMeta}>
-            {tag ? (
-              <>
-                <span className={styles.claimTag}>{tag}</span>
-                {evidence ? <span className="visually-hidden">{' — see source paragraphs ' + evidence}</span> : null}
-              </>
-            ) : null}
-            {evidence ? (
-              <span
-                className={styles.evidence}
-                title={`Source segments this claim is drawn from: ${evidence}`}
-              >
-                <span className="visually-hidden">{'Source segments this claim is drawn from: '}</span>
-                {claim.segment_ids.map((id) => `¶${paragraphNumber(id)}`).join(' ')}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
       </span>
     </li>
   )
-}
-
-/** Readers see paragraph numbers ("rev_x:s3" or "s3" → "3"), never internal revision ids. */
-function paragraphNumber(id: string): string {
-  const m = /(?:^|:)s(\d+)$/.exec(id)
-  return m ? m[1] : id
 }

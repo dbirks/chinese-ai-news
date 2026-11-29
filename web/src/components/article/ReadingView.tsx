@@ -13,7 +13,7 @@ import {
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
 import { AnnotatedText } from '../annotations/AnnotatedText'
-import { captureAnchor, restoreAnchor } from '../annotations/ReadingToggles'
+import { captureAnchor, ReadingToggles, restoreAnchor } from '../annotations/ReadingToggles'
 import styles from './article.module.css'
 
 export type ReadingLang = 'en' | 'zh' | 'both'
@@ -76,6 +76,16 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
     }
   }, [lang, segments])
 
+  // A control only appears when it can do something on the tab the reader is looking at:
+  // Mandarin highlights need learning_only annotations on a visible layer, pinyin needs the
+  // 中文 layer to be on screen and to carry annotations (VOC-05/07).
+  const showEn = lang !== 'zh'
+  const showZh = lang !== 'en'
+  const showLearning = annotations.some(
+    (a) => a.learning_only && ((a.layer === 'en' && showEn) || (a.layer === 'zh' && showZh)),
+  )
+  const showPinyin = showZh && annotations.some((a) => a.layer === 'zh')
+
   // Roving tabindex + arrow keys: a tablist without them is a keyboard trap (READ-02).
   const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
@@ -92,6 +102,12 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
       <h2 className="visually-hidden" id="reading-heading">
         Article text
       </h2>
+
+      {showLearning || showPinyin ? (
+        <div className={styles.togglesRow} data-testid="reading-toggles-row">
+          <ReadingToggles showLearning={showLearning} showPinyin={showPinyin} />
+        </div>
+      ) : null}
 
       {tabs.length > 1 ? (
         <div className={styles.tabs} role="tablist" aria-label="Reading language" onKeyDown={onTabKeyDown}>
@@ -115,7 +131,7 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
       ) : null}
 
       <div
-        className={`${styles.panel} ${lang === 'both' ? styles.panelBoth : ''}`}
+        className={styles.panel}
         role="tabpanel"
         id="reading-panel"
         aria-labelledby={`reading-tab-${lang}`}
@@ -157,9 +173,9 @@ function SegmentView({
 }) {
   const anchorId = segmentAnchorId(segment.id)
   const isCode = segment.kind === 'code'
-  const wrapperClass = `${styles.segment} ${lang === 'both' ? styles.segmentPair : ''} ${
-    segment.kind === 'h' ? styles.segmentH : ''
-  }`
+  const wrapperClass = [styles.segment, lang === 'both' ? styles.segmentPair : '']
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div className={wrapperClass} data-segment-id={segment.id} data-kind={segment.kind} id={anchorId}>

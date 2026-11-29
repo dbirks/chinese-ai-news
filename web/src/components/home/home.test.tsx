@@ -1,6 +1,6 @@
 // Home frame + front page behaviour on synthetic fixture data (no pixels tested here).
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { HomeResponse } from '../../api/types'
 import homeFixtureJson from '../../api/fixtures/home.json'
@@ -42,11 +42,25 @@ describe('home page', () => {
     expect(lead.getAttribute('href')).toBe(`/a/${fixture.top_pick!.id}`)
   })
 
+  it('drops the Chinese headline and the dithered stack from the lead block', async () => {
+    renderHome(fixture)
+    const pick = await screen.findByTestId('top-pick')
+    expect(pick.textContent).not.toContain(fixture.top_pick!.title_zh!)
+    expect(pick.querySelector('[class*="stack"]')).toBeNull()
+    expect(within(pick).queryByTestId('dither-band')).toBeNull()
+  })
+
   it('renders the four sections in the order the API sent them', async () => {
     renderHome(fixture)
     await screen.findByTestId('top-pick')
     const ids = screen.getAllByTestId(/^section-/).map((el) => el.getAttribute('data-testid'))
     expect(ids).toEqual(['section-models_research', 'section-voices', 'section-open_source', 'section-industry_society'])
+  })
+
+  it('keeps the dithered band on every section column', async () => {
+    renderHome(fixture)
+    await screen.findByTestId('top-pick')
+    expect(screen.getAllByTestId('dither-band')).toHaveLength(4)
   })
 
   it('marks link-only stories and shows a found-time when there is no publish date', async () => {
@@ -56,23 +70,48 @@ describe('home page', () => {
     expect(screen.getAllByText(/found \d+[mhd]/).length).toBeGreaterThan(0)
   })
 
+  it('puts the trending rail beside the top pick, capped at five plain items', async () => {
+    renderHome(fixture)
+    const pick = await screen.findByTestId('top-pick')
+    const rail = within(pick).getByTestId('trending-rail')
+    expect(within(rail).getByRole('heading', { name: 'Trending' })).toBeTruthy()
+    const items = within(rail).getAllByTestId('trending-item')
+    expect(items.length).toBeGreaterThan(0)
+    expect(items.length).toBeLessThanOrEqual(5)
+
+    const first = fixture.trending.items[0]
+    const link = within(items[0]).getByRole('link', { name: first.title_en })
+    expect(link.getAttribute('href')).toBe(`/trending#${first.id}`)
+    expect(items[0].textContent).toContain(`${first.independent_sources} sources · ${first.kind}`)
+
+    // no status chips in this list any more
+    expect(rail.textContent).not.toMatch(/single source|emerging signal/i)
+  })
+
   it('says when the trend block is stale', async () => {
-    renderHome({
-      ...fixture,
-      trending: { ...fixture.trending, status: 'stale', stale: true },
-    })
-    const strip = await screen.findByTestId('trending-strip')
-    expect(strip.textContent).toContain('stale · last updated')
+    renderHome({ ...fixture, trending: { ...fixture.trending, status: 'stale', stale: true } })
+    const rail = await screen.findByTestId('trending-rail')
+    expect(rail.textContent).toContain('stale · last updated')
   })
 
   it('says it is quiet when nothing is trending', async () => {
-    renderHome({
-      ...fixture,
-      trending: { ...fixture.trending, status: 'empty', items: [] },
-    })
-    const strip = await screen.findByTestId('trending-strip')
-    expect(strip.textContent).toContain('quiet: nothing is trending in monitored sources')
+    renderHome({ ...fixture, trending: { ...fixture.trending, status: 'empty', items: [] } })
+    const rail = await screen.findByTestId('trending-rail')
+    expect(rail.textContent).toContain('quiet: nothing is trending in monitored sources')
     expect(screen.queryAllByTestId('trending-item')).toHaveLength(0)
+  })
+
+  it('shows the update time when the block is fresh', async () => {
+    renderHome(fixture)
+    const rail = await screen.findByTestId('trending-rail')
+    expect(rail.textContent).toMatch(/updated \d{2}:\d{2}/)
+  })
+
+  it('keeps the rail when there is no lead story at all', async () => {
+    renderHome({ ...fixture, top_pick: null })
+    const rail = await screen.findByTestId('trending-rail')
+    expect(screen.queryByTestId('top-pick')).toBeNull()
+    expect(within(rail).getAllByTestId('trending-item').length).toBeGreaterThan(0)
   })
 
   it('warns under the masthead when the pipeline is stale', async () => {
@@ -106,5 +145,34 @@ describe('home page', () => {
     const col = await screen.findByTestId('section-voices')
     expect(col.textContent).toContain('Nothing new here yet.')
     expect(col.textContent).not.toContain('Sample column')
+  })
+})
+
+describe('word of the day (masthead)', () => {
+  it('shows the headword with pinyin and its first English sense', async () => {
+    renderHome(fixture)
+    const word = await screen.findByTestId('word-of-day')
+    const entry = fixture.featured_word!.entry
+    expect(word.getAttribute('href')).toBe(`/glossary/${entry.id}`)
+    expect(word.textContent).toContain(entry.simplified)
+    expect(word.textContent).toContain(`${entry.pinyin} · Compute`)
+    expect(word.textContent).not.toMatch(/word of the day/i)
+  })
+
+  it('truncates a long English sense', async () => {
+    const long = structuredClone(fixture)
+    long.featured_word!.entry.senses[0].english =
+      'computing power; the hardware capacity a model needs in order to run at all'
+    renderHome(long)
+    const word = await screen.findByTestId('word-of-day')
+    const note = word.querySelector('[class*="note"]')?.textContent ?? ''
+    expect(note.length).toBeLessThanOrEqual('suànlì · '.length + 29)
+    expect(note).toMatch(/…$/)
+  })
+
+  it('stays out of the masthead when there is no featured word', async () => {
+    renderHome({ ...fixture, featured_word: null })
+    await screen.findByTestId('top-pick')
+    expect(screen.queryByTestId('word-of-day')).toBeNull()
   })
 })

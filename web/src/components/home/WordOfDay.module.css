@@ -1,27 +1,63 @@
+/* Word of the day in the masthead (design 10d): a compact, right-aligned stack on desktop,
+   one line in the phone bar. Only one of the two is displayed, so a screen reader never
+   hears the headword twice. */
+
 .link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+  display: block;
   min-width: 0;
+  text-align: right;
   font-family: var(--font-sans);
-  font-size: 13px;
   color: var(--muted);
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
 }
 
 .zh {
   font-family: var(--font-zh-serif);
   font-weight: 600;
-  font-size: 18px;
-  line-height: 1.2;
+  font-size: 22px;
+  line-height: 1.15;
   color: var(--ink);
 }
 
 .note {
+  font-size: 12.5px;
+  line-height: 1.3;
+  max-width: 26ch;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Phone: "算力 suànlì · Compute; computing power" on one line. */
+.inline {
+  display: none;
 }
 
 @media (max-width: 699px) {
-  .link { align-items: center; }
+  .stacked {
+    display: none;
+  }
+
+  .inline {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .inlineZh {
+    font-family: var(--font-zh-serif);
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--ink);
+  }
 }

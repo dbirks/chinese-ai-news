@@ -26,7 +26,20 @@ export function restoreAnchor(anchor: Anchor | null): void {
   if (delta !== 0) window.scrollTo(0, anchor.scrollY + delta)
 }
 
-export function ReadingToggles({ className }: { className?: string }) {
+/**
+ * The two reader switches. A host that knows what is on screen (the reading view) passes
+ * `showLearning` / `showPinyin`; both default to true so a plain `<ReadingToggles />` still shows
+ * the pair. With neither to show, the control renders nothing instead of a dead switch.
+ */
+export function ReadingToggles({
+  className,
+  showLearning = true,
+  showPinyin = true,
+}: {
+  className?: string
+  showLearning?: boolean
+  showPinyin?: boolean
+}) {
   const { learning, pinyin, setLearning, setPinyin } = useReadingPrefs()
   const anchor = useRef<Anchor | null>(null)
 
@@ -48,34 +61,40 @@ export function ReadingToggles({ className }: { className?: string }) {
     setPinyin(!pinyin)
   }, [pinyin, setPinyin])
 
+  if (!showLearning && !showPinyin) return null
+
   return (
     <div className={`${styles.toggles} ${className ?? ''}`} data-testid="reading-toggles">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={learning}
-        className={styles.toggle}
-        onClick={onLearning}
-        data-testid="toggle-learning"
-      >
-        <span className={styles.track} aria-hidden="true">
-          <span className={styles.knob} />
-        </span>
-        <span className={styles.toggleLabel}>Mandarin highlights</span>
-      </button>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={pinyin}
-        className={styles.toggle}
-        onClick={onPinyin}
-        data-testid="toggle-pinyin"
-      >
-        <span className={styles.track} aria-hidden="true">
-          <span className={styles.knob} />
-        </span>
-        <span className={styles.toggleLabel}>Pinyin</span>
-      </button>
+      {showLearning ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={learning}
+          className={styles.toggle}
+          onClick={onLearning}
+          data-testid="toggle-learning"
+        >
+          <span className={styles.track} aria-hidden="true">
+            <span className={styles.knob} />
+          </span>
+          <span className={styles.toggleLabel}>Mandarin highlights</span>
+        </button>
+      ) : null}
+      {showPinyin ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={pinyin}
+          className={styles.toggle}
+          onClick={onPinyin}
+          data-testid="toggle-pinyin"
+        >
+          <span className={styles.track} aria-hidden="true">
+            <span className={styles.knob} />
+          </span>
+          <span className={styles.toggleLabel}>Pinyin</span>
+        </button>
+      ) : null}
     </div>
   )
 }

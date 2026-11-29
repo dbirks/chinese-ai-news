@@ -11,7 +11,7 @@ export function SectionColumn({ section }: { section: HomeSection }) {
   const items = section.items.slice(0, 4)
   return (
     <section className={styles.col} data-testid={`section-${section.key}`}>
-      <DitherBand variant="band" sectionKey={section.key}>
+      <DitherBand sectionKey={section.key}>
         <h2 className={styles.label}>
           <Link to={`/latest?section=${section.key}`}>{section.name}</Link>
         </h2>

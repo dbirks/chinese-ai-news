@@ -1,5 +1,5 @@
-// Article page behaviour on synthetic fixture data (READ-01/02, PROV-02, VER-03, ADM-03).
-// No network: the article/correction endpoints are mocked, the data is src/api/fixtures/article.json.
+// Article page behaviour on synthetic fixture data (READ-01/02, PROV-02/03, VER-03/05, ADM-04).
+// No network: the article endpoint is mocked, the data is src/api/fixtures/article.json.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,32 +9,16 @@ import { ApiError } from '../../api/client'
 import articleFixtureJson from '../../api/fixtures/article.json'
 import { ArticlePage } from '../../pages/ArticlePage'
 
-const api = vi.hoisted(() => ({ getArticle: vi.fn(), postCorrection: vi.fn() }))
+const api = vi.hoisted(() => ({ getArticle: vi.fn() }))
 vi.mock('../../api/articles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/articles')>()),
   getArticle: api.getArticle,
-  postCorrection: api.postCorrection,
 }))
 
 const fixture = articleFixtureJson as unknown as ArticleView
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
-}
-
-/** Control the ≥1100px breakpoint: 'true' puts provenance in the rail, 'false' folds it at the end. */
-function stubMatchMedia(wide: boolean): void {
-  const matchMedia = (query: string) => ({
-    matches: wide && query.includes('1100'),
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })
-  vi.stubGlobal('matchMedia', matchMedia)
 }
 
 function renderRoute(id: string = fixture.id) {
@@ -54,7 +38,6 @@ function renderArticle(article: ArticleView = fixture) {
 
 beforeEach(() => {
   window.localStorage.clear()
-  stubMatchMedia(true)
 })
 
 afterEach(() => {
@@ -63,23 +46,74 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('article page — reading modes', () => {
-  it('shows a skeleton, then the title, both language tabs and the full-text badge', async () => {
+describe('article page — header', () => {
+  it('shows the section, the headline, and source · author · published date', async () => {
     renderArticle()
     expect(screen.getByTestId('article-loading')).toBeTruthy()
 
     const title = await screen.findByTestId('article-title')
     expect(title.textContent).toBe(fixture.title_en)
 
-    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
-    expect(tabs).toEqual(['English', '中文', 'Both'])
-    expect(screen.getByRole('tab', { name: 'English' }).getAttribute('aria-selected')).toBe('true')
+    const kicker = (await screen.findByTestId('article-header')).querySelector('p')
+    expect(kicker?.textContent).toContain('Models & Research')
+    // the raw forms list is gone; only the opinion/interview flag stays
+    expect(kicker?.textContent).not.toContain('analysis')
+    expect(screen.getByTestId('form-chip-interview').textContent).toBe('interview')
 
-    expect(screen.getByTestId('mode-badge').textContent).toBe('Full translation')
-    expect(screen.getByTestId('reading-view')).toBeTruthy()
+    const meta = screen.getByTestId('article-meta').textContent ?? ''
+    expect(meta).toBe('Example Lab Blog · Sample Author · published Nov 28')
+    expect(meta).not.toMatch(/unknown/i)
+    const stamped = Array.from(screen.getByTestId('article-meta').querySelectorAll('[title]'))
+      .map((el) => el.getAttribute('title'))
+      .filter(Boolean)
+    expect(stamped).toContain('2026-11-28 17:45:00 UTC')
+
     expect(screen.getByTestId('original-link').getAttribute('href')).toBe(fixture.original_url)
     expect(screen.getByTestId('original-link').getAttribute('rel')).toBe('noopener noreferrer')
     expect(screen.getByTestId('original-link').getAttribute('target')).toBe('_blank')
+  })
+
+  it('never repeats the Chinese headline under the title', async () => {
+    renderArticle()
+    const header = await screen.findByTestId('article-header')
+    expect(header.textContent).not.toContain(fixture.title_zh!)
+  })
+
+  it('says "found …" instead of an unknown date when the article has no publication time', async () => {
+    const undated = clone(fixture)
+    undated.published_at = null
+    renderArticle(undated)
+    const meta = (await screen.findByTestId('article-meta')).textContent ?? ''
+    expect(meta).toMatch(/found \w+ \d+/)
+    expect(meta).not.toMatch(/unknown/i)
+  })
+
+  it('drops the author segment entirely when no author is known', async () => {
+    const anonymous = clone(fixture)
+    anonymous.author = null
+    renderArticle(anonymous)
+    const meta = (await screen.findByTestId('article-meta')).textContent ?? ''
+    expect(meta).toBe('Example Lab Blog · published Nov 28')
+  })
+
+  it('shows no reading-mode badge and no right rail (single centred column)', async () => {
+    const { container } = renderArticle()
+    await screen.findByTestId('article-title')
+    expect(screen.queryByTestId('mode-line')).toBeNull()
+    expect(screen.queryByTestId('mode-badge')).toBeNull()
+    expect(container.querySelector('aside')).toBeNull()
+  })
+})
+
+describe('article page — reading column', () => {
+  it('defaults to English and lists both other tabs', async () => {
+    renderArticle()
+    await screen.findByTestId('article-title')
+
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toEqual(['English', '中文', 'Both'])
+    expect(screen.getByRole('tab', { name: 'English' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('reading-view')).toBeTruthy()
   })
 
   it('keeps both language tabs after switching, and shows the Chinese text under 中文', async () => {
@@ -112,7 +146,32 @@ describe('article page — reading modes', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: '中文' }))
   })
 
-  it('wires the annotation layer into the TL;DR and the reading column', async () => {
+  it('shows each reader switch only where it does something (VOC-05/07)', async () => {
+    const user = userEvent.setup()
+    renderArticle()
+    await screen.findByTestId('article-title')
+
+    // English tab: a learning_only annotation lives on the en layer, no pinyin without the zh layer
+    expect(screen.getByTestId('toggle-learning')).toBeTruthy()
+    expect(screen.queryByTestId('toggle-pinyin')).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: '中文' }))
+    expect(screen.queryByTestId('toggle-learning')).toBeNull()
+    expect(screen.getByTestId('toggle-pinyin')).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: 'Both' }))
+    expect(screen.getByTestId('toggle-pinyin')).toBeTruthy()
+  })
+
+  it('hides both switches when nothing on screen can use them', async () => {
+    const bare = clone(fixture)
+    bare.annotations = (bare.annotations ?? []).filter((a) => a.layer === 'summary')
+    renderArticle(bare)
+    await screen.findByTestId('article-title')
+    expect(screen.queryByTestId('reading-toggles')).toBeNull()
+  })
+
+  it('wires the annotation layer into the summary and the reading column', async () => {
     const user = userEvent.setup()
     renderArticle()
     await screen.findByTestId('article-title')
@@ -130,7 +189,7 @@ describe('article page — reading modes', () => {
     expect(card.textContent).toContain('内卷')
   })
 
-  it('renders no reading view for a summary-only article and says why (READ-02, VER-05)', async () => {
+  it('renders no reading view for a summary-only article (READ-02, VER-05)', async () => {
     const summaryOnly = clone(fixture)
     summaryOnly.mode = 'summary_only'
     summaryOnly.reading = {
@@ -142,12 +201,33 @@ describe('article page — reading modes', () => {
     await screen.findByTestId('article-title')
 
     expect(screen.queryByTestId('reading-view')).toBeNull()
-    expect(screen.getByTestId('mode-badge').textContent).toBe('Summary only')
-    const line = screen.getByTestId('mode-line').textContent ?? ''
-    expect(line).toContain('Why there is no more text here')
-    expect(line).toContain('Rights allow summaries and links only for this source')
-    // the summary itself is still labelled as generated, not a translation
-    expect(screen.getByTestId('tldr').textContent).toContain('Generated summary — not a translation')
+    expect(screen.queryByTestId('mode-badge')).toBeNull()
+    // the summary block never claims to be a translation
+    expect(screen.getByTestId('tldr').textContent).not.toContain('not a translation')
+  })
+})
+
+describe('article page — summary block', () => {
+  it('is headed "Summary" with no generated-summary, argument or paragraph labels', async () => {
+    renderArticle()
+    const block = await screen.findByTestId('tldr')
+    expect(within(block).getByRole('heading', { name: 'Summary' })).toBeTruthy()
+    const text = block.textContent ?? ''
+    expect(text).not.toContain('TL;DR')
+    expect(text).not.toContain('Generated summary')
+    expect(text).not.toMatch(/the argument/i)
+    expect(text).not.toContain('¶')
+    expect(text).not.toMatch(/attributed opinion|author’s claim|claimed finding|announcement/i)
+  })
+
+  it('keeps the thesis as the first line and the speaker prefix on an attributed claim', async () => {
+    renderArticle()
+    const block = await screen.findByTestId('tldr')
+    expect(within(block).getByTestId('tldr-thesis').textContent).toContain(fixture.tldr!.thesis!)
+    expect(within(block).getByTestId('tldr-speaker-0').textContent).toBe(
+      fixture.tldr!.claims[0].speaker,
+    )
+    expect(within(block).getAllByTestId('tldr-caveat').length).toBe(fixture.tldr!.caveats.length)
   })
 
   it('says there is no summary when the article has none', async () => {
@@ -160,34 +240,55 @@ describe('article page — reading modes', () => {
     expect(screen.getByTestId('tldr-empty').textContent).toContain(
       'No summary yet — only the title and link are available.',
     )
-    expect(screen.getByTestId('mode-badge').textContent).toBe('Link only')
+  })
+
+  it('states the input scope when the summariser saw less than the whole text', async () => {
+    const partial = clone(fixture)
+    partial.tldr!.input_scope = 'feed_excerpt'
+    renderArticle(partial)
+    const scope = await screen.findByTestId('tldr-scope')
+    expect(scope.textContent).toContain('Summarized from the feed excerpt only')
   })
 })
 
-describe('article page — provenance', () => {
-  it('discloses that the reviewer was the same model, not an independent check (VER-03)', async () => {
+describe('article page — how this was made', () => {
+  it('names the models in friendly words, with the date and the no-fact-check caveat', async () => {
+    const made = clone(fixture)
+    made.provenance.translation!.run.resolved_model = 'david-birks/qwen3-8-flash-next'
+    made.provenance.translation!.review!.reviewer = 'david-birks/inkling-2-mini'
+    made.provenance.translation!.review!.independent = true
+    made.provenance.summary!.run.resolved_model = 'david-birks/qwen3-8-flash-next'
+    made.provenance.summary!.review!.reviewer = 'david-birks/inkling-2-mini'
+    renderArticle(made)
+
+    const box = await screen.findByTestId('how-made')
+    const text = box.textContent ?? ''
+    expect(text).toContain('How this was made')
+    expect(text).toContain(
+      'Translated by Qwen 3.8 Flash Next · checked by Inkling 2 Mini on Nov 28, 2026.',
+    )
+    expect(text).toContain('Summary by Qwen 3.8 Flash Next · checked by Inkling 2 Mini.')
+    expect(text).toContain(
+      'The check compares the English with the Chinese original; it does not fact-check the article.',
+    )
+    // provider names, raw ids and version numbers stay out of the reader's way
+    expect(text).not.toContain('llm_collective')
+    expect(text).not.toContain('sample-translator@')
+    expect(text).not.toMatch(/a different model/i)
+    expect(text).not.toMatch(/\d{2}:\d{2}/)
+  })
+
+  it('labels a same-model check honestly (VER-03)', async () => {
     renderArticle()
-    const panel = await screen.findByTestId('provenance')
-    const text = panel.textContent ?? ''
-    expect(text).toContain('Translated from Simplified Chinese')
-    expect(text).toContain('llm_collective / sample-translator@2.1')
-    expect(text).toContain('sample-verifier@1 · the same model — not an independent check')
-    expect(text).toContain('Passed with minor issues (2)')
-    expect(text).toContain('factual claims not independently verified')
-    expect(text).toContain('Translation version 2 · source revision 7')
-    // the summary was reviewed by a different model, so that line says so
-    expect(text).toContain('a different model')
+    const box = await screen.findByTestId('how-made')
+    // the fixture's translation was checked by the same model it was translated with
+    expect(box.textContent).toContain('checked by Sample Verifier (self-checked)')
+    // …while the summary was checked by another one, so that line says no such thing
+    const summaryLine = within(box).getByTestId('how-made-summary').textContent ?? ''
+    expect(summaryLine).not.toContain('self-checked')
   })
 
-  it('labels an unreported model id as unavailable instead of guessing (PROV-01)', async () => {
-    const unknown = clone(fixture)
-    unknown.provenance.translation!.run.resolved_model = null
-    renderArticle(unknown)
-    const panel = await screen.findByTestId('provenance')
-    expect(panel.textContent).toContain('sample-translator@2 (reported id unavailable)')
-  })
-
-  it('shows an editor review as a human review (VER-06)', async () => {
+  it('says an editor reviewed the piece when the reviewer was human (VER-06)', async () => {
     const human = clone(fixture)
     human.provenance.translation!.review = {
       result: 'passed',
@@ -199,93 +300,45 @@ describe('article page — provenance', () => {
       minor_findings: 0,
     }
     renderArticle(human)
-    const panel = await screen.findByTestId('provenance')
-    expect(panel.textContent).toContain('Reviewed by an editor')
+    const box = await screen.findByTestId('how-made')
+    expect(box.textContent).toContain('checked by an editor')
+    expect(box.textContent).not.toContain('self-checked')
   })
 
-  it('lists the five distinct events with their own times (PROV-03)', async () => {
-    renderArticle()
-    const times = await screen.findByTestId('provenance-times')
-    const labels = Array.from(times.querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual([
-      'Source published',
-      'Found by us',
-      'Translated',
-      'Reviewed',
-      'Last updated',
-    ])
+  it('omits the translation sentence when no translation is published', async () => {
+    const noTranslation = clone(fixture)
+    noTranslation.provenance.translation = null
+    renderArticle(noTranslation)
+    const box = await screen.findByTestId('how-made')
+    expect(within(box).queryByTestId('how-made-translated')).toBeNull()
+    expect(within(box).getByTestId('how-made-summary').textContent).toContain('Summary by')
   })
 
-  it('folds provenance to the end of the column on narrow screens', async () => {
-    stubMatchMedia(false)
+  it('keeps the exact stamps in a collapsed Details list', async () => {
     renderArticle()
-    await screen.findByTestId('article-title')
-    expect(screen.getByTestId('provenance-fold')).toBeTruthy()
-    expect(screen.getByTestId('toggles-bar')).toBeTruthy()
+    const details = (await screen.findByTestId('how-made-details')) as HTMLDetailsElement
+    expect(details.tagName).toBe('DETAILS')
+    expect(details.open).toBe(false)
+    const labels = Array.from(details.querySelectorAll('dt')).map((dt) => dt.textContent)
+    expect(labels).toEqual(['Source published', 'Found by us', 'Translated', 'Reviewed'])
+    // dates only — the processing clock never shows a time to readers
+    expect(details.textContent).not.toMatch(/\d{2}:\d{2}/)
   })
 })
 
 describe('article page — corrections', () => {
-  it('sends a report and confirms an editor will look at it (ADM-03)', async () => {
-    const user = userEvent.setup()
-    api.postCorrection.mockResolvedValue({ id: 'cor_1', status: 'received' })
+  it('has no report-a-problem control on the page', async () => {
     renderArticle()
     await screen.findByTestId('article-title')
-
-    await user.click(screen.getByTestId('correction-open'))
-    await user.selectOptions(screen.getByTestId('correction-category'), 'mistranslation')
-    await user.selectOptions(screen.getByTestId('correction-segment'), 's2')
-    await user.type(
-      screen.getByTestId('correction-message'),
-      'Paragraph two renders 显存带宽 as "cpu memory"; it should be memory bandwidth.',
-    )
-    await user.click(screen.getByTestId('correction-submit'))
-
-    const done = await screen.findByTestId('correction-done')
-    expect(done.textContent).toContain('Thanks — an editor will look at this.')
-    expect(api.postCorrection).toHaveBeenCalledWith({
-      target_type: 'article',
-      target_id: fixture.id,
-      segment_id: 's2',
-      category: 'mistranslation',
-      message: 'Paragraph two renders 显存带宽 as "cpu memory"; it should be memory bandwidth.',
-      contact: null,
-    })
-  })
-
-  it('validates the message inline before sending anything', async () => {
-    const user = userEvent.setup()
-    api.postCorrection.mockResolvedValue({ id: 'cor_1', status: 'received' })
-    renderArticle()
-    await screen.findByTestId('article-title')
-    await user.click(screen.getByTestId('correction-open'))
-    await user.click(screen.getByTestId('correction-submit'))
-
-    expect(screen.queryByTestId('correction-error')).toBeNull()
-    const errors = screen.getAllByRole('alert').map((el) => el.textContent)
-    expect(errors).toContain('Pick what the problem is.')
-    expect(api.postCorrection).not.toHaveBeenCalled()
-  })
-
-  it('explains the rate limit when the API returns 429', async () => {
-    const user = userEvent.setup()
-    api.postCorrection.mockRejectedValue(
-      new ApiError(429, { detail: { code: 'rate_limited', message: 'Too many corrections submitted.' } }),
-    )
-    renderArticle()
-    await screen.findByTestId('article-title')
-    await user.click(screen.getByTestId('correction-open'))
-    await user.selectOptions(screen.getByTestId('correction-category'), 'other')
-    await user.type(screen.getByTestId('correction-message'), 'A short but real report about this piece.')
-    await user.click(screen.getByTestId('correction-submit'))
-
-    const error = await screen.findByTestId('correction-error')
-    expect(error.textContent).toBe('Too many reports from this browser; try again later.')
+    expect(screen.queryByTestId('correction-open')).toBeNull()
+    expect(screen.queryByText(/report a problem/i)).toBeNull()
   })
 
   it('shows published correction notes at the top of the body', async () => {
     const corrected = clone(fixture)
-    corrected.corrections = [{ public_note: 'An earlier version mistranslated the model name.', at: '2026-11-29T09:00:00Z' }]
+    corrected.corrections = [
+      { public_note: 'An earlier version mistranslated the model name.', at: '2026-11-29T09:00:00Z' },
+    ]
     renderArticle(corrected)
     const note = await screen.findByTestId('correction-note-0')
     expect(note.textContent).toContain('Correction')
@@ -328,7 +381,13 @@ describe('article page — failure states', () => {
   it('lists related stories without exceeding four', async () => {
     const related = clone(fixture)
     const card = { ...fixture, id: 'rel-1', title_en: 'Sample related piece' }
-    related.related = [card, { ...card, id: 'rel-2' }, { ...card, id: 'rel-3' }, { ...card, id: 'rel-4' }, { ...card, id: 'rel-5' }]
+    related.related = [
+      card,
+      { ...card, id: 'rel-2' },
+      { ...card, id: 'rel-3' },
+      { ...card, id: 'rel-4' },
+      { ...card, id: 'rel-5' },
+    ]
     renderArticle(related)
     await screen.findByTestId('related')
     expect(screen.getAllByTestId('story-item')).toHaveLength(4)

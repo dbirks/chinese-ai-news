@@ -66,9 +66,30 @@
   min-width: 0;
 }
 
-.artCol {
-  height: 200px;
-  background: var(--paper-2);
+.railCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.railHead {
+  height: 16px;
+  width: 45%;
+}
+
+.railRow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* No lead story: the trending rail stands on its own under the masthead. */
+.trendingAlone {
+  padding: 16px var(--gutter) 18px;
+  border-bottom: 1px solid var(--rule-strong);
 }
 
 .bar {
@@ -101,9 +122,19 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .artCol {
+  .railCol {
     grid-column: 1 / -1;
-    height: 24px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s6);
+  }
+
+  .railHead {
+    grid-column: 1 / -1;
+  }
+
+  .railRow {
+    border-bottom: 1px solid var(--rule);
   }
 
   .loadRow {
@@ -129,8 +160,9 @@
     gap: var(--s4);
   }
 
-  .artCol {
-    height: 16px;
+
+  .railCol {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .loadRow {

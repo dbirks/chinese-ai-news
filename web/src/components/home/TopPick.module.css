@@ -38,15 +38,6 @@
   color: inherit;
 }
 
-.titleZh {
-  margin: 0;
-  font-family: var(--font-zh-serif);
-  font-weight: 400;
-  font-size: 17px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
 .bullets {
   display: flex;
   flex-direction: column;
@@ -98,14 +89,16 @@
   color: var(--muted);
 }
 
+/* Tablet: no third column — the trending rail goes under the top pick, full width. */
 @media (max-width: 1099px) {
   .top {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--gap-col) var(--s6);
   }
 
-  .top .dither {
+  .rail {
     grid-column: 1 / -1;
+    margin-top: var(--s4);
   }
 }
 
@@ -118,5 +111,9 @@
 
   .bullets {
     padding-top: 0;
+  }
+
+  .rail {
+    margin-top: var(--s4);
   }
 }

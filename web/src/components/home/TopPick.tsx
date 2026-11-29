@@ -1,11 +1,22 @@
 import { Link } from 'react-router'
-import type { StoryCard } from '../../api/types'
-import { DitherBand } from './DitherBand'
+import type { StoryCard, TrendBlock } from '../../api/types'
 import { MetaLine } from './MetaLine'
+import { TrendingRail } from './TrendingRail'
 import styles from './TopPick.module.css'
 
-/** The lead story block of design 10d: kicker + headline, generated TL;DR bullets, dithered "photo". */
-export function TopPick({ story, sectionName }: { story: StoryCard; sectionName: string | null }) {
+/**
+ * The lead story block of design 10d: kicker + headline, the generated summary bullets, and the
+ * trending rail in the freed third column. No decorative image block — the rail carries it.
+ */
+export function TopPick({
+  story,
+  sectionName,
+  trends,
+}: {
+  story: StoryCard
+  sectionName: string | null
+  trends: TrendBlock | null
+}) {
   const bullets = story.teaser ?? []
   return (
     <section className={styles.top} data-testid="top-pick">
@@ -14,9 +25,6 @@ export function TopPick({ story, sectionName }: { story: StoryCard; sectionName:
         <h1 className={styles.title}>
           <Link to={`/a/${story.id}`}>{story.title_en}</Link>
         </h1>
-        {story.title_zh ? (
-          <p className={styles.titleZh} lang="zh-Hans">{story.title_zh}</p>
-        ) : null}
         <MetaLine story={story} variant="lead" />
       </div>
       <div className={styles.bullets}>
@@ -36,7 +44,7 @@ export function TopPick({ story, sectionName }: { story: StoryCard; sectionName:
           <p className={styles.none}>This story is linked only, so there is no summary.</p>
         )}
       </div>
-      <DitherBand variant="stack" className={styles.dither} />
+      {trends ? <TrendingRail trends={trends} className={styles.rail} /> : null}
     </section>
   )
 }

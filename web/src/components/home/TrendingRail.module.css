@@ -1,0 +1,86 @@
+/* Trending rail in the design 6b idiom: mono header over a strong rule, status on its own line,
+   then a plain list. Tokens only. */
+
+.rail {
+  min-width: 0;
+}
+
+.head {
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: var(--fs-meta); /* 11.5px */
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.status {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.statusWarn {
+  color: var(--warn);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.itemTitle {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.itemTitle:hover {
+  text-decoration: underline;
+}
+
+.itemMeta {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+/* Tablet and phone: the rail leaves the third column and sits under the top pick (see
+   TopPick.module.css), where the items read as a two-column list. */
+@media (max-width: 1099px) {
+  .items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s6);
+  }
+}
+
+@media (max-width: 699px) {
+  .items {
+    display: flex;
+    flex-direction: column;
+  }
+}
