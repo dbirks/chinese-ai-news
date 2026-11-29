@@ -68,6 +68,20 @@ def _env(monkeypatch, clean_db):
     robots.reset()
 
 
+@pytest.fixture(autouse=True)
+def _publication_policy(monkeypatch):
+    """Run the acceptance walkthroughs under the pre-ADR-0005 publication policy.
+
+    The AC scenarios describe the *modes* (summary cards, link cards) and the funnel that used to
+    publish them; the completeness policy is a single config read, pinned off here through
+    :mod:`publication_policy` so those contracts stay under test. ADR 0005 itself — complete
+    articles only, quiet withdrawal, the new routing — is covered in tests/test_full_publish.py.
+    """
+    from publication_policy import set_publication
+
+    return set_publication(monkeypatch)
+
+
 @pytest.fixture
 def fake():
     from cain.providers import router

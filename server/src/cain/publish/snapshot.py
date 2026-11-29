@@ -32,6 +32,13 @@ __all__ = ["publish", "publish_in_tx"]
 VOLATILE_DOC_FIELDS = ("provenance", "last_updated_at")
 #: gate codes that mean "this must stop being visible", as opposed to "not ready yet"
 WITHDRAWAL_CODES = frozenset({"withdrawn", "blocked", "rights_revoked"})
+#: ADR 0005: an unfinished article is put back the way it came, quietly, with no editorial hold
+INCOMPLETE_STATUS_REASON = f"{gate.INCOMPLETE}: {gate.INCOMPLETE_REASON}"
+#: where a quietly withdrawn article goes: still being worked on, not withdrawn by an editor
+INCOMPLETE_HOLD_STATUS = "enriching"
+#: the two statuses a story the pipeline itself published can be in; anything else (withdrawn,
+#: skipped, review_required, superseded, …) is an editorial state the publisher must not overwrite
+PUBLISHABLE_STATUSES = frozenset({"published", "eligible"})
 
 
 def doc_digest(doc: dict[str, Any]) -> str:
@@ -155,6 +162,75 @@ def publish_in_tx(c: psycopg.Connection, article_id: str, actor: str = "schedule
             "reason": decision.reason}
 
 
+def _note_once_per_article(c: psycopg.Connection, article_id: str, decision: gate.GateDecision) -> None:
+    """Log the first time we notice this article is held back; stay quiet on every re-run.
+
+    ``status_reason`` is the marker: it is set to the same constant whenever the article is held
+    incomplete, so a repeated publish does not spam the log (one busy source cannot fill it).
+    """
+    row = c.execute("SELECT status_reason FROM articles WHERE id = %s", (article_id,)).fetchone()
+    if row is not None and row["status_reason"] == INCOMPLETE_STATUS_REASON:
+        return
+    logger.info("publication held: article not complete", extra={
+        "article_id": article_id, "code": decision.code, "cause": decision.incomplete_cause,
+        "rights_mode": decision.rights_mode})
+
+
+def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: gate.GateDecision,
+                     actor: str) -> dict[str, Any]:
+    """ADR 0005: an article that is still being processed must not sit on the site.
+
+    A live snapshot is withdrawn with reason ``incomplete`` and a story the pipeline published itself
+    returns to ``enriching`` — this is deliberately not
+    :func:`cain.publish.withdraw.withdraw_in_tx`, which records an editorial withdrawal and lands the
+    article in ``withdrawn``. §3's diagram has no ``published → enriching`` edge (the state machine
+    never anticipated an automatic unpublish), so the status is written directly here, from the row
+    the publisher already holds locked; editorial statuses are left alone.
+    """
+    article_id = article["id"]
+    _note_once_per_article(c, article_id, decision)
+    live = c.execute(
+        "SELECT id FROM publication_snapshots WHERE article_id = %s AND withdrawn_at IS NULL",
+        (article_id,),
+    ).fetchall()
+    new_status = (INCOMPLETE_HOLD_STATUS
+                  if live and article["status"] in PUBLISHABLE_STATUSES else None)
+    if live:
+        c.execute(
+            "UPDATE publication_snapshots SET withdrawn_at = now(), withdrawn_reason = %s "
+            "WHERE article_id = %s AND withdrawn_at IS NULL",
+            (gate.INCOMPLETE, article_id),
+        )
+        c.execute(
+            """
+            INSERT INTO editorial_actions (id, actor, action, target_type, target_id, reason,
+                                           before, after)
+            VALUES (%s, %s, 'withdraw', 'article', %s, %s, %s, %s)
+            """,
+            (new_id("act"), actor, article_id, decision.reason,
+             db.Jsonb({"current_snapshot_id": article["current_snapshot_id"],
+                       "status": article["status"]}),
+             db.Jsonb({"current_snapshot_id": None, "status": new_status or article["status"],
+                       "snapshots": len(live), "code": gate.INCOMPLETE})),
+        )
+    # The pointer and the reason are written on every pass (idempotent); the status only moves when
+    # something was actually taken down.
+    c.execute("UPDATE articles SET current_snapshot_id = NULL, status = COALESCE(%s, status), "
+              "status_reason = %s, updated_at = now() WHERE id = %s",
+              (new_status, INCOMPLETE_STATUS_REASON, article_id))
+    if live:
+        logger.info("publication withdrawn pending completion", extra={
+            "article_id": article_id, "snapshots": len(live), "cause": decision.incomplete_cause,
+            "actor": actor})
+        return {"published": False, "withdrawn": True, "quietly": True, "article_id": article_id,
+                "reason": decision.reason, "code": decision.code,
+                "incomplete_cause": decision.incomplete_cause, "snapshot_id": None,
+                "withdrawn_snapshots": len(live)}
+    return {"published": False, "withdrawn": False, "held": True, "article_id": article_id,
+            "reason": decision.reason, "code": decision.code,
+            "incomplete_cause": decision.incomplete_cause, "snapshot_id": None}
+
+
 def _blocked(c: psycopg.Connection, article: dict[str, Any], decision: gate.GateDecision,
              actor: str) -> dict[str, Any]:
     """Not publishable: withdraw live snapshots when the cause is rights/state, otherwise hold."""
@@ -162,6 +238,11 @@ def _blocked(c: psycopg.Connection, article: dict[str, Any], decision: gate.Gate
         "SELECT 1 FROM publication_snapshots WHERE article_id = %s AND withdrawn_at IS NULL LIMIT 1",
         (article["id"],),
     ).fetchone() is not None
+
+    if decision.code == gate.INCOMPLETE:
+        # Checked before the withdrawal codes: 'incomplete' never means 'rights revoked', and an
+        # article whose rights are too narrow for the policy is unpublished the same quiet way.
+        return _hold_incomplete(c, article, decision, actor)
 
     if decision.code in WITHDRAWAL_CODES and live:
         result = withdraw.withdraw_in_tx(c, article["id"], actor, decision.reason)

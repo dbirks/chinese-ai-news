@@ -15,6 +15,12 @@ Two rules are load-bearing and easy to get wrong, so they are stated where the c
   ``review_versions.target_id == <displayed artifact id>``; version N's passing review never carries
   to version N+1, and an older passing version may still be shown while a newer one is pending
   because the *displayed* artifact is the reviewed one.
+
+**Completeness is a third gate on top of rights (ADR 0005).** ``[publication].require_full_translation``
+makes a half-processed article *not publishable* instead of publishing it as a summary or link card,
+and ``[publication].require_summary`` does the same for an article with no approved summary. Both
+flags are read through :func:`publication_config` so the whole pipeline asks one place; when the keys
+are absent the released behaviour (mode = what rights and reviews allow) is unchanged.
 """
 from __future__ import annotations
 
@@ -27,14 +33,23 @@ from cain import db
 from cain.config import pipeline_config
 
 __all__ = [
+    "CAUSE_RIGHTS",
+    "CAUSE_SUMMARY",
+    "CAUSE_TRANSLATION",
     "EXCERPT",
     "FULL",
+    "INCOMPLETE",
+    "INCOMPLETE_REASON",
     "LINK_ONLY",
     "MODE_ORDER",
     "REVIEW_PASS",
     "SUMMARY_ONLY",
     "GateDecision",
     "evaluate",
+    "max_publication_chars",
+    "publication_config",
+    "requires_full_translation",
+    "requires_summary",
     "review_pass_results",
 ]
 
@@ -50,6 +65,43 @@ TRANSLATION_STATUSES = ("passed", "passed_minor", "human_corrected")
 REVIEW_PASS = ("passed", "passed_minor")
 
 REASON_SPAM = "screened_out"
+
+#: gate code for "the article is not finished yet" (ADR 0005) — drives the quiet hold in snapshot.py
+INCOMPLETE = "incomplete"
+INCOMPLETE_REASON = "Still being translated and checked."
+#: which completeness requirement is unmet (drives the once-per-article rights log in snapshot.py)
+CAUSE_RIGHTS = "rights"
+CAUSE_SUMMARY = "summary"
+CAUSE_TRANSLATION = "translation"
+
+
+def publication_config() -> dict[str, Any]:
+    """``[publication]`` from pipeline.toml — the single place the completeness policy is read."""
+    cfg = pipeline_config().get("publication") or {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def requires_full_translation() -> bool:
+    """Publish only a complete, reviewed translation (ADR 0005). Absent key = legacy behaviour."""
+    return bool(publication_config().get("require_full_translation", False))
+
+
+def requires_summary() -> bool:
+    """Never publish an item without an approved summary. Absent key = legacy behaviour."""
+    return bool(publication_config().get("require_summary", False))
+
+
+def max_publication_chars() -> int:
+    """``[publication].max_chars``: text longer than this is not worth translating (0 = no limit).
+
+    A throughput guard, not a rights rule: the enrichment route uses it to skip a huge post that
+    would otherwise hold a model slot across many chunks (ADR 0005's accepted consequence is lower
+    throughput, its rejected consequence is a blocked queue).
+    """
+    try:
+        return max(0, int(publication_config().get("max_chars", 0) or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 @dataclass
@@ -73,6 +125,8 @@ class GateDecision:
     rights_mode: str = LINK_ONLY
     #: True when only the title was ever available (SUM-02 / title-only link cards)
     title_only: bool = False
+    #: when ``code == 'incomplete'``: which requirement is still unmet (rights|summary|translation)
+    incomplete_cause: str | None = None
 
     @property
     def shows_summary(self) -> bool:
@@ -316,10 +370,14 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
             mode = SUMMARY_ONLY
             reason = "Translation not yet reviewed."
 
+    # 6. Completeness policy (ADR 0005): a half-processed article is not publishable at all,
+    #    rather than going out as a summary or link card.
+    cause = _incomplete_cause(rights=rights, mode=mode, summary=summary, translation=translation)
+
     classification = _pick_classification(c, revision["id"])
     score = _pick_score(c, revision["id"])
 
-    # 6. Screening hold. Suppressed articles stay publishable (feed queries filter them out).
+    # 7. Screening hold. Suppressed articles stay publishable (feed queries filter them out).
     decision = GateDecision(
         publishable=True,
         mode=mode,
@@ -332,7 +390,14 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         revision_id=revision["id"],
         rights_mode=rights,
         title_only=title_only,
+        incomplete_cause=cause,
     )
+    if cause is not None:
+        # Deliberately not a `hold`: that is an editorial marker (review_required). This is work in
+        # progress, held back quietly — snapshot.py withdraws a live snapshot instead.
+        decision.publishable = False
+        decision.code = INCOMPLETE
+        decision.reason = INCOMPLETE_REASON
 
     if classification is not None and not ctx["pinned"]:
         relevant, spam = _effective_relevance(classification)
@@ -343,6 +408,26 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
             decision.code = REASON_SPAM
             decision.reason = "Screened out as spam or off-topic; kept for editors only."
     return decision
+
+
+def _incomplete_cause(*, rights: str, mode: str, summary: dict[str, Any] | None,
+                      translation: dict[str, Any] | None) -> str | None:
+    """Which completeness requirement the article still fails, or None when it may go out.
+
+    ``summary`` and ``translation`` are the artifacts the gate would display: they are only ever
+    non-None when their own review passed (VER-05/06), and a ``full`` translation row is only
+    picked when it is ``complete`` — so no extra version digging happens here. A same-model review
+    counts: VER-03 requires disclosing the missing independence, not withholding the story.
+    """
+    if requires_full_translation() and rights != FULL:
+        # Rights stay a ceiling: below `full` the article can never satisfy this policy, whatever
+        # its summary or translation does — that is the deepest reason, so it is reported first.
+        return CAUSE_RIGHTS
+    if requires_summary() and summary is None:
+        return CAUSE_SUMMARY
+    if requires_full_translation() and (mode != FULL or translation is None):
+        return CAUSE_TRANSLATION
+    return None
 
 
 def _effective_relevance(classification: dict[str, Any]) -> tuple[bool, bool]:

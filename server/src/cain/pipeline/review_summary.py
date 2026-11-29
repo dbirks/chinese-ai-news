@@ -18,6 +18,12 @@ exist (AC-10), after which the item proceeds with the failing status visible to 
 
 An invalid review payload is transient for the queue (retried) and stores **nothing** — a pass is
 never recorded for output we could not validate (AC-08).
+
+Routing after the review follows ADR 0005: with ``[publication].require_full_translation`` the item
+goes ``translate → review_translation → annotate → publish``, and an item whose rights sit below
+``full`` (which can therefore never publish) is not sent for annotation at all — it only reaches the
+publisher when a live snapshot has to be withdrawn. An item longer than ``[publication].max_chars``
+is marked ``skipped``/``too_long`` instead of being translated.
 """
 from __future__ import annotations
 
@@ -30,11 +36,13 @@ from cain import db, ids, log
 from cain.config import pipeline_config
 from cain.jobs import queue
 from cain.jobs.runner import PermanentError, register
-from cain.pipeline import article_text
+from cain.pipeline import article_text, state
 from cain.pipeline.runs import run_model
 from cain.pipeline.schemas import ReviewOutput
+from cain.pipeline.screen import offer_publish_or_withdraw, over_length_guard, text_chars
 from cain.prompts import load, render
 from cain.providers.router import config_hash, resource_for
+from cain.publish import gate
 
 logger = log.get("pipeline.review_summary")
 
@@ -83,9 +91,46 @@ def _gate(out: ReviewOutput, data: dict[str, Any], *, full_scope: bool, evidence
     return "passed"
 
 
-def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str) -> str:
+def _lowest_mode(*modes: str | None) -> str:
+    """Most restrictive rights mode of several (the same ceiling arithmetic the gate applies)."""
+    ranked = [m if m in gate.MODE_ORDER else gate.LINK_ONLY for m in modes if m is not None]
+    return min(ranked, key=gate.MODE_ORDER.index) if ranked else gate.LINK_ONLY
+
+
+def _mark_too_long(article_id: str, chars: int) -> bool:
+    """Mark an over-long item ``skipped`` when the status machine allows it (throughput guard)."""
+    with db.conn() as c:
+        row = c.execute("SELECT status FROM articles WHERE id = %s", (article_id,)).fetchone()
+        if row is None or "skipped" not in state.ALLOWED.get(row["status"], set()):
+            logger.info("length guard noted, status unchanged", extra={
+                "article_id": article_id, "status": row and row["status"], "chars": chars})
+            return False
+        state.transition(c, article_id, "skipped", "too_long")
+    logger.info("translation skipped: over [publication].max_chars", extra={
+        "article_id": article_id, "chars": chars, "max_chars": gate.max_publication_chars()})
+    return True
+
+
+def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str,
+                        segments: list[dict[str, Any]] | None = None,
+                        source_rights_mode: str | None = None) -> str:
+    """Route the article after the summary review.
+
+    ADR 0005: the normal route is ``translate → review_translation → annotate → publish``. Two
+    branches are dropped because they would spend model time on a story the gate cannot publish: an
+    item longer than ``[publication].max_chars`` (marked ``skipped``/``too_long``), and an item whose
+    effective rights are below ``full`` — it is not annotated either, since there will be no
+    reader-facing text of ours. Such an item only reaches the publisher when a live snapshot has to
+    come down.
+    """
     cfg = pipeline_config()
     translate_on = bool((cfg.get("stages") or {}).get("translate", True))
+    if segments is not None and over_length_guard(segments):
+        _mark_too_long(article_id, text_chars(segments))
+        return "skipped:too_long"
+    effective = _lowest_mode(rights_mode, source_rights_mode)
+    if gate.requires_full_translation() and effective != gate.FULL:
+        return "publish" if offer_publish_or_withdraw(article_id, f"rights:{effective}") else "held"
     if rights_mode in ("excerpt", "full") and translate_on:
         prompt = load("translate")
         key = f"translate:{article_id}:{revision_id}:{config_hash('translate', prompt.id)}"
@@ -193,7 +238,9 @@ def handle(job: queue.Job) -> dict:
             return {"status": status, "retry_enqueued": True, "review_id": review_id,
                     "independent": independent}
 
-    next_stage = _enqueue_next_stage(article_id, revision_id, revision["rights_mode"])
+    next_stage = _enqueue_next_stage(article_id, revision_id, revision["rights_mode"],
+                                      segments=bundle["segments"],
+                                      source_rights_mode=bundle["source"].get("rights_mode"))
     logger.info("summary reviewed", extra={
         "article_id": article_id, "summary_id": summary_id, "status": status,
         "independent": independent, "next": next_stage})

@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 import pytest
+from publication_policy import legacy_publication  # noqa: F401  (fixture, used via pytestmark)
 
 from cain import db
 from cain.db import Jsonb
@@ -24,6 +25,10 @@ from cain.glossary import annotator, lookup
 from cain.ids import new_id
 from cain.pipeline import annotate, registry
 from cain.providers import router
+
+#: The annotation tests publish summary_only cards to reach a document; ADR 0005's completeness
+#: policy is exercised in test_full_publish.py.
+pytestmark = pytest.mark.usefixtures("legacy_publication")
 
 # ─────────────────────────── synthetic content ───────────────────────────
 

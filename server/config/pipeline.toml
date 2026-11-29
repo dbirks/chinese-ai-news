@@ -34,7 +34,8 @@ rate_limit_wait_s = 120
 fetch_s = 30
 
 [stages]
-# Toggle whole stages. Disabled stages are skipped and articles publish with what they have.
+# Toggle whole stages. Disabled stages are skipped — and with [publication].require_full_translation
+# on, an article that cannot finish its translation is held back instead of publishing what it has.
 translate = true          # only ever runs where rights_mode allows excerpt/full
 annotate = true
 trend_synthesis = true
@@ -47,6 +48,19 @@ enrich_per_source_daily = 8
 # VER-04: block on critical/major; allow minor with caveat?
 allow_minor = true
 max_revision_attempts = 2
+
+[publication]
+# ADR 0005 (owner decision): the site lists complete articles only. An item is publishable when its
+# full text is translated and that translation passed review, and its summary passed its own review.
+# Anything else is held back (a live snapshot is withdrawn quietly, status back to 'enriching') and
+# the reader never sees a half-processed story. Set both false to go back to publishing whatever the
+# rights and reviews allow (ADR 0004 behaviour: summary/link cards).
+require_full_translation = true
+require_summary = true
+# Throughput guard: an article with more than this many characters of segment text is not
+# translated at all (status 'skipped', reason 'too_long'), so one huge post cannot hold the shared
+# model slots for hundreds of chunks. 0 disables the guard.
+max_chars = 20000
 
 [budget]
 # Token budgets (Collective is self-hosted; cost estimate 0 but tokens are capped).

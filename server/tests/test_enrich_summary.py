@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 import yaml
+from publication_policy import legacy_publication  # noqa: F401  (fixture, used via pytestmark)
 
 from cain import db
 from cain.config import pipeline_config
@@ -24,6 +25,11 @@ from cain.jobs.runner import TransientError
 from cain.pipeline import article_text, ranking, registry, review_summary, screen, summarize
 from cain.prompts import load as load_prompt
 from cain.providers import fake_generators, router
+
+#: ADR 0005 changed what happens *after* these stages (only complete articles publish). The routing
+#: asserted here is the pre-policy route, which the flags still control; the new route is covered in
+#: test_full_publish.py.
+pytestmark = pytest.mark.usefixtures("legacy_publication")
 
 FIXTURE_DIR = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "articles"
 

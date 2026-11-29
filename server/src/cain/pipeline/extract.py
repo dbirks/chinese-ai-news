@@ -10,17 +10,24 @@ Order of business:
    second revision), ``simhash`` near-duplicate relation, and a pointer update.
 4. **Supersession** — a genuinely new revision marks the *previous* revision's summaries and
    translations ``superseded`` (PROV-04 / AC-03); nothing silently keeps serving old derived text.
+5. **Published date** — when the feed did not carry one, the page is asked directly, in a fixed
+   order (``article:published_time`` → named date meta → ``<time>`` in article/main → JSON-LD
+   ``datePublished`` → trafilatura) and the winner is recorded in ``raw_meta.published_at_source``.
+   Still nothing? The date stays NULL — discovery time is never laundered into publication time
+   (ING-05).
 
 Revision rows and segments are written in one transaction; source health / job-visible side effects
 are separate so a failure can't leave a half-built revision.
 """
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
 from psycopg.types.json import Jsonb
+from selectolax.lexbor import LexborHTMLParser
 
 from cain import db, ids, log
 from cain.config import pipeline_config
@@ -32,10 +39,11 @@ from cain.jobs import queue
 from cain.jobs.runner import PermanentError, RightsDenied, TransientError, register
 from cain.pipeline import state
 from cain.sources import registry as source_registry
+from cain.sources.adapters.base import parse_date
 
 logger = log.get("pipeline.extract")
 
-__all__ = ["handle"]
+__all__ = ["handle", "resolve_published_at"]
 
 PARSER_VERSION = "extract-1"
 MIN_BODY_CHARS = 200  # below this the page is a stub; prefer a longer feed excerpt
@@ -55,6 +63,121 @@ def _content_type(headers: dict[str, str]) -> str:
 
 def _content_allowed(headers: dict[str, str]) -> bool:
     return _content_type(headers) in TEXT_CONTENT_TYPES
+
+
+# ───────────────────── published date (ING-05; ADR 0005) ─────────────────────
+#: the places a page may declare its own publication date, in the order we trust them. The name of
+#: the one that worked is stored in ``article_revisions.raw_meta.published_at_source`` so "source
+#: published unknown" can be explained instead of guessed at.
+DATE_FEED = "feed"
+DATE_META_PUBLISHED_TIME = "meta_article_published_time"
+DATE_META_NAMED = "meta_named_date"
+DATE_TIME_ELEMENT = "time_in_article_or_main"
+DATE_JSON_LD = "json_ld_datePublished"
+DATE_TRAFILATURA = "trafilatura"
+
+_META_PUBLISHED_TIME = "meta[property='article:published_time']"
+_META_NAMED = "meta[name=pubdate], meta[name=publishdate], meta[name=date], meta[name=publication-date]"
+#: JSON-LD nodes worth believing a date from, by @type keyword (ING-05: never invent one)
+_LD_ARTICLE_TYPES = ("article", "posting", "review", "webpage")
+
+
+def _content_values(tree: LexborHTMLParser, selector: str) -> list[str]:
+    out: list[str] = []
+    for node in tree.css(selector):
+        value = str((node.attrs or {}).get("content") or "").strip()
+        if value:
+            out.append(value)
+    return out
+
+
+def _time_values(tree: LexborHTMLParser) -> list[str]:
+    """``<time datetime=…>`` inside the page's own ``<article>``/``<main>`` — not sidebar or nav noise."""
+    container = tree.css_first("article") or tree.css_first("main")
+    if container is None:
+        return []
+    out: list[str] = []
+    for node in container.css("time[datetime]"):
+        value = str((node.attrs or {}).get("datetime") or "").strip()
+        if value:
+            out.append(value)
+    return out
+
+
+def _ld_nodes(data: Any) -> list[dict[str, Any]]:
+    """Every object in a JSON-LD document, ``@graph``/array nesting flattened, in document order."""
+    nodes: list[dict[str, Any]] = []
+    if isinstance(data, dict):
+        nodes.append(data)
+        for key in ("@graph", "mainEntity", "itemListElement"):
+            nodes.extend(_ld_nodes(data.get(key)))
+        for value in data.values():
+            if isinstance(value, list):
+                nodes.extend(_ld_nodes(value))
+    elif isinstance(data, list):
+        for item in data:
+            nodes.extend(_ld_nodes(item))
+    return nodes
+
+
+def _jsonld_values(tree: LexborHTMLParser) -> list[str]:
+    """``datePublished`` values from JSON-LD blocks; article-typed nodes first (never a guess)."""
+    preferred: list[str] = []
+    other: list[str] = []
+    for node in tree.css('script[type="application/ld+json"], script[type="application/ld+json; charset=utf-8"]'):
+        raw = (node.text() or "").strip()
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue  # a malformed block is not evidence of anything
+        for obj in _ld_nodes(data):
+            value = obj.get("datePublished")
+            if not isinstance(value, str) or not value.strip():
+                continue
+            ld_type = str(obj.get("@type") or "").lower()
+            bucket = preferred if any(t in ld_type for t in _LD_ARTICLE_TYPES) else other
+            if value.strip() not in bucket:
+                bucket.append(value.strip())
+    return [*preferred, *other]
+
+
+def resolve_published_at(html: str, article: dict[str, Any],
+                         extracted: ExtractResult | None = None) -> tuple[datetime | None, str | None, str | None]:
+    """The article's publication date plus where it came from: ``(when, raw, source)``.
+
+    A date the feed already carried wins (the poller read the source's own field). Otherwise the
+    page is asked directly, in the order the owner specified: ``article:published_time``,
+    ``pubdate``/``publishdate``/``date`` meta, ``<time datetime>`` inside article/main, JSON-LD
+    ``datePublished``, trafilatura's date. Nothing parses → ``(None, None, None)``: an unknown date
+    stays NULL in ``articles.published_at`` and is never replaced by discovery time (ING-05).
+    """
+    if article.get("published_at") is not None:
+        raw = article.get("published_at_raw")
+        return article["published_at"], (str(raw) if raw else None), DATE_FEED
+
+    candidates: list[tuple[str, str]] = []
+    try:
+        tree = LexborHTMLParser(html or "")
+    except Exception:  # noqa: BLE001 - an unparseable page simply declares nothing
+        tree = None
+    if tree is not None:
+        candidates += [(DATE_META_PUBLISHED_TIME, v) for v in _content_values(tree, _META_PUBLISHED_TIME)]
+        candidates += [(DATE_META_NAMED, v) for v in _content_values(tree, _META_NAMED)]
+        candidates += [(DATE_TIME_ELEMENT, v) for v in _time_values(tree)]
+        candidates += [(DATE_JSON_LD, v) for v in _jsonld_values(tree)]
+    if extracted is not None and (extracted.published_at_raw or "").strip():
+        candidates.append((DATE_TRAFILATURA, extracted.published_at_raw.strip()))
+
+    for source, raw in candidates:
+        try:
+            when = parse_date(raw)
+        except FetchError:  # pragma: no cover - parse_date only raises for a bad tz override
+            continue
+        if when is not None:
+            return when, raw, source
+    return None, None, None
 
 
 def _now() -> datetime:
@@ -137,7 +260,8 @@ def _insert_revision(article: dict, source: dict, *, scope: str, status: str, st
                      title: str, segments: list[Segment] | list[dict[str, str]],
                      content_hash: str, simhash: int | None, reason: str | None,
                      published_raw: str | None = None, origin: str = "page",
-                     language: str | None = None) -> str:
+                     language: str | None = None,
+                     published_source: str | None = None) -> str:
     """Create revision + segments in one transaction; returns the new revision id."""
     revision_id = ids.new_id("rev")
     rights_decision = {
@@ -148,6 +272,14 @@ def _insert_revision(article: dict, source: dict, *, scope: str, status: str, st
     }
     if reason:
         rights_decision["note"] = reason
+    raw_meta: dict[str, Any] = {"url": article["canonical_url"], "origin": origin,
+                                "segments": len(segments), "language": language}
+    if published_raw:
+        raw_meta["published_at_raw"] = published_raw
+    if published_source:
+        # Which date rule produced articles.published_at ("source published unknown" must not happen
+        # silently — ING-05 / ADR 0005).
+        raw_meta["published_at_source"] = published_source
     with db.conn() as c:
         ordinal = c.execute(
             "SELECT COALESCE(max(ordinal), 0) + 1 AS n FROM article_revisions WHERE article_id = %s",
@@ -162,10 +294,7 @@ def _insert_revision(article: dict, source: dict, *, scope: str, status: str, st
             """,
             (revision_id, article["id"], ordinal, content_hash, simhash, title, scope, status,
              PARSER_VERSION, source.get("rights_mode") or "link_only", Jsonb(rights_decision),
-             stored_text,
-            Jsonb({"url": article["canonical_url"], "origin": origin, "segments": len(segments),
-                   "language": language, **({"published_at_raw": published_raw} if published_raw
-                                            else {})})),
+             stored_text, Jsonb(raw_meta)),
         )
         for idx, seg in enumerate(segments, start=1):
             text = seg["text"] if isinstance(seg, dict) else seg.text
@@ -340,10 +469,14 @@ def handle(job: queue.Job) -> dict:
     title = extracted.title or article["original_title"]
     content_hash = sha256_text(normalize_text(body_text))
 
+    # 4b. published date: the page is asked directly when the feed did not say (ING-05, ADR 0005)
+    published_at, published_raw, published_source = resolve_published_at(html, article, extracted)
+
     # 5. idempotency: identical content never produces a second revision (AC-01)
     existing = _existing_revision_id(article_id, content_hash)
     if existing is not None:
-        _apply_current(article, current_revision_id=existing, extracted=extracted)
+        _apply_current(article, current_revision_id=existing, extracted=extracted,
+                       published_at=published_at, published_raw=published_raw)
         with db.conn() as c:
             _mark_extracted(c, article_id)
         _enqueue_screen(article_id, existing, source)
@@ -353,12 +486,14 @@ def handle(job: queue.Job) -> dict:
     revision_id = _insert_revision(
         article, source, scope=scope, status="ok", stored_text=True, title=title,
         segments=segments, content_hash=content_hash, simhash=simhash, reason=None,
-        published_raw=extracted.published_at_raw,
+        published_raw=published_raw,
+        published_source=published_source,
         origin="feed" if job.payload.get("content_html") else "page",
         language=extracted.language,
     )
     previous_revision_id = article.get("current_revision_id")
-    _apply_current(article, current_revision_id=revision_id, extracted=extracted)
+    _apply_current(article, current_revision_id=revision_id, extracted=extracted,
+                   published_at=published_at, published_raw=published_raw)
 
     # PROV-04 / AC-03: derived outputs of the superseded revision stop being current
     if previous_revision_id and previous_revision_id != revision_id:
@@ -382,13 +517,22 @@ def handle(job: queue.Job) -> dict:
         _mark_extracted(c, article_id)
     _enqueue_screen(article_id, revision_id, source)
     logger.info("article extracted", extra={"article_id": article_id, "revision_id": revision_id,
-                                            "scope": scope, "segments": len(segments)})
+                                            "scope": scope, "segments": len(segments),
+                                            "published_at_source": published_source})
     return {"revision_id": revision_id, "scope": scope, "segments": len(segments),
-            "language": extracted.language}
+            "language": extracted.language,
+            "published_at": published_at.isoformat() if published_at else None,
+            "published_at_source": published_source}
 
 
-def _apply_current(article: dict, *, current_revision_id: str, extracted: ExtractResult) -> None:
-    """Point the article at its current revision; fill title/author/date only where unknown."""
+def _apply_current(article: dict, *, current_revision_id: str, extracted: ExtractResult,
+                   published_at: datetime | None = None,
+                   published_raw: str | None = None) -> None:
+    """Point the article at its current revision; fill title/author/date only where unknown.
+
+    ``published_at`` is :func:`resolve_published_at`'s answer (feed date, page declaration, or
+    nothing) — a date the article already has is never overwritten with a later guess.
+    """
     with db.conn() as c:
         c.execute(
             """
@@ -401,6 +545,6 @@ def _apply_current(article: dict, *, current_revision_id: str, extracted: Extrac
                 updated_at = now()
             WHERE id = %s
             """,
-            (current_revision_id, extracted.language, extracted.author, extracted.published_at,
-             extracted.published_at_raw, article["id"]),
+            (current_revision_id, extracted.language, extracted.author, published_at,
+             published_raw, article["id"]),
         )

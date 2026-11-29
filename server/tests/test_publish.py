@@ -14,12 +14,18 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from publication_policy import legacy_publication  # noqa: F401  (fixture, used via pytestmark)
 
 from cain import db
 from cain.db import Jsonb
 from cain.ids import new_id
 from cain.publish import projection, snapshot, withdraw
 from cain.publish.gate import evaluate
+
+#: These gate/snapshot scenarios describe the modes themselves (RIGHTS/VER/PROV/ANN) and predate
+#: ADR 0005, so they run with the completeness policy off. The policy itself is tested in
+#: test_full_publish.py; the shipped [publication] keys stay covered there too.
+pytestmark = pytest.mark.usefixtures("legacy_publication")
 
 
 @pytest.fixture(autouse=True)

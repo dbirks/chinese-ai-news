@@ -7,14 +7,18 @@ classifier version is always recoverable, CLS-01) and an ``article_scores`` row 
 policy version, computed score, RNK-01). Then the funnel decision (PIPE-04):
 
 * spam / irrelevant → ``skipped`` (never published, never ranked, RNK-02).
-* score below ``[stages].enrich_min_screen`` or the source's daily enrichment cap reached →
-  ``skipped`` too, but the article is still handed to ``publish``: link-only publication is a
-  policy-allowed outcome and the publish gate makes the final call.
+* score below ``[stages].enrich_min_screen``, the source's daily enrichment cap reached, or more
+  than ``[publication].max_chars`` of text → ``skipped`` too. Historically such an item was still
+  handed to ``publish`` (a link-only card was policy-allowed); under ADR 0005 it is not, because the
+  site lists complete articles only — it reaches the gate solely to take down a live snapshot.
 * otherwise → ``screened`` → ``enriching`` and a ``summarize`` job keyed on the summarize config,
   so a prompt/model bump re-runs and an unchanged input never does (PIPE-02).
 
 Title-only revisions (link-only sources) never reach a model: the source's ``section_hint``
-becomes a default classification and the item goes straight to the publish queue.
+becomes a default classification. Under the completeness policy (ADR 0005) a skipped or
+title-only item is **not** offered for publication at all — link-only cards are no longer a
+publication mode — so it is only handed to ``publish`` when it still has a live snapshot, which the
+publisher then withdraws quietly.
 """
 from __future__ import annotations
 
@@ -32,10 +36,11 @@ from cain.pipeline.runs import run_model
 from cain.pipeline.schemas import ScreenOutput
 from cain.prompts import load, render
 from cain.providers.router import config_hash, resource_for
+from cain.publish import gate
 
 logger = log.get("pipeline.screen")
 
-__all__ = ["handle"]
+__all__ = ["handle", "offer_publish_or_withdraw", "over_length_guard", "text_chars"]
 
 SECTIONS = ("models_research", "voices", "open_source", "industry_society")
 DEFAULT_MODEL_INPUT_CHARS = 24000
@@ -118,6 +123,42 @@ def _enqueue_publish(article_id: str) -> None:
     queue.enqueue("publish", {"article_id": article_id}, key=f"publish:{article_id}", priority=60)
 
 
+def _publish_cards_allowed() -> bool:
+    """Legacy behaviour (publish a card with whatever the item has) when completeness is not required."""
+    return not (gate.requires_summary() or gate.requires_full_translation())
+
+
+def text_chars(segments: list[dict[str, Any]]) -> int:
+    """Characters of stored segment text — the unit ``[publication].max_chars`` is written in."""
+    return sum(len(str(seg.get("text") or "")) for seg in segments)
+
+
+def over_length_guard(segments: list[dict[str, Any]]) -> bool:
+    """Throughput guard (ADR 0005): an over-long post must not eat the translation queue."""
+    limit = gate.max_publication_chars()
+    return bool(limit) and text_chars(segments) > limit
+
+
+def offer_publish_or_withdraw(article_id: str, reason: str) -> bool:
+    """Route a not-enriched item to the publisher only when publication still means something.
+
+    Returns whether a publish job was enqueued. With the completeness policy on, an item that was
+    never published simply stops here; one that is still on the site goes through the gate so the
+    live snapshot is withdrawn quietly rather than left stranded.
+    """
+    if _publish_cards_allowed():
+        _enqueue_publish(article_id)
+        return True
+    with db.conn() as c:
+        live = c.execute("SELECT 1 FROM articles WHERE id = %s AND current_snapshot_id IS NOT NULL",
+                         (article_id,)).fetchone()
+    if live is not None:
+        _enqueue_publish(article_id)
+        return True
+    logger.info("publication not offered", extra={"article_id": article_id, "reason": reason})
+    return False
+
+
 def _advance_to_enriching(article_id: str) -> None:
     with db.conn() as c:
         row = c.execute("SELECT status FROM articles WHERE id = %s", (article_id,)).fetchone()
@@ -165,8 +206,9 @@ def handle(job: queue.Job) -> dict:
             section=hint if hint in SECTIONS else None, has_stance=None, relevant=True, spam=False,
             evidence={"basis": "source_default", "config_hash": chash, "prompt_id": prompt.id},
         )
-        _enqueue_publish(article_id)
-        return {"skipped_model": "title_only", "section": hint if hint in SECTIONS else None}
+        offered = offer_publish_or_withdraw(article_id, "title_only")
+        return {"skipped_model": "title_only", "section": hint if hint in SECTIONS else None,
+                "publish_enqueued": offered}
 
     max_chars = int(_budget().get("stage_max_input_chars", DEFAULT_MODEL_INPUT_CHARS)) // 4
     block = article_text.segments_block(ctx["segments"], max_chars, article_id=article_id)
@@ -211,7 +253,17 @@ def handle(job: queue.Job) -> dict:
     if out.spam or not out.relevant:
         with db.conn() as c:
             _skip(c, article_id, "spam" if out.spam else "irrelevant")
-        return {"skipped": "spam" if out.spam else "irrelevant", "score": score}
+        return {"skipped": "spam" if out.spam else "irrelevant", "score": score, "publish_enqueued": False}
+
+    # Throughput guard before any expensive stage: a post longer than [publication].max_chars would
+    # need dozens of translation chunks and hold a model slot the whole time (ADR 0005).
+    if over_length_guard(ctx["segments"]):
+        chars = text_chars(ctx["segments"])
+        with db.conn() as c:
+            _skip(c, article_id, "too_long")
+        logger.info("screen skipped: over the length guard", extra={
+            "article_id": article_id, "chars": chars, "max_chars": gate.max_publication_chars()})
+        return {"skipped": "too_long", "chars": chars, "publish_enqueued": False}
 
     screen_score = score if score is not None else 0.0
     min_screen = float(_stage_cfg().get("enrich_min_screen", 0.35))
@@ -224,10 +276,11 @@ def handle(job: queue.Job) -> dict:
     if reason:
         with db.conn() as c:
             _skip(c, article_id, reason)
-        # Link-only publication stays allowed; the publish gate decides what goes out.
-        _enqueue_publish(article_id)
+        # Under ADR 0005 a skipped item is simply not published (no link card); it only reaches the
+        # gate when a live snapshot has to come down.
+        offered = offer_publish_or_withdraw(article_id, reason)
         logger.info("screen skipped", extra={"article_id": article_id, "reason": reason})
-        return {"skipped": reason, "score": screen_score, "publish_enqueued": True}
+        return {"skipped": reason, "score": screen_score, "publish_enqueued": offered}
 
     _advance_to_enriching(article_id)
     summarize_prompt = load("summarize")
