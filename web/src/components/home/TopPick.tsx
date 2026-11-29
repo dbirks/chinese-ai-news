@@ -29,7 +29,7 @@ export function TopPick({
       </div>
       <div className={styles.bullets}>
         <p className={styles.label}>
-          Summary<span className={styles.gen}> · machine-generated</span>
+          Summary
         </p>
         {bullets.length > 0 ? (
           <ul className={styles.list}>

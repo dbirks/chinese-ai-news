@@ -12,8 +12,6 @@ const KIND_LABEL: Record<string, string> = {
 }
 
 const LABEL_CHIP: Record<string, { text: string; className: string }> = {
-  emerging: { text: 'Emerging signal', className: 'chipWarn' },
-  single_source: { text: 'Single source', className: 'chipWarn' },
   renewed_discussion: { text: 'Renewed discussion', className: 'chipAlt' },
 }
 

@@ -212,9 +212,10 @@ describe('trending page (TREND-01/07, AC-12)', () => {
     await screen.findAllByTestId('trend-card')
     expect(screen.getByTestId('trend-kind-sample-trend-1').textContent).toBe('Event')
     expect(screen.getByTestId('trend-kind-sample-trend-3').textContent).toBe('Debate')
-    expect(screen.getByTestId('trend-label-sample-trend-2').textContent).toBe('Emerging signal')
+    // Owner 2026-11-28: no "Emerging signal" / "Single source" chips.
+    expect(screen.queryByTestId('trend-label-sample-trend-2')).toBeNull()
     expect(screen.getByTestId('trend-label-sample-trend-3').textContent).toBe('Renewed discussion')
-    expect(screen.getByTestId('trend-label-sample-trend-4').textContent).toBe('Single source')
+    expect(screen.queryByTestId('trend-label-sample-trend-4')).toBeNull()
     expect(screen.getByTestId('trend-confirmation-sample-trend-4').textContent).toBe('Rumor')
     expect(screen.getByTestId('trend-confirmation-sample-trend-5').textContent).toBe('Unconfirmed')
   })
