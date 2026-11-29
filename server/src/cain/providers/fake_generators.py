@@ -71,7 +71,8 @@ def _title(user: str) -> str:
 
 
 def _sample_title(user: str) -> str:
-    return ("Sample: " + _title(user)[:40])[:300]
+    # Never 16+ chars of the original (the publish gate withholds summaries that copy source text).
+    return ("Sample: " + _title(user)[:10])[:300]
 
 
 def _snippet(text: str, limit: int = 50) -> str:
