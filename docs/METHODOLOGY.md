@@ -14,10 +14,11 @@ the Latest page.
 
 ## Summaries and translations
 
-Summaries are written by one model and checked against the original text by a second model. When the same model does
-both, the article says so. Translations are only shown where a source's license or permission allows it; otherwise we
-show our own summary and a link to the original. A passed review means the English faithfully reflects the supplied
-Chinese text. It is not a fact-check of the article's claims.
+Every article is translated in full by one model and checked against the Chinese original by a second model, and its
+summary is written and checked the same way. An article appears only after both checks pass; anything still in progress
+or failing a check is held back. When the same model does both steps, the article says so. Every article links to its
+original. A passed check means the English faithfully reflects the Chinese text. It is not a fact-check of the article's
+claims.
 
 ## Known limits
 
