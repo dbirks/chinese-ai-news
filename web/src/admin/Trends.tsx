@@ -7,7 +7,7 @@ import { PageTitle, Msg, Mono, Badge, ReasonForm, Field, fmt } from './adminShar
 import styles from './admin.module.css'
 
 interface TrendArticle { id: string; title_en: string; source: string }
-interface TrendItem { id: string; rank: number; kind: string; label: string; confirmation: string; title_en: string; independent_sources: number; total_mentions: number; last_seen_at: string | null; articles: TrendArticle[] }
+interface TrendItem { id: string; cluster_id?: string | null; rank: number; kind: string; label: string; confirmation: string; title_en: string; independent_sources: number; total_mentions: number; last_seen_at: string | null; articles: TrendArticle[] }
 interface TrendBlock { calculated_at: string | null; window_hours: number; status: string; stale: boolean; items: TrendItem[] }
 
 export function Trends() {
