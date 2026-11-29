@@ -14,18 +14,12 @@ importers:
       '@fontsource/ibm-plex-sans':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource/literata':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@fontsource/noto-sans-sc':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/noto-serif-sc':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/public-sans':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@fontsource/source-serif-4':
         specifier: ^5.3.1
         version: 5.3.1
@@ -108,17 +102,11 @@ packages:
   '@fontsource/ibm-plex-sans@5.3.0':
     resolution: {integrity: sha512-CbE4CbbEEZJX860XyUiRpsksXIQR8Rp2XDva2VO53NJox9tVNtusrysd2x5YkUEY3ErQ66W1IiiQL8/wihhw5w==}
 
-  '@fontsource/literata@5.3.0':
-    resolution: {integrity: sha512-9JGMT5+YfBK49thoMq9ASaMRJErHT4V4QuMhAEwKHRLreOsIMP2xP6ZRLhPJ0e6YlET+kjWTJuN7LAxt9/gWGQ==}
-
   '@fontsource/noto-sans-sc@5.3.1':
     resolution: {integrity: sha512-YxZ/VWAWo9FWzH08Q6fGTzIW6vYNP2TMhUFCnfhlimbhdXnWrxJLrzX3KWt2FKnV0s8XiM5vjpGHQiyFRlTj0w==}
 
   '@fontsource/noto-serif-sc@5.3.1':
     resolution: {integrity: sha512-nIK2HyNGcUi2TGwIfrk2MItkh0O3Y5+TI8iPfPSzoNY6uyXYfQ9qqch8czk3aa1VhV4EU52uwCYCe1UDKJELpg==}
-
-  '@fontsource/public-sans@5.3.0':
-    resolution: {integrity: sha512-kjODI0S3zdv0mBYCIQ8TbBayaiqszpc2UbhJiO3bjIqVVXzcWfHSt2o3WBCLOY3juaGaQoy4MoWCcgmfI5hCuA==}
 
   '@fontsource/source-serif-4@5.3.1':
     resolution: {integrity: sha512-cWcTCXjYYrgF9A67fThVir1VSc0lPEYmwQ6jA4pPt01s2MSCi/maINUcZoCzaqnU8fyUReDO97eGcBUkHgOeug==}
@@ -1144,13 +1132,9 @@ snapshots:
 
   '@fontsource/ibm-plex-sans@5.3.0': {}
 
-  '@fontsource/literata@5.3.0': {}
-
   '@fontsource/noto-sans-sc@5.3.1': {}
 
   '@fontsource/noto-serif-sc@5.3.1': {}
-
-  '@fontsource/public-sans@5.3.0': {}
 
   '@fontsource/source-serif-4@5.3.1': {}
 

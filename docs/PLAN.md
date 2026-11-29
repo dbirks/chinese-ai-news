@@ -105,5 +105,6 @@ After each wave I'll push to `main` and send you a short report with home-page s
 - Concurrency: ~3 dev workers at once in orchestration. The app pipeline runs 1–2 concurrent model calls. Inkling stays ≤1 concurrent call overall.
 - Pipeline: a queued, staged pipeline whose concurrency, cadence, prompts and model-per-role can be adjusted gradually through config. No code changes needed.
 - "Agentic": the repo is built to be maintained by agents. That means AGENTS.md, project skills, a JSON-emitting ops CLI, versioned prompt files, declarative source adapters, and fixture-based tests an agent can run.
+- Fonts: Source Serif 4 + IBM Plex Sans/Mono, final (2026-11-28); the Literata/Public Sans switcher was removed.
 - Columns: Models & Research · Voices · Open Source & Engineering · Industry & Society (approved).
 - Scope: complete working P0 product, deployed to home k8s (Flux, `~/dev/home-k8s`) with a Tailscale ingress address.

@@ -1,7 +1,6 @@
 // Home frame + front page behaviour on synthetic fixture data (no pixels tested here).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { HomeResponse } from '../../api/types'
 import homeFixtureJson from '../../api/fixtures/home.json'
@@ -30,7 +29,6 @@ function renderHome(home: HomeResponse) {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
-  delete document.documentElement.dataset.type
 })
 
 describe('home page', () => {
@@ -108,16 +106,5 @@ describe('home page', () => {
     const col = await screen.findByTestId('section-voices')
     expect(col.textContent).toContain('Nothing new here yet.')
     expect(col.textContent).not.toContain('Sample column')
-  })
-
-  it('switches the font pair from the footer toggle', async () => {
-    const user = userEvent.setup()
-    renderHome(fixture)
-    await screen.findByTestId('top-pick')
-    await user.click(screen.getByTestId('type-toggle-b'))
-    expect(document.documentElement.dataset.type).toBe('b')
-    expect(screen.getByTestId('type-toggle-b').getAttribute('aria-pressed')).toBe('true')
-    await user.click(screen.getByTestId('type-toggle-a'))
-    expect(document.documentElement.dataset.type).toBe('a')
   })
 })

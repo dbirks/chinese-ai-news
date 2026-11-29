@@ -201,7 +201,7 @@ Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSit
 
 ## 9. Web
 - Routes: `/` home · `/latest` · `/voices` · `/a/:id` article · `/trending` · `/glossary` · `/glossary/:id` · `/saved` · `/sources` · `/people/:id` · `/search` · `/admin/*`.
-- Styling: plain CSS. `src/styles/tokens.css` defines every colour/font/spacing token; components use CSS modules (`Component.module.css`) and tokens only — no raw hex outside tokens.css. Font pair is `data-type="a|b"` on `<html>` (toggle in footer, `?type=` query, remembered in localStorage).
+- Styling: plain CSS. `src/styles/tokens.css` defines every colour/font/spacing token; components use CSS modules (`Component.module.css`) and tokens only — no raw hex outside tokens.css. Fonts: Source Serif 4 + IBM Plex Sans/Mono, self-hosted via @fontsource (owner decision 2026-11-28; the A/B switcher was removed).
 - Data: `src/api/client.ts` (`getHome()`, `getLatest(params)`, …) returning typed results; `src/api/fixtures/*.json` for component dev/tests.
 - Saved vocabulary: `src/lib/vocab.ts` — localStorage key `cain.vocab.v1` `{version:1, entries:{[glossaryId]: {saved_at, sense_id?, article_id?}}}`; graceful when storage throws; emits a `cain:vocab` window event so all views stay in sync (SAVE-01..05).
 - Breakpoints: `--bp-md: 700px`, `--bp-lg: 1100px` (see PLAN §2 mobile rules). Touch targets ≥ 44px.

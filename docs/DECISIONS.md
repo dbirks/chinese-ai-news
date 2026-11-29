@@ -18,6 +18,7 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-012 | accepted | Private repo on main; deployed tailnet-only on the owner's home k8s (Flux) — owner decision 2026-11-28. |
 | D-013 | accepted | Queue in Postgres with resource buckets (ADR 0002). |
 | D-014 | accepted | Models: Collective flash-next + inkling-2-mini only; author/reviewer split (ADR 0003). |
+| D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only; font switcher removed (owner, 2026-11-28). |
 | D-015 | accepted | Live sources summary/link-only by default (ADR 0004). |
 
 ## Open decisions

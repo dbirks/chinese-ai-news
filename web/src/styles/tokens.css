@@ -24,7 +24,7 @@
   --sec-open_source: #2f6b3f;
   --sec-industry_society: #a5601a;
 
-  /* type: pair A (default) — Source Serif 4 + IBM Plex */
+  /* type: Source Serif 4 + IBM Plex Sans/Mono (owner decision 2026-11-28) */
   --font-serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, monospace;
@@ -48,12 +48,6 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 44px;
   --maxw: 1280px;
   --tap: 44px;
-}
-
-/* pair B — Literata + Public Sans */
-:root[data-type="b"] {
-  --font-serif: "Literata", "Noto Serif SC", Georgia, serif;
-  --font-sans: "Public Sans", "Noto Sans SC", system-ui, sans-serif;
 }
 
 @media (max-width: 699px) {
