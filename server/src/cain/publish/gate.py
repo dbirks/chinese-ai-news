@@ -166,6 +166,32 @@ def _pick_summary(c: psycopg.Connection, revision_id: str) -> dict[str, Any] | N
     return None
 
 
+COPY_WINDOW = 16  # chars of verbatim source text a summary may not reproduce (RIGHTS-02)
+
+
+def _summary_copies_source(c: psycopg.Connection, summary_id: str, revision_id: str) -> bool:
+    """True when the summary reproduces ≥ COPY_WINDOW consecutive characters of the source text.
+
+    Summary-only publication promises an independently written summary; a model that quotes the
+    original at length would leak restricted text through the TL;DR.
+    """
+    row = c.execute("SELECT data FROM summary_versions WHERE id = %s", (summary_id,)).fetchone()
+    data = (row or {}).get("data") or {}
+    parts = [str(data.get("title_en") or ""), str(data.get("thesis") or "")]
+    parts += [str(x.get("text") or "") for x in data.get("tldr") or [] if isinstance(x, dict)]
+    parts += [str(x) for x in data.get("caveats") or []]
+    summary_text = "\n".join(" ".join(p.split()) for p in parts)
+    if len(summary_text) < COPY_WINDOW:
+        return False
+    windows = {summary_text[i:i + COPY_WINDOW] for i in range(len(summary_text) - COPY_WINDOW + 1)}
+    for seg in c.execute("SELECT text FROM source_segments WHERE revision_id = %s", (revision_id,)).fetchall():
+        text = " ".join(str(seg["text"]).split())
+        for i in range(len(text) - COPY_WINDOW + 1):
+            if text[i:i + COPY_WINDOW] in windows:
+                return True
+    return False
+
+
 def _latest_summary_scope(c: psycopg.Connection, revision_id: str) -> dict[str, Any] | None:
     return c.execute(
         "SELECT input_scope, status FROM summary_versions WHERE revision_id = %s "
@@ -269,6 +295,11 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         mode = LINK_ONLY
         reason = ("No summary: only the title was available." if title_only
                   else "Summary pending review.")
+    elif rights == SUMMARY_ONLY and _summary_copies_source(c, summary["id"], revision["id"]):
+        # The summary quotes the original at length: publish the link card instead (RIGHTS-02).
+        summary = None
+        mode = LINK_ONLY
+        reason = "Summary withheld: it quoted too much of the original text."
     elif rights == SUMMARY_ONLY:
         mode = SUMMARY_ONLY
         reason = "Summary only: the source's terms don't allow republishing the full text."

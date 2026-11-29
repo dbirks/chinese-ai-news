@@ -1423,7 +1423,7 @@ def update_correction(correction_id: str, *, status: str, resolution: str,
     if status not in ("accepted", "rejected", "fixed"):
         raise AdminError("status must be accepted, rejected or fixed")
     with db.conn() as c:
-        before = c.execute("SELECT status FROM corrections WHERE id = %s FOR UPDATE",
+        before = c.execute("SELECT status, target_type, target_id FROM corrections WHERE id = %s FOR UPDATE",
                            (correction_id,)).fetchone()
         if before is None:
             raise AdminError(f"correction {correction_id} not found", status=404)
@@ -1435,7 +1435,13 @@ def update_correction(correction_id: str, *, status: str, resolution: str,
         _audit(c, actor=actor, action="resolve_correction", target_type="correction",
                target_id=correction_id, reason=reason, before={"status": before["status"]},
                after={"status": status})
-    return {"correction_id": correction_id, "status": status}
+    republished = None
+    if before["target_type"] == "article" and public_note and status == "fixed":
+        # ADM-04: a material correction note shows on the article, so rebuild its public snapshot.
+        from cain.publish.snapshot import publish
+
+        republished = publish(before["target_id"], actor=actor)
+    return {"correction_id": correction_id, "status": status, "republished": republished}
 
 
 # ─────────────── jobs & budget ───────────────

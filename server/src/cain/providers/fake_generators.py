@@ -157,9 +157,10 @@ def _claim_for(sid: str, text: str) -> dict[str, Any]:
         claim_type, who = "author_claim", "the author"
     else:
         claim_type, who = "reported_fact", None
-    body = f"Sample point from {sid}: {_snippet(text)}"
+    # English only, never the source text itself: a real summary is written, not copied (RIGHTS-02).
+    body = f"Sample point from {sid} ({len(text)} characters of source)."
     if who and claim_type == "attributed_opinion":
-        body = f"{who} argues (sample): {_snippet(text)}"
+        body = f"{who} argues a sample point ({sid})."
     return {
         "text": body[:400],
         "claim_type": claim_type,
@@ -185,7 +186,7 @@ def summary_output(user: str, rng: random.Random) -> dict[str, Any]:
             tldr.append(claim)  # keep every substantive segment: bullets cap at 6 anyway
             tldr = tldr[:5]
             if _has(text, _CAVEAT) and len(caveats) < 6:
-                caveats.append(f"Stated caveat in {sid} (sample): {_snippet(text, 80)}")
+                caveats.append(f"Stated caveat in {sid} (sample).")
             sp = _SPEAKER.search(text)
             if sp and len(entities) < 20:
                 entities.append({
@@ -194,13 +195,13 @@ def summary_output(user: str, rng: random.Random) -> dict[str, Any]:
                 })
     blob = " ".join(t for _, _, t in segs)
     opinion = _has(blob, _VOICES)
-    thesis = (f"The author argues a position (sample): {_snippet(blob, 120)}" if opinion and tldr else None)
+    thesis = ("The author argues a position (sample)." if opinion and tldr else None)
     events: list[dict[str, Any]] = []
     for sid, _kind, text in segs:
         if _has(text, _RELEASE) and len(events) < 6:
             events.append({
                 "kind": "model_release" if _has(text, ("模型",)) else "other",
-                "subject": _snippet(text, 60),
+                "subject": _snippet(text, 10),
                 "event_date": None,
                 "modality": "announced" if _has(text, _CLAIM + _RELEASE) else "reported",
                 "segment_ids": [sid],
