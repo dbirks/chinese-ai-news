@@ -1,6 +1,6 @@
 """`reconcile` job handler (PIPE-08, ARCHITECTURE §4): the daily consistency sweep.
 
-Four things the rest of the pipeline can assume are *not* automatically true:
+Five things the rest of the pipeline can assume are *not* automatically true:
 
 1. **Stalled leases** — a worker that died mid-job must not hold a job forever
    (:func:`cain.jobs.queue.reap_expired`).
@@ -14,6 +14,10 @@ Four things the rest of the pipeline can assume are *not* automatically true:
 4. **Retention windows (RIGHTS-04)** — stored page text the source never allowed us to republish,
    and raw diagnostics from old run failures, are pruned by :mod:`cain.admin.retention`. The sweep
    is the scheduled half of that workflow; ``cain retention prune`` is the manual one.
+5. **Stalled editorial work and odd spending (PIPE-08)** — summaries/translations sitting in
+   ``pending_review`` for more than a day, and today's token spend against its own 7-day average,
+   are reported into ``kv_state['reconcile']`` so the admin overview can show them (nothing here
+   raises an alert: NFR-07 has no alerting yet, so the sweep only measures).
 
 The publish stage is imported lazily: it is owned by another worker, and when it is not present
 yet the sweep counts the affected snapshots as ``revalidate.pending`` and says so honestly in
@@ -33,12 +37,22 @@ from cain.jobs.runner import register
 
 logger = log.get("pipeline.reconcile")
 
-__all__ = ["handle", "retention_summary", "snapshots_to_revalidate", "stale_sources"]
+__all__ = ["handle", "retention_summary", "snapshots_to_revalidate", "spend", "stale_reviews",
+           "stale_sources"]
 
 #: how much older than its own interval a source may go without success before it is 'stale'
 STALE_FACTOR = 3
 DEAD_JOB_WINDOW_HOURS = 24
 DIAGNOSTIC_LIMIT = 400  # kept out of the kv row so the sweep stays inspectable, not huge
+#: PIPE-08: an artefact nobody has reviewed within this window has stalled in the human queue
+STALE_REVIEW_HOURS = 24
+#: at most this many stalled artefacts are listed individually in the kv row (the count is exact)
+STALE_REVIEW_LIST_LIMIT = 50
+#: PIPE-08: a day is a spending anomaly at 3× the average of the *previous* 7 days, and only when
+#: it also clears 1M tokens, so a quiet baseline cannot cry wolf over ordinary traffic
+SPEND_ANOMALY_FACTOR = 3
+SPEND_ANOMALY_MIN_TOKENS = 1_000_000
+SPEND_BASELINE_DAYS = 7
 
 _STALE_SOURCES_SQL = """
     SELECT id, name, poll_interval_s, last_success_at, created_at,
@@ -147,6 +161,90 @@ def _revalidate(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def stale_reviews(hours: int = STALE_REVIEW_HOURS) -> dict[str, Any]:
+    """Summaries/translations still in ``pending_review`` after ``hours`` (PIPE-08).
+
+    A stalled review is invisible elsewhere: the queue is empty, the job succeeded, and the article
+    simply never appears again until a human acts. Counts are exact; the item list is capped so the
+    kv row stays a small, readable record rather than a dump of the whole queue.
+    """
+    with db.conn() as c:
+        rows = c.execute(
+            """
+            SELECT kind, id, article_id, age_s FROM (
+                SELECT 'summary' AS kind, sv.id, r.article_id,
+                       EXTRACT(EPOCH FROM (now() - sv.created_at))::bigint AS age_s
+                  FROM summary_versions sv
+                  JOIN article_revisions r ON r.id = sv.revision_id
+                 WHERE sv.status = 'pending_review'
+                   AND now() - sv.created_at > make_interval(hours => %s)
+                UNION ALL
+                SELECT 'translation', tv.id, r.article_id,
+                       EXTRACT(EPOCH FROM (now() - tv.created_at))::bigint
+                  FROM translation_versions tv
+                  JOIN article_revisions r ON r.id = tv.revision_id
+                 WHERE tv.status = 'pending_review'
+                   AND now() - tv.created_at > make_interval(hours => %s)
+            ) stalled
+            ORDER BY age_s DESC
+            """,
+            (hours, hours),
+        ).fetchall()
+    oldest = rows[0]["age_s"] if rows else None
+    return {
+        "window_hours": hours,
+        "summaries": sum(1 for r in rows if r["kind"] == "summary"),
+        "translations": sum(1 for r in rows if r["kind"] == "translation"),
+        "total": len(rows),
+        "oldest_age_hours": round(int(oldest) / 3600, 1) if oldest is not None else None,
+        "items": [
+            {"kind": r["kind"], "id": r["id"], "article_id": r["article_id"],
+             "age_hours": round(int(r["age_s"]) / 3600, 1)}
+            for r in rows[:STALE_REVIEW_LIST_LIMIT]
+        ],
+    }
+
+
+def spend() -> dict[str, Any]:
+    """Today's token spend against the average of the previous 7 days (PIPE-08).
+
+    The baseline excludes today on purpose — an anomaly is today standing out from the days behind
+    it, not from itself. A day is only called anomalous when it also clears
+    :data:`SPEND_ANOMALY_MIN_TOKENS`, so the first hour of a fresh database (average 0) cannot make
+    ordinary traffic look like a runaway loop.
+    """
+    with db.conn() as c:
+        row = c.execute(
+            """
+            WITH daily AS (
+                SELECT day, SUM(tokens + reserved_tokens) AS tokens
+                  FROM budget_ledger
+                 WHERE day >= (now() AT TIME ZONE 'utc')::date - %s
+                   AND day <= (now() AT TIME ZONE 'utc')::date
+                 GROUP BY day
+            )
+            SELECT COALESCE(SUM(tokens) FILTER (WHERE day = (now() AT TIME ZONE 'utc')::date),
+                            0)::bigint AS today_tokens,
+                   COALESCE(SUM(tokens) FILTER (WHERE day < (now() AT TIME ZONE 'utc')::date),
+                            0)::bigint AS baseline_tokens
+            FROM daily
+            """,
+            (SPEND_BASELINE_DAYS,),
+        ).fetchone()
+    today_tokens = int(row["today_tokens"] or 0)
+    avg_7d_tokens = round(int(row["baseline_tokens"] or 0) / SPEND_BASELINE_DAYS)
+    anomaly = (today_tokens > SPEND_ANOMALY_FACTOR * avg_7d_tokens
+               and today_tokens > SPEND_ANOMALY_MIN_TOKENS)
+    return {
+        "today_tokens": today_tokens,
+        "avg_7d_tokens": avg_7d_tokens,
+        "baseline_days": SPEND_BASELINE_DAYS,
+        "anomaly": anomaly,
+        "rule": (f"today > {SPEND_ANOMALY_FACTOR}\u00d7 the previous {SPEND_BASELINE_DAYS}-day "
+                 f"average and > {SPEND_ANOMALY_MIN_TOKENS:,} tokens"),
+    }
+
+
 def _dead_jobs() -> int:
     with db.conn() as c:
         row = c.execute(
@@ -175,6 +273,8 @@ def retention_summary() -> dict[str, Any]:
 def handle(job: Job) -> dict[str, Any]:
     reaped = queue.reap_expired()
     stale = stale_sources()
+    stalled_reviews = stale_reviews()
+    spending = spend()
     rows = snapshots_to_revalidate()
     revalidation = _revalidate(rows)
     retention = retention_summary()
@@ -200,6 +300,8 @@ def handle(job: Job) -> dict[str, Any]:
         },
         "dead_jobs_24h": dead_jobs,
         "retention": retention,
+        "stale_reviews": stalled_reviews,
+        "spend": spending,
     }
     set_state("reconcile", summary)
     logger.info("reconcile", extra={k: v for k, v in summary.items() if k != "revalidate"})

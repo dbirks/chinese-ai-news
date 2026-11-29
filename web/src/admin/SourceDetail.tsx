@@ -16,7 +16,9 @@ interface Source {
 type ListResp = { sources: Source[]; count: number }
 
 const RIGHTS = ['link_only', 'summary_only', 'excerpt', 'full']
-const BASIS = ['unknown', 'public_feed_summary', 'owned_fixture']
+// ADR 0005: the owner's own sources publish on the basis of the private tailnet they run the
+// pipeline on, so `owner_private_tailnet` is a real basis an editor must be able to record.
+const BASIS = ['unknown', 'public_feed_summary', 'owned_fixture', 'owner_private_tailnet']
 
 export function SourceDetail() {
   const { id = '' } = useParams()

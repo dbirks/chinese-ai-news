@@ -473,6 +473,26 @@ def rollback_article(article_id: str, body: RollbackBody, actor: str = Actor) ->
         raise _err(exc) from exc
 
 
+# ─────────────── annotations (ANN-07) ───────────────
+
+@router.get("/articles/{article_id}/annotations")
+def article_annotations(article_id: str, _: str = Actor) -> dict[str, Any]:
+    """The article's annotation occurrences, valid or suppressed (the ANN-07 review surface)."""
+    try:
+        return service.list_article_annotations(article_id)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
+@router.post("/annotations/{annotation_id}/suppress")
+def suppress_annotation(annotation_id: str, body: ReasonBody, actor: str = Actor) -> dict[str, Any]:
+    """ANN-07: mark one questionable annotation invalid and republish the article without it."""
+    try:
+        return service.suppress_annotation(annotation_id, reason=body.reason, actor=actor)
+    except AdminError as exc:
+        raise _err(exc) from exc
+
+
 # ─────────────── entities (ENT-01, ADM-05) ───────────────
 
 @router.get("/entities")

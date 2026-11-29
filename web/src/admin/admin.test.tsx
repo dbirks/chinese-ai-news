@@ -328,6 +328,212 @@ describe('publication snapshot rollback (PROV-04)', () => {
   }, 15000)
 })
 
+// ── pipeline health (PIPE-08), content mix (ED-06), annotation review (ANN-07), rights basis ──
+
+const healthFixture = {
+  measured: true,
+  checked_at: '2026-01-02T03:00:00Z',
+  stale_reviews: { window_hours: 24, summaries: 3, translations: 1, total: 4, oldest_age_hours: 61.5 },
+  spend: { today_tokens: 4_200_000, avg_7d_tokens: 300_000, anomaly: true, rule: 'today > 3× the previous 7-day average and > 1,000,000 tokens' },
+}
+
+const mixFixture = {
+  total: 4,
+  sections: [
+    { key: 'models_research', name: null, count: 2, share: 0.5 },
+    { key: 'open_source', name: null, count: 1, share: 0.25 },
+    { key: 'voices', name: null, count: 1, share: 0.25 },
+  ],
+  forms: [
+    { key: 'news', name: null, count: 2, share: 0.5 },
+    { key: 'tutorial', name: null, count: 1, share: 0.25 },
+    { key: 'opinion', name: null, count: 1, share: 0.25 },
+  ],
+  sources: [
+    { key: 'src_lab', name: 'Example Lab', count: 3, share: 0.75 },
+    { key: 'src_weekly', name: 'Sample Weekly', count: 1, share: 0.25 },
+  ],
+  top_source: { key: 'src_lab', name: 'Example Lab', count: 3, share: 0.75 },
+}
+
+const annotationsFixture = {
+  article_id: 'art_1',
+  count: 2,
+  valid_count: 1,
+  items: [
+    { id: 'ann_1', revision_id: 'rev_1', revision_ordinal: 1, artifact_type: 'summary', artifact_id: 'sum_1', segment_id: 'c0', start_cp: 0, end_cp: 11, surface: 'Example Lab', kind: 'contested', note: 'The annotator guessed at this one.', uncertain: false, learning_only: false, valid: true, glossary_entry_id: null, sense_id: null, entity_id: null, created_at: '2026-01-02T00:00:00Z' },
+    { id: 'ann_2', revision_id: 'rev_1', revision_ordinal: 1, artifact_type: 'summary', artifact_id: 'sum_1', segment_id: 'c0', start_cp: 40, end_cp: 55, surface: 'sample model', kind: 'term', note: 'Sample glossary note.', uncertain: true, learning_only: false, valid: false, glossary_entry_id: null, sense_id: null, entity_id: null, created_at: '2026-01-02T00:00:00Z' },
+  ],
+}
+
+const sourceFixture = {
+  id: 'src_lab', name: 'Example Lab', name_zh: null, homepage: 'https://example.test', adapter: 'rss',
+  source_type: 'independent_blog', section_hint: null, rights_mode: 'full', rights_basis: 'owner_private_tailnet',
+  enabled: true, poll_interval_s: 900, priority: 50, max_excerpt_chars: 0, allow_model_processing: true,
+  last_attempt_at: null, last_success_at: null, consecutive_errors: 0, last_error: null,
+  next_due_at: null, backoff_until: null, adapter_config: {}, recent_polls: [],
+}
+
+/** Fetch spy for the health/mix/annotation/rights screens; unknown routes 404 like an older server. */
+function mockGapFetch(opts: {
+  overview?: unknown; annotations?: unknown; annotationsStatus?: number; sources?: unknown
+} = {}) {
+  const notFound = () => json(404, { error: { code: 'not_found', message: 'no such route' } })
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    if (url === '/api/admin/overview') {
+      return json(200, opts.overview ?? { ...overviewLag, pipeline_health: healthFixture, content_mix: mixFixture })
+    }
+    if (url === '/api/admin/articles/art_1') return json(200, detailWithSnapshots)
+    if (url === '/api/admin/articles/art_1/annotations') {
+      return opts.annotationsStatus === 404 ? notFound() : json(200, opts.annotations ?? annotationsFixture)
+    }
+    if (url === '/api/admin/sources') return json(200, opts.sources ?? { sources: [sourceFixture], count: 1 })
+    if (method === 'POST' && url === '/api/admin/annotations/ann_1/suppress') {
+      return json(200, { annotation_id: 'ann_1', article_id: 'art_1', valid: false })
+    }
+    return notFound()
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+describe('pipeline health (PIPE-08)', () => {
+  it('shows the stalled reviews and the spending verdict from the last sweep', async () => {
+    mockGapFetch()
+    renderAdmin('/admin')
+    const card = await screen.findByTestId('overview-pipeline-card')
+    expect(card.textContent).toContain('reviews over 24 h')
+    expect(card.textContent).toContain('stalled translations')
+    expect(card.textContent).toContain('2 d 14 h') // 61.5 h, rounded
+    expect(card.textContent).toContain('4,200,000')
+    expect(card.textContent).toContain('300,000')
+    expect(screen.getByTestId('overview-spend-note').textContent).toContain('spend anomaly')
+    expect(card.textContent).toContain('2026-01-02 03:00Z')
+    expect(card.textContent).toContain('1,000,000')
+  })
+
+  it('says a quiet sweep was quiet, and an unrun sweep is not a zero', async () => {
+    mockGapFetch({
+      overview: {
+        ...overviewFixture,
+        pipeline_health: {
+          measured: true, checked_at: '2026-01-02T03:00:00Z',
+          stale_reviews: { window_hours: 24, summaries: 0, translations: 0, total: 0, oldest_age_hours: null },
+          spend: { today_tokens: 40_000, avg_7d_tokens: 300_000, anomaly: false, rule: 'today > 3× the average' },
+        },
+      },
+    })
+    renderAdmin('/admin')
+    const card = await screen.findByTestId('overview-pipeline-card')
+    expect(screen.getByTestId('overview-spend-note').textContent).toContain('spend normal')
+    expect(card.textContent).toContain('—') // an unmeasured wait is never drawn as 0 h
+  })
+
+  it('says when no sweep has run, and when a sweep predates one of the two checks', async () => {
+    mockGapFetch({ overview: { ...overviewFixture, pipeline_health: { measured: false, checked_at: null, stale_reviews: null, spend: null } } })
+    renderAdmin('/admin')
+    expect((await screen.findByTestId('overview-pipeline-missing')).textContent).toContain('has not run')
+
+    mockGapFetch({ overview: { ...overviewFixture, pipeline_health: { measured: true, checked_at: '2026-01-02T03:00:00Z', stale_reviews: null, spend: null } } })
+    renderAdmin('/admin/overview')
+    await screen.findByTestId('overview-pipeline-card')
+    expect(screen.getByTestId('overview-stale-missing').textContent).toContain('Stale reviews not reported')
+    expect(screen.getByTestId('overview-spend-missing').textContent).toContain('Spend not reported')
+  })
+})
+
+describe('content mix (ED-06)', () => {
+  it('describes the published set: sections, top forms and source concentration', async () => {
+    mockGapFetch()
+    renderAdmin('/admin')
+    const card = await screen.findByTestId('overview-mix-card')
+    expect(card.textContent).toContain('published stories')
+    const sections = screen.getByTestId('mix-sections')
+    expect(sections.textContent).toContain('models_research')
+    expect(sections.textContent).toContain('2 · 50%')
+    expect(screen.getByTestId('mix-forms').textContent).toContain('opinion')
+    expect(screen.getByTestId('mix-concentration').textContent).toContain('Example Lab')
+    expect(screen.getByTestId('mix-concentration').textContent).toContain('3 of 4 (75%)')
+    expect(card.textContent).toContain('no quotas')
+    // descriptive only: nothing on this card can change what is published
+    expect(card.querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('says so when nothing is published, or the server does not report it', async () => {
+    mockGapFetch({ overview: { ...overviewFixture, content_mix: { total: 0, sections: [], forms: [], sources: [], top_source: null } } })
+    renderAdmin('/admin')
+    expect((await screen.findByTestId('overview-mix-empty')).textContent).toContain('Nothing is published')
+
+    mockGapFetch({ overview: overviewFixture })
+    renderAdmin('/admin/overview')
+    await screen.findByTestId('overview-mix-card')
+    expect(screen.getByTestId('overview-mix-missing').textContent).toContain('Not reported by this server')
+  })
+})
+
+describe('annotation review (ANN-07)', () => {
+  it('lists the article\'s notes with surface, kind and note, and keeps suppressed ones visible', async () => {
+    mockGapFetch()
+    renderAdmin('/admin/articles/art_1')
+    const row = await screen.findByTestId('annotation-row-ann_1')
+    expect(row.textContent).toContain('Example Lab')
+    expect(row.textContent).toContain('contested')
+    expect(row.textContent).toContain('The annotator guessed at this one.')
+    expect(row.textContent).toContain('summary:c0')
+    const suppressed = screen.getByTestId('annotation-row-ann_2')
+    expect(suppressed.textContent).toContain('suppressed')
+    expect(within(suppressed).queryByTestId('suppress-annotation-ann_2-submit')).toBeNull()
+  })
+
+  it('suppresses one note with a reason, and blocks the write without one', async () => {
+    const fn = mockGapFetch()
+    renderAdmin('/admin/articles/art_1')
+    await screen.findByTestId('annotation-row-ann_1')
+
+    await userEvent.click(screen.getByTestId('suppress-annotation-ann_1-submit'))
+    expect(within(screen.getByTestId('suppress-annotation-ann_1')).getByRole('alert').textContent)
+      .toContain('A reason is required')
+    expect(callsTo(fn, 'POST', '/api/admin/annotations/ann_1/suppress').length).toBe(0)
+
+    await userEvent.type(screen.getByTestId('suppress-annotation-ann_1-reason'), 'wrong entity')
+    await userEvent.click(screen.getByTestId('suppress-annotation-ann_1-submit'))
+    await waitFor(() =>
+      expect(sentBody(fn, '/api/admin/annotations/ann_1/suppress')).toEqual({ reason: 'wrong entity' }),
+    )
+    const init = fn.mock.calls.find(([input]) => String(input) === '/api/admin/annotations/ann_1/suppress')?.[1]
+    expect((init!.headers as Record<string, string>)['x-csrf']).toBe('1')
+    expect(init!.credentials).toBe('same-origin')
+    // the list is refetched after the write, so the table shows the new state
+    await waitFor(() =>
+      expect(fn.mock.calls.filter(([input]) => String(input) === '/api/admin/articles/art_1/annotations').length)
+        .toBeGreaterThan(1),
+    )
+  }, 15000)
+
+  it('says when this server has no annotation routes', async () => {
+    mockGapFetch({ annotationsStatus: 404 })
+    renderAdmin('/admin/articles/art_1')
+    await screen.findByTestId('annotations-section')
+    expect(screen.getByTestId('annotations-unavailable').textContent).toContain('unavailable on this server')
+  })
+})
+
+describe('rights basis options (ADR 0005)', () => {
+  it('offers owner_private_tailnet as a rights basis, showing the current one', async () => {
+    mockGapFetch()
+    renderAdmin('/admin/sources/src_lab')
+    await screen.findByTestId('rights-form')
+    const basis = screen.getByTestId('rights-basis') as HTMLSelectElement
+    const options = Array.from(basis.options).map((o) => o.value)
+    expect(options).toContain('owner_private_tailnet')
+    expect(options).toEqual(['unknown', 'public_feed_summary', 'owned_fixture', 'owner_private_tailnet'])
+    // the current ceiling of this source is shown where the form is labelled
+    expect(screen.getByTestId('rights-form').textContent).toContain('currently full')
+  })
+})
+
 describe('publish lag (NFR-04)', () => {
   it('shows the measured lag against the two-hour target', async () => {
     mockRegistryFetch()

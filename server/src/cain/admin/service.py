@@ -36,6 +36,7 @@ __all__ = [
     "get_article_detail",
     "hold_review",
     "jobs_overview",
+    "list_article_annotations",
     "list_articles",
     "list_corrections",
     "list_sources",
@@ -59,6 +60,7 @@ __all__ = [
     "right",
     "split_cluster",
     "submit_url",
+    "suppress_annotation",
     "suppress_article",
     "today_budget",
     "unpin_article",
@@ -218,8 +220,86 @@ def _lag_stats(c: Any) -> dict[str, Any]:
     }
 
 
+def _pipeline_health(c: Any) -> dict[str, Any]:
+    """PIPE-08: what the last ``reconcile`` sweep found about reviews and spending.
+
+    The sweep writes ``kv_state['reconcile']``; this reads it back for the admin Overview. An
+    honest "never measured" beats a made-up zero: ``measured`` is False until a sweep has run,
+    and a sweep from before these checks existed reports the individual pieces as null.
+    """
+    row = c.execute("SELECT value, updated_at FROM kv_state WHERE key = 'reconcile'").fetchone()
+    if row is None:
+        return {"measured": False, "checked_at": None, "stale_reviews": None, "spend": None}
+    value = dict(row["value"] or {})
+    return {
+        "measured": True,
+        "checked_at": _iso(row["updated_at"]),
+        "stale_reviews": value.get("stale_reviews"),
+        "spend": value.get("spend"),
+    }
+
+
+def _content_mix(c: Any) -> dict[str, Any]:
+    """ED-06: describe what the site is showing right now — counts by section, by top form, and how
+    much of the mix comes from the single biggest source.
+
+    Deliberately descriptive: no targets, no quotas, nothing here moves an article. The set is the
+    same one a reader can reach (a current, non-withdrawn snapshot on a non-suppressed article),
+    because the mix that matters is the mix that is visible. ``top_form`` is the first form the
+    classifier (or an editor override) put on the story.
+    """
+    rows = c.execute(
+        """
+        WITH visible AS (
+            SELECT a.id,
+                   a.source_id,
+                   src.name AS source_name,
+                   COALESCE(NULLIF(s.public_doc->>'section', ''), '(none)') AS section,
+                   COALESCE(NULLIF(s.public_doc->'forms'->>0, ''), '(none)') AS top_form
+              FROM publication_snapshots s
+              JOIN articles a ON a.current_snapshot_id = s.id
+              JOIN sources src ON src.id = a.source_id
+             WHERE s.withdrawn_at IS NULL AND NOT a.suppressed
+        ), counts AS (
+            SELECT 'section' AS dim, section AS key, NULL::text AS name, count(*)::int AS n
+              FROM visible GROUP BY section
+            UNION ALL
+            SELECT 'form', top_form, NULL::text, count(*)::int FROM visible GROUP BY top_form
+            UNION ALL
+            SELECT 'source', source_id, source_name, count(*)::int
+              FROM visible GROUP BY source_id, source_name
+        )
+        SELECT dim, key, name, n FROM counts
+        """
+    ).fetchall()
+
+    def _bucket(dim: str) -> list[dict[str, Any]]:
+        return [{"key": r["key"], "name": r["name"], "count": int(r["n"])}
+                for r in rows if r["dim"] == dim]
+
+    sources = _bucket("source")
+    total = sum(item["count"] for item in sources)
+
+    def _with_share(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        ordered = sorted(items, key=lambda it: (-it["count"], it["key"]))
+        return [{**it, "share": round(it["count"] / total, 3) if total else 0.0}
+                for it in ordered]
+
+    sections = _with_share(_bucket("section"))
+    forms = _with_share(_bucket("form"))
+    sources = _with_share(sources)
+    return {
+        "total": total,
+        "sections": sections,
+        "forms": forms,
+        "sources": sources,
+        "top_source": sources[0] if sources else None,
+    }
+
+
 def overview() -> dict[str, Any]:
-    """Queue + budget + source health + article counts + trends/corrections/dead jobs (ADM-02)."""
+    """Queue + budget + source health + article counts + trends/corrections/dead jobs (ADM-02),
+    plus the reconcile sweep's pipeline health (PIPE-08) and the published content mix (ED-06)."""
     from cain.jobs import queue
 
     queue_stats = queue.stats()
@@ -265,6 +345,8 @@ def overview() -> dict[str, Any]:
         ).fetchone()["n"])
 
         lag = _lag_stats(c)
+        pipeline_health = _pipeline_health(c)
+        content_mix = _content_mix(c)
 
         dead = c.execute(
             "SELECT id, kind, attempts, last_error, error_class, updated_at FROM jobs "
@@ -288,6 +370,8 @@ def overview() -> dict[str, Any]:
         },
         "articles_by_status": by_status,
         "lag": lag,
+        "pipeline_health": pipeline_health,
+        "content_mix": content_mix,
         "last_trend_snapshot": None if last_trend is None else {
             "id": last_trend["id"], "calculated_at": _iso(last_trend["calculated_at"]),
             "window_hours": last_trend["window_hours"], "status": last_trend["status"],
@@ -1081,6 +1165,84 @@ def reclassify_article(article_id: str, *, section: str | None, forms: list[str]
 
     result = publish(article_id, actor=actor)
     return {"article_id": article_id, "override": merged, "publish": result}
+
+
+# ─────────────── annotation review (ANN-07) ───────────────
+
+_ANNOTATION_SQL = """
+    SELECT ao.id, ao.revision_id, r.ordinal AS revision_ordinal, ao.artifact_type, ao.artifact_id,
+           ao.segment_id, ao.start_cp, ao.end_cp, ao.surface, ao.kind, ao.contextual_note,
+           ao.uncertain, ao.learning_only, ao.valid, ao.glossary_entry_id, ao.sense_id,
+           ao.entity_id, ao.created_at
+      FROM annotation_occurrences ao
+      JOIN article_revisions r ON r.id = ao.revision_id
+     WHERE r.article_id = %s
+     ORDER BY r.ordinal, ao.artifact_type, ao.segment_id, ao.start_cp, ao.id
+"""
+
+
+def list_article_annotations(article_id: str) -> dict[str, Any]:
+    """Every annotation occurrence this article's revisions carry — valid or already suppressed.
+
+    The admin review surface for ANN-07: a questionable note is pulled out of the public document
+    by :func:`suppress_annotation`, which is why the suppressed ones stay listed (flagged, not
+    hidden) so an editor can see what they already decided.
+    """
+    with db.conn() as c:
+        if c.execute("SELECT 1 FROM articles WHERE id = %s", (article_id,)).fetchone() is None:
+            raise AdminError(f"article {article_id} not found", status=404)
+        rows = c.execute(_ANNOTATION_SQL, (article_id,)).fetchall()
+    items = [
+        {
+            "id": r["id"], "revision_id": r["revision_id"], "revision_ordinal": r["revision_ordinal"],
+            "artifact_type": r["artifact_type"], "artifact_id": r["artifact_id"],
+            "segment_id": r["segment_id"], "start_cp": int(r["start_cp"]), "end_cp": int(r["end_cp"]),
+            "surface": r["surface"], "kind": r["kind"], "note": r["contextual_note"],
+            "uncertain": bool(r["uncertain"]), "learning_only": bool(r["learning_only"]),
+            "valid": bool(r["valid"]), "glossary_entry_id": r["glossary_entry_id"],
+            "sense_id": r["sense_id"], "entity_id": r["entity_id"], "created_at": _iso(r["created_at"]),
+        }
+        for r in rows
+    ]
+    return {"article_id": article_id, "items": items, "count": len(items),
+            "valid_count": sum(1 for it in items if it["valid"])}
+
+
+def suppress_annotation(annotation_id: str, *, reason: str, actor: str) -> dict[str, Any]:
+    """Mark one annotation invalid and republish its article (ANN-07).
+
+    The row is never deleted: :func:`cain.publish.projection._annotations` ships only ``valid``
+    occurrences, so the note leaves the public document with the next snapshot while the audit
+    trail (and the annotation itself, marked invalid) survives. Reprocessing the article would
+    re-run the annotator and could bring the note back; this is the targeted lever.
+    """
+    reason = _require_reason(reason)
+    from cain.publish.snapshot import publish
+
+    with db.conn() as c:
+        row = c.execute(
+            "SELECT ao.valid, ao.surface, ao.kind, ao.revision_id, r.article_id "
+            "FROM annotation_occurrences ao JOIN article_revisions r ON r.id = ao.revision_id "
+            "WHERE ao.id = %s FOR UPDATE OF ao",
+            (annotation_id,),
+        ).fetchone()
+        if row is None:
+            raise AdminError(f"annotation {annotation_id} not found", status=404)
+        article_id = row["article_id"]
+        already = not bool(row["valid"])
+        c.execute("UPDATE annotation_occurrences SET valid = FALSE WHERE id = %s", (annotation_id,))
+        _audit(c, actor=actor, action="suppress_annotation", target_type="annotation",
+               target_id=annotation_id, reason=reason,
+               before={"valid": bool(row["valid"]), "surface": row["surface"],
+                       "article_id": article_id},
+               after={"valid": False})
+
+    result = publish(article_id, actor=actor)
+    logger.info("annotation suppressed", extra={"annotation_id": annotation_id,
+                                                "article_id": article_id, "actor": actor,
+                                                "already_invalid": already})
+    return {"annotation_id": annotation_id, "article_id": article_id, "valid": False,
+            "already_invalid": already, "publish": result}
 
 
 # ─────────────── translation correction (AC-25) ───────────────

@@ -28,6 +28,13 @@ interface Detail {
   article: ArticleHead; revisions: Revision[]; classifications: Classification[]; scores: Score[]
   summaries: Summary[]; translations: Translation[]; runs: Run[]; snapshots: Snapshot[]
 }
+// ANN-07: GET /api/admin/articles/{id}/annotations
+interface Annotation {
+  id: string; revision_ordinal: number; artifact_type: string; segment_id: string
+  surface: string; kind: string; note: string | null; uncertain: boolean; learning_only: boolean
+  valid: boolean
+}
+interface AnnotationList { article_id: string; items: Annotation[]; count: number; valid_count: number }
 
 const STAGES = ['extract', 'screen', 'summarize', 'review_summary', 'translate', 'review_translation', 'annotate', 'publish']
 const SECTIONS = ['', 'models_research', 'voices', 'open_source', 'industry_society']
@@ -35,6 +42,8 @@ const SECTIONS = ['', 'models_research', 'voices', 'open_source', 'industry_soci
 export function ArticleDetail() {
   const { id = '' } = useParams()
   const { data, error, loading, reload } = useAdmin<Detail>(`/articles/${encodeURIComponent(id)}`)
+  // ANN-07 lives behind its own endpoint, so an older server without it only costs this section.
+  const anns = useAdmin<AnnotationList>(`/articles/${encodeURIComponent(id)}/annotations`)
 
   if (loading && !data) return <p className={styles.notice}>Loading…</p>
   if (!data) return (<div><PageTitle>Article {id}</PageTitle><Msg error={error ?? 'Article not found.'} /><Link to="/admin/articles">Back</Link></div>)
@@ -61,6 +70,7 @@ export function ArticleDetail() {
       <Revisions revisions={data.revisions} />
       <ClassificationBlock classifications={data.classifications} scores={data.scores} />
       <Summaries summaries={data.summaries} articleId={a.id} onDone={reload} />
+      <Annotations anns={anns} />
       {data.translations.map((t) => <TranslationBlock key={t.id} trn={t} revisions={data.revisions} articleId={a.id} onDone={reload} />)}
       <Runs runs={data.runs} />
       <Snapshots snapshots={data.snapshots} articleId={a.id} currentSnapshotId={a.current_snapshot_id} onDone={reload} />
@@ -156,6 +166,64 @@ function Summaries({ summaries, articleId, onDone }: { summaries: Summary[]; art
         </Collapsible>
       ))}
     </section>
+  )
+}
+
+/**
+ * ANN-07: the annotation review surface. Every note the annotator attached, including the ones an
+ * editor already suppressed, so the decision stays visible. Suppressing marks the occurrence
+ * invalid and republishes the article, which is why the list is refetched after the write.
+ */
+function Annotations({ anns }: { anns: { data: AnnotationList | null; error: string | null; loading: boolean; reload: () => void } }) {
+  const rows = anns.data?.items ?? []
+  return (
+    <section className={styles.section} data-testid="annotations-section">
+      <h2 className={styles.sectionH2}>Annotations &amp; notes</h2>
+      {anns.data === null && anns.error ? (
+        <p className={styles.muted} data-testid="annotations-unavailable">
+          Annotation review is unavailable on this server: {anns.error}
+        </p>
+      ) : null}
+      {rows.length === 0 ? <p className={styles.muted}>{anns.loading ? 'Loading…' : 'No annotations on this article.'}</p> : (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead><tr><th>surface</th><th>kind</th><th>on</th><th>note</th><th></th></tr></thead>
+            <tbody>
+              {rows.map((an) => (
+                <tr key={an.id} data-testid={`annotation-row-${an.id}`}>
+                  <td className={styles.plain}>{an.surface}</td>
+                  <td>
+                    <Badge>{an.kind}</Badge>{' '}
+                    {an.uncertain ? <Badge tone="warn">uncertain</Badge> : null}{' '}
+                    {an.learning_only ? <span className={styles.muted}>learning-only</span> : null}
+                  </td>
+                  <td><Mono>{an.artifact_type}:{an.segment_id}</Mono></td>
+                  <td className={styles.plain}>{an.note ?? '—'}</td>
+                  <td>
+                    {an.valid
+                      ? <SuppressAnnotation annotationId={an.id} onDone={anns.reload} />
+                      : <Badge tone="bad">suppressed</Badge>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SuppressAnnotation({ annotationId, onDone }: { annotationId: string; onDone: () => void }) {
+  return (
+    <ReasonForm
+      testid={`suppress-annotation-${annotationId}`}
+      label="Suppress this note"
+      path={`/annotations/${encodeURIComponent(annotationId)}/suppress`}
+      submitLabel="Suppress"
+      danger
+      onDone={onDone}
+    />
   )
 }
 

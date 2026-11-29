@@ -15,6 +15,48 @@ interface Overview {
   recent_dead_jobs: { id: number; kind: string; attempts: number; last_error: string | null; error_class: string | null; updated_at: string }[]
   /** NFR-04: measured discovery → first publication, added alongside this screen. */
   lag?: Lag | null
+  /** PIPE-08: what the last reconcile sweep found about reviews and spending. */
+  pipeline_health?: PipelineHealth | null
+  /** ED-06: the shape of what is published right now, descriptive only. */
+  content_mix?: ContentMix | null
+}
+
+/** PIPE-08: either figure is null when the sweep that ran predates the check. */
+interface PipelineHealth {
+  measured: boolean
+  checked_at: string | null
+  stale_reviews?: StaleReviews | null
+  spend?: Spend | null
+}
+
+interface StaleReviews {
+  window_hours?: number
+  summaries: number
+  translations: number
+  total: number
+  oldest_age_hours: number | null
+}
+
+interface Spend {
+  today_tokens: number
+  avg_7d_tokens: number
+  anomaly: boolean
+  rule?: string
+}
+
+interface MixSlice {
+  key: string
+  name: string | null
+  count: number
+  share: number
+}
+
+interface ContentMix {
+  total: number
+  sections: MixSlice[]
+  forms: MixSlice[]
+  sources: MixSlice[]
+  top_source: MixSlice | null
 }
 
 interface Lag {
@@ -32,6 +74,20 @@ function minutes(m: number | null | undefined): string {
   const whole = Math.round(m)
   if (whole < 60) return `${whole} min`
   return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')} min`
+}
+
+/** "31 h" / "2 d 7 h" / "—" for a queue age measured in hours. */
+function hours(h: number | null | undefined): string {
+  if (h === null || h === undefined || !Number.isFinite(h)) return '—'
+  const whole = Math.round(h)
+  if (whole < 48) return `${whole} h`
+  return `${Math.floor(whole / 24)} d ${whole % 24} h`
+}
+
+/** Share as a whole percentage; an empty mix says so instead of showing 0%. */
+function share(pct: number | null | undefined, total: number): string {
+  if (!total || pct === null || pct === undefined || !Number.isFinite(pct)) return '—'
+  return `${Math.round(pct * 100)}%`
 }
 
 /** NFR-04: the publish-within-two-hours target, in minutes. */
@@ -120,6 +176,16 @@ export function Overview() {
         <section className={styles.card} data-testid="overview-lag-card">
           <h2 className={styles.cardTitle}>Publish lag (24h)</h2>
           <LagCard lag={o.lag} />
+        </section>
+
+        <section className={styles.card} data-testid="overview-pipeline-card">
+          <h2 className={styles.cardTitle}>Pipeline health</h2>
+          <PipelineHealthCard health={o.pipeline_health} />
+        </section>
+
+        <section className={styles.card} data-testid="overview-mix-card">
+          <h2 className={styles.cardTitle}>Content mix (published)</h2>
+          <ContentMixCard mix={o.content_mix} />
         </section>
 
         <section className={styles.card}>
@@ -218,6 +284,92 @@ function LagCard({ lag }: { lag: Lag | null | undefined }) {
         in a feed we could see.
       </p>
     </>
+  )
+}
+
+/**
+ * PIPE-08: the two things the nightly reconcile sweep checks that the queue cannot show —
+ * artefacts nobody has reviewed in over a day, and today's token spend against its own week.
+ * A server that has never run the sweep says so; a sweep from before a check existed says so per
+ * figure. Neither is drawn as a zero, because a zero would read as "checked and clean".
+ */
+function PipelineHealthCard({ health }: { health: PipelineHealth | null | undefined }) {
+  if (!health || !health.measured) {
+    return <p className={styles.muted} data-testid="overview-pipeline-missing">Not measured yet — the reconcile sweep has not run on this server.</p>
+  }
+  const stale = health.stale_reviews ?? null
+  const spend = health.spend ?? null
+  return (
+    <>
+      {stale ? kv([
+        [`reviews over ${stale.window_hours ?? 24} h`, stale.total],
+        ['stalled summaries', stale.summaries],
+        ['stalled translations', stale.translations],
+        ['oldest wait', hours(stale.oldest_age_hours)],
+      ]) : <p className={styles.muted} data-testid="overview-stale-missing">Stale reviews not reported by this sweep.</p>}
+      {spend ? kv([
+        ['tokens today', spend.today_tokens.toLocaleString()],
+        ['7-day average', spend.avg_7d_tokens.toLocaleString()],
+      ]) : <p className={styles.muted} data-testid="overview-spend-missing">Spend not reported by this sweep.</p>}
+      <p style={{ marginTop: 'var(--s2)' }} data-testid="overview-spend-note">
+        {spend === null ? null : spend.anomaly
+          ? <Badge tone="bad">spend anomaly</Badge>
+          : <Badge tone="ok">spend normal</Badge>}
+      </p>
+      <p className={styles.muted} style={{ fontSize: 12, marginTop: 'var(--s1)' }}>
+        From the last reconcile sweep ({fmt(health.checked_at)}). Anomaly rule:{' '}
+        {spend?.rule ?? 'not reported'}.
+      </p>
+    </>
+  )
+}
+
+/**
+ * ED-06: how the published set is distributed. Reported as counts and shares only — there is no
+ * target here, and nothing on this screen moves an article between sections.
+ */
+function ContentMixCard({ mix }: { mix: ContentMix | null | undefined }) {
+  if (!mix) {
+    return <p className={styles.muted} data-testid="overview-mix-missing">Not reported by this server.</p>
+  }
+  if (mix.total === 0) {
+    return <p className={styles.muted} data-testid="overview-mix-empty">Nothing is published right now.</p>
+  }
+  return (
+    <>
+      {kv([
+        ['published stories', mix.total],
+        ['sections', mix.sections.length],
+        ['sources', mix.sources.length],
+      ])}
+      <MixList label="by section" testid="mix-sections" rows={mix.sections} total={mix.total} />
+      <MixList label="by top form" testid="mix-forms" rows={mix.forms} total={mix.total} />
+      <p className={styles.muted} style={{ fontSize: 12, marginTop: 'var(--s1)' }} data-testid="mix-concentration">
+        {mix.top_source
+          ? <>
+            Largest source: {mix.top_source.name ?? mix.top_source.key} —{' '}
+            {mix.top_source.count} of {mix.total} ({share(mix.top_source.share, mix.total)})
+          </>
+          : 'No source attribution.'}
+      </p>
+      <p className={styles.muted} style={{ fontSize: 12 }}>
+        Descriptive only: no quotas, no targets, nothing here changes what is published.
+      </p>
+    </>
+  )
+}
+
+function MixList({ label, testid, rows, total }: { label: string; testid: string; rows: MixSlice[]; total: number }) {
+  return (
+    <div data-testid={testid}>
+      <p className={styles.label}>{label}</p>
+      {rows.length === 0 ? <p className={styles.muted}>none</p> : rows.map((r) => (
+        <div className={styles.kv} key={r.key}>
+          <span className={styles.kvK}><Mono>{r.key}</Mono></span>
+          <span className={styles.kvV}>{r.count} · {share(r.share, total)}</span>
+        </div>
+      ))}
+    </div>
   )
 }
 
