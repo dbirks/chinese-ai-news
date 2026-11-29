@@ -476,8 +476,10 @@ reader-facing provenance and corrections (D-023), trend display (D-024), ED-08 (
 SEC-05 (D-028).
 
 Still open (owner-visible, not blocking):
-- **ADM-05**: there's no inline editor for a single annotation's text. Editors suppress it (ANN-07), or reprocess or withdraw the article.
-- **TREND-02**: trends refresh hourly only, with no debounced refresh after a batch of new articles.
-- **NFR-04**: lag is measured against the 2 h aim, but not per source priority, and nothing alerts on misses (see D-018).
+- **ADM-05** is renegotiated (D-029): annotations are managed by suppress / regenerate / editing the glossary entry or
+  entity, with no free-text editor for one note.
+- **TREND-02** is met (hourly recompute). The debounced refresh after a batch is marked "optional" in the spec and is not built.
+- **NFR-04** (a P0 SHOULD) is measured on admin Overview (p50/p90 lag against the 2 h aim). It is not tracked per source
+  priority and has no alerting (D-018).
 - **Throughput (ADR 0005)**: every published article needs a chunked translation plus two reviews, at 2 flash + 1 inkling
   calls at a time. `enrich_per_source_daily`, `[publication].max_chars` and the daily token budget decide how much reaches the site.
