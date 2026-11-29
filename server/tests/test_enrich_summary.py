@@ -22,6 +22,7 @@ from cain.jobs import runner
 from cain.jobs.queue import Job
 from cain.jobs.runner import TransientError
 from cain.pipeline import article_text, ranking, registry, review_summary, screen, summarize
+from cain.prompts import load as load_prompt
 from cain.providers import fake_generators, router
 
 FIXTURE_DIR = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "articles"
@@ -215,7 +216,7 @@ def test_screen_stores_classification_and_score_with_policy_version():
     assert cls is not None and out["screened"]
     assert "interview" in cls["forms"] and "opinion" in cls["forms"]  # CLS-01: not exclusive
     assert cls["section"] == "voices" and cls["relevant"] and not cls["spam"]
-    assert cls["evidence"]["rationale"] and cls["evidence"]["prompt_id"] == "screen@1"
+    assert cls["evidence"]["rationale"] and cls["evidence"]["prompt_id"] == load_prompt("screen").id
 
     score = _row("article_scores", revision_id=rev)
     assert score["policy_version"] == str(pipeline_config()["ranking"]["policy_version"])
@@ -285,7 +286,7 @@ def test_screen_title_only_uses_source_hint_and_publishes_without_model():
     cls = _row("classifications", revision_id=rev)
     assert cls["section"] == "open_source" and cls["run_id"] is None
     assert cls["evidence"]["basis"] == "source_default"
-    assert cls["evidence"]["prompt_id"] == "screen@1"
+    assert cls["evidence"]["prompt_id"] == load_prompt("screen").id
     assert len(_jobs("publish")) == 1
 
 

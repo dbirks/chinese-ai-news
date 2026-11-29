@@ -351,11 +351,12 @@ def test_prompt_file_rejects_bad_front_matter(tmp_path):
         load("bad", prompts_dir=tmp_path)
 
 
-def test_prompts_dir_ships_v1_files_for_every_stage():
+def test_prompts_dir_ships_files_for_every_stage():
     for stage in ("screen", "summarize", "translate", "review_summary", "review_translation", "annotate",
                   "trend_synthesis"):
-        prompt = load(stage)
-        assert (prompt.stage, prompt.version) == (stage, 1)
+        prompt = load(stage)  # highest version wins; v1 must always exist as the baseline
+        assert prompt.stage == stage and prompt.version >= 1
+        assert prompt.id == f"{stage}@{prompt.version}"
         assert prompt.system and prompt.user_template
         assert prompt.user_template.count("{") >= 1  # every stage template has placeholders
 
