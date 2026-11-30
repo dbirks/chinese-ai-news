@@ -53,3 +53,12 @@ def test_pinyin_name_fallback_for_older_summaries():
     assert pinyin_person_name({"surface": "林發立", "kind": "person"}) == "Lin Fali"
     assert pinyin_person_name({"surface": "示例机构", "kind": "organization"}) is None
     assert pinyin_person_name({"surface": "Sample", "kind": "person"}) is None
+
+
+def test_background_text_is_english_only():
+    from cain.publish.projection import english_only
+
+    assert english_only("Sony (索尼) is a Japanese conglomerate.") == "Sony is a Japanese conglomerate."
+    assert english_only("The Sample Institute (SI), abbreviated as 示例院, was founded in 1973.") == \
+        "The Sample Institute (SI) was founded in 1973."
+    assert english_only("Plain English.") == "Plain English."

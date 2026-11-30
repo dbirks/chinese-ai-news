@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -55,6 +56,21 @@ _CTX_SQL = """
       JOIN article_revisions r ON r.id = %s
      WHERE a.id = %s
 """
+
+
+_CJK = "\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef"
+_CJK_PAREN = re.compile(rf"\s*[（(][^()（）]*[{_CJK}][^()（）]*[)）]")
+_CJK_RUN = re.compile(rf"[{_CJK}]+")
+
+
+def english_only(text: str) -> str:
+    """Background text is English for English readers (owner, 2026-11-30): drop parenthesised Chinese
+    ("Sony (索尼)" → "Sony") and any stray Chinese run, then tidy the spacing."""
+    out = _CJK_PAREN.sub("", text)
+    out = _CJK_RUN.sub("", out)
+    out = re.sub(r"\s+([,.;:])", r"\1", out)
+    out = re.sub(r",\s*(?:abbreviated as|also known as|or)\s*,", "", out)
+    return re.sub(r"\s{2,}", " ", out).strip()
 
 
 def iso(value: datetime | None) -> str | None:
@@ -260,6 +276,8 @@ def _card_from_entity(
     fields = ("text_en", "source_title", "source_url", "source_lang", "summarized_by")
     background = ({k: background[k] for k in fields} if isinstance(background, dict)
                   and all(isinstance(background.get(k), str) for k in fields) else None)
+    if background:
+        background["text_en"] = english_only(background["text_en"])
     return {
         "background": background,
         "id": entity["id"], "kind": entity["kind"],

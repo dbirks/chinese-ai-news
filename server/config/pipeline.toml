@@ -142,4 +142,4 @@ review_chunk_chars = 1800  # smaller than translation chunks: long reviews retur
 
 [prompts]
 summarize = 3
-entity_profile = 1
+entity_profile = 2
