@@ -164,6 +164,14 @@ class EntityRole(BaseModel):
     source_url: str | None = None
 
 
+class EntityBackground(BaseModel):
+    text_en: str
+    source_title: str
+    source_url: str
+    source_lang: str
+    summarized_by: str
+
+
 class EntityCard(BaseModel):
     model_config = _ALLOW
 
@@ -174,6 +182,7 @@ class EntityCard(BaseModel):
     context_note: str | None = None
     roles: list[EntityRole] = Field(default_factory=list)
     status: str = "unreviewed"
+    background: EntityBackground | None = None
 
 
 class Annotation(BaseModel):

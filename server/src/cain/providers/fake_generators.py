@@ -17,6 +17,7 @@ from typing import Any
 
 from cain.pipeline.schemas import (
     AnnotateOutput,
+    EntityProfileOutput,
     ReviewOutput,
     ScreenOutput,
     StructuredSummary,
@@ -247,6 +248,7 @@ _GENERATORS: dict[str, Any] = {
     ReviewOutput.__name__: review_output,
     TranslationOutput.__name__: translation_output,
     AnnotateOutput.__name__: annotate_output,
+    EntityProfileOutput.__name__: lambda user, rng: {"same_entity": "unsure", "summary_en": "", "name_en": None},
     TrendSynthesisOutput.__name__: trend_output,
 }
 

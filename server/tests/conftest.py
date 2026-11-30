@@ -20,6 +20,7 @@ def test_database():
     url = ADMIN_URL.rsplit("/", 1)[0] + "/" + name
     os.environ["CAIN_DATABASE_URL"] = url
     os.environ["CAIN_LLM_PROVIDER"] = "fake"
+    os.environ["CAIN_ENTITY_PROFILES"] = "0"  # no Wikipedia from ordinary tests; test_entity_wiki turns it on
     from cain import config, db
 
     config.settings.cache_clear()

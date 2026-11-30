@@ -31,6 +31,7 @@ STAGE_MODULES: tuple[str, ...] = (
     "translate",
     "review_translation",
     "annotate",
+    "profile_entities",
     "publish",
     "trends_job",
     "featured_job",

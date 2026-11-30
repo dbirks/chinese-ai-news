@@ -161,6 +161,8 @@ class ModelProvider(Protocol):
 ```
 `title_only` input → tldr must be `[]` (SUM-02).
 
+Summary entities may include an optional English or romanized `name_en` (up to 80 characters), stored on each article mention. Person and organization annotations may anchor exact original names in source segments and exact English names at word boundaries in translations.
+
 ## 6. Annotations
 Offsets are **Unicode code points** (Python `str` indices; JS must use `Array.from(text)` not UTF-16 indices) into the exact text of the target segment (`artifact_type`/`artifact_id`/`segment_id`). `surface_hash = sha256(surface)`. A builder validates `text[start:end] == surface` before insert; the publisher re-validates against the snapshot text and drops invalid ones (ANN-02).
 
@@ -262,3 +264,5 @@ Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSit
 
 ## 10. Ports (dev)
 API 8000, Vite 5173, Postgres 55433 (docker `cain-pg`). Workers in parallel use their own ports from their brief and their own test database (conftest creates one per session).
+
+Entity profiling retrieves Wikipedia extracts via the safe fetcher, caches hits and misses, and uses the `profile_entities` job to attach only positively matched page backgrounds. The public EntityCard exposes the sourced background text, page title, URL, language and summarizing model; internal retrieval time and run ID stay private. Entity profiles are unique by Wikipedia URL.

@@ -17,7 +17,15 @@ review_translation = "inkling"
 review_translation_fallback = "flash"
 annotate = "flash"
 entity = "flash"
+entity_profile = "flash"
 trend_synthesis = "flash"
+
+[entities]
+# Article pages only (/wiki/<title>): Wikipedia's robots.txt disallows /w/ and /api/ for bots. D-030.
+wikipedia_base = { zh = "https://zh.wikipedia.org", en = "https://en.wikipedia.org" }
+max_per_article = 6
+cache_days = 30
+negative_cache_days = 7
 
 [concurrency]
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
@@ -131,3 +139,7 @@ extract = 50
 [translate]
 chunk_chars = 3500
 review_chunk_chars = 1800  # smaller than translation chunks: long reviews returned empty content
+
+[prompts]
+summarize = 3
+entity_profile = 1

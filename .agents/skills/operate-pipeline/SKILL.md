@@ -23,3 +23,5 @@ Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`
 
 Rules: never edit the database by hand for normal operations; every editorial action needs a reason and is audited in
 `editorial_actions`.
+
+To give recently published articles name underlines and Wikipedia backgrounds (D-030), run `uv run cain entities backfill --days N --json`: it re-runs annotate (one flash call per article), which enqueues `profile_entities` and a republish. `CAIN_ENTITY_PROFILES=0` turns the Wikipedia lookups off.

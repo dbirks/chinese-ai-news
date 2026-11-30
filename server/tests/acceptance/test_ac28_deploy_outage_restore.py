@@ -121,7 +121,7 @@ def test_ac28_fresh_environment_bootstraps_and_is_idempotent(tmp_path):
         assert "0001_init.sql" in first["migrations"]
         assert first["sources"]["inserted"] > 0
         assert first["glossary"]["inserted"] > 0
-        assert scalar("SELECT count(*) FROM schema_migrations") == 1
+        assert scalar("SELECT count(*) FROM schema_migrations") == len(list(db.MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql")))
         sources_after_first = scalar("SELECT count(*) FROM sources")
         glossary_after_first = scalar("SELECT count(*) FROM glossary_entries")
         assert scalar("SELECT count(*) FROM articles") == 0

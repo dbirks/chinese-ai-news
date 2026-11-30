@@ -27,10 +27,11 @@ reduced confidence and flagged uncertain when the model was not sure (ENT-04, AN
 from __future__ import annotations
 
 import dataclasses
+import re
 from typing import Any
 
 from cain import db, ids, log
-from cain.config import pipeline_config
+from cain.config import pipeline_config, settings
 from cain.entities import resolve as entity_resolve
 from cain.glossary import annotator
 from cain.jobs import queue
@@ -47,7 +48,7 @@ logger = log.get("pipeline.annotate")
 __all__ = ["handle"]
 
 #: how many names a single article may get context cards for (ANN-01: a few, not every name)
-MAX_NAME_CARDS = 4
+MAX_NAME_CARDS = 6
 NAME_KINDS = ("person", "organization")
 
 
@@ -56,9 +57,12 @@ def _stage_cfg() -> dict[str, Any]:
 
 
 def _enqueue_publish(article_id: str, revision_id: str, summary_id: str | None = None,
-                     translation_id: str | None = None) -> str:
-    """Publish with whatever the article has; the gate decides the mode (PIPE-04/06)."""
+                     translation_id: str | None = None, tag: str | None = None) -> str:
+    """Publish with whatever the article has; the gate decides the mode (PIPE-04/06). A `tag` (backfills)
+    makes a fresh key so already-published articles are republished with the new annotations."""
     key = f"publish:{article_id}:{revision_id}:{summary_id or ''}:{translation_id or ''}"
+    if tag:
+        key += f":{tag}"
     queue.enqueue("publish", {"article_id": article_id}, key=key, priority=60)
     return key
 
@@ -84,7 +88,8 @@ def _name_targets(mentions: list[dict[str, Any]], picks_by_surface: dict[str, di
         pick = picks_by_surface.get(surface) or {}
         # A resolved profile may legitimately use another spelling (English name, alias); the
         # model's own surface for that same name is the last resort. Both are exact-match only.
-        surfaces = [surface, *[s for s in (mention.get("extra_surfaces") or []) if s != surface]]
+        surfaces = [surface, mention.get("name_en"),
+                    *[s for s in (mention.get("extra_surfaces") or []) if s != surface]]
         pick_surface = pick.get("surface")
         if isinstance(pick_surface, str) and pick_surface.strip() and pick_surface.strip() != surface:
             surfaces.append(pick_surface.strip())
@@ -97,6 +102,63 @@ def _name_targets(mentions: list[dict[str, Any]], picks_by_surface: dict[str, di
             "uncertain": bool(mention.get("uncertain") or pick.get("uncertain")),
         })
     return targets
+
+
+_HAN_NAME = re.compile(r"^[\u4e00-\u9fff]{2,4}$")
+
+
+def pinyin_person_name(mention: dict[str, Any]) -> str | None:
+    """English spelling guess for a Chinese person's name when the summary gave none (older summaries):
+    surname + given name in toneless pinyin, e.g. 林發立 → "Lin Fali". Used only for exact matching in the
+    English text, so a wrong guess simply matches nothing."""
+    surface = str(mention.get("surface") or "")
+    if mention.get("kind") != "person" or not _HAN_NAME.match(surface):
+        return None
+    from pypinyin import Style, lazy_pinyin
+
+    syllables = lazy_pinyin(surface, style=Style.NORMAL)
+    if len(syllables) != len(surface):
+        return None
+    return f"{syllables[0].capitalize()} {''.join(syllables[1:]).capitalize()}"
+
+
+def _reading_names(revision_id: str, mentions: list[dict[str, Any]], texts: dict[str, str],
+                   translation: dict[str, Any] | None,
+                   existing: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    targets = [m for m in mentions if m.get("kind") in NAME_KINDS][:MAX_NAME_CARDS]
+    layers = [("source_segment", revision_id, texts)]
+    if translation:
+        layers.append(("translation", str(translation["id"]), {
+            stored_id: text for stored_id, text in annotator._source_index(translation).values() if text
+        }))
+    for artifact_type, artifact_id, segments in layers:
+        for mention in targets:
+            name = (mention.get("surface") if artifact_type == "source_segment"
+                    else mention.get("name_en") or pinyin_person_name(mention))
+            if not isinstance(name, str) or not name:
+                continue
+            pattern = re.escape(name)
+            if artifact_type == "translation":
+                pattern = rf"(?<!\w){pattern}(?!\w)"
+            for segment_id, text in segments.items():
+                match = re.search(pattern, text)
+                if not match:
+                    continue
+                if any(r["artifact_type"] == artifact_type and r["segment_id"] == segment_id
+                       and match.start() < r["end_cp"] and match.end() > r["start_cp"]
+                       for r in [*existing, *rows]):
+                    continue
+                row = annotator.occurrence(
+                    revision_id=revision_id, artifact_type=artifact_type, artifact_id=artifact_id,
+                    segment_id=segment_id, text=text, start=match.start(), end=match.end(),
+                    surface=name, kind=mention["kind"], entity_id=mention.get("entity_id"),
+                    contextual_note=mention.get("context_note"),
+                    uncertain=bool(mention.get("uncertain")),
+                )
+                if row:
+                    rows.append(row)
+    return rows
 
 
 def _picks_by_surface(picks: Any) -> dict[str, dict[str, Any]]:
@@ -224,15 +286,22 @@ def handle(job: queue.Job) -> dict[str, Any]:
         summary_rows = annotator.summary_layer(
             str(summary_id), claims, _name_targets(mentions, picks_by_surface, str(revision_id))
         )
+        reading_rows = _reading_names(str(revision_id), mentions, texts, translation,
+                                      [*glossary_rows, *translation_rows])
         # Idempotent re-run: yesterday's spans become history, never a second valid set.
         invalidated = c.execute(
             "UPDATE annotation_occurrences SET valid = FALSE WHERE revision_id = %s AND valid",
             (str(revision_id),),
         ).rowcount
-        inserted = _insert_occurrences(c, [*glossary_rows, *translation_rows, *summary_rows], run_id)
+        inserted = _insert_occurrences(c, [*glossary_rows, *translation_rows, *summary_rows, *reading_rows], run_id)
+
+    if settings().entity_profiles and any(m.get("kind") in NAME_KINDS and not m.get("entity_id") for m in mentions):
+        queue.enqueue("profile_entities", {"article_id": article_id, "revision_id": str(revision_id)},
+                      key=f"profile_entities:{revision_id}", resource="model:flash")
 
     publish_key = _enqueue_publish(article_id, str(revision_id), summary_id,
-                                   decision.translation_id if translation else None)
+                                   decision.translation_id if translation else None,
+                                   tag=payload.get("republish_tag"))
     normal = [r for r in glossary_rows if not r["learning_only"]]
     logger.info("annotations stored", extra={
         "article_id": article_id, "revision_id": revision_id, "summary_id": summary_id,

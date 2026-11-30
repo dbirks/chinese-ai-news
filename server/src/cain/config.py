@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     llm_user_agent: str = "chinese-ai-news/0.1 (+https://github.com/dbirks/chinese-ai-news)"
     fetch_allow_private: bool = False  # ONLY tests may set this (local fixture servers)
     worker_id: str = ""
+    # Wikipedia backgrounds for people/organizations (D-030). Tests turn it off so nothing touches the network.
+    entity_profiles: bool = True
 
 
 @functools.cache

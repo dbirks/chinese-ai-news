@@ -226,7 +226,7 @@ def _glossary_api(c: psycopg.Connection, entry_id: str | None) -> dict[str, Any]
 def _unresolved_card(surface: str | None, context_note: str | None) -> dict[str, Any]:
     """A mention we could not resolve: no id, no invented identity, only what the article said."""
     return {"id": None, "kind": "unknown", "name_en": None, "name_zh": surface,
-            "context_note": context_note, "roles": [], "status": "unresolved"}
+            "context_note": context_note, "roles": [], "status": "unresolved", "background": None}
 
 
 def _card_from_entity(
@@ -256,7 +256,12 @@ def _card_from_entity(
             "as_of": as_of if isinstance(as_of, str) else None,
             "source_url": role.get("source_url") if isinstance(role.get("source_url"), str) else None,
         })
+    background = profile.get("background") if entity["status"] in ("auto", "approved") else None
+    fields = ("text_en", "source_title", "source_url", "source_lang", "summarized_by")
+    background = ({k: background[k] for k in fields} if isinstance(background, dict)
+                  and all(isinstance(background.get(k), str) for k in fields) else None)
     return {
+        "background": background,
         "id": entity["id"], "kind": entity["kind"],
         "name_en": entity["name_en"], "name_zh": entity["name_zh"],
         "context_note": context_note, "roles": roles, "status": entity["status"],

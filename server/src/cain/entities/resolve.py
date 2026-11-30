@@ -46,8 +46,8 @@ def resolve(conn: Any, surface: str, kind: str) -> str | None:
     rows = conn.execute(
         """
         SELECT id FROM entities
-         WHERE status = 'approved' AND kind = %s
-           AND (name_zh = %s OR name_en = %s OR %s = ANY(aliases))
+         WHERE status IN ('approved', 'auto') AND kind = %s
+           AND (name_zh = %s OR name_en = %s OR (status = 'approved' AND %s = ANY(aliases)))
          LIMIT 2
         """,
         (kind, name, name, name),
@@ -75,19 +75,21 @@ def _segments_with(segments: Sequence[tuple[str, str]], surface: str) -> list[st
 
 
 def _upsert(conn: Any, *, revision_id: str, entity_id: str | None, surface: str, role: str,
-            context_note: str | None, segment_ids: list[str], confidence: float) -> dict[str, Any]:
+            context_note: str | None, segment_ids: list[str], confidence: float,
+            name_en: str | None = None) -> dict[str, Any]:
     conn.execute(
         """
         INSERT INTO article_entities (id, revision_id, entity_id, surface, role, context_note,
-                                      segment_ids, confidence)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                      segment_ids, confidence, name_en)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (revision_id, surface, role) DO UPDATE
            SET entity_id   = COALESCE(article_entities.entity_id, EXCLUDED.entity_id),
                context_note = COALESCE(article_entities.context_note, EXCLUDED.context_note),
                segment_ids  = EXCLUDED.segment_ids,
-               confidence   = EXCLUDED.confidence
+               confidence   = EXCLUDED.confidence,
+               name_en = COALESCE(EXCLUDED.name_en, article_entities.name_en)
         """,
-        (ids.new_id("ae"), revision_id, entity_id, surface, role, context_note, segment_ids, confidence),
+        (ids.new_id("ae"), revision_id, entity_id, surface, role, context_note, segment_ids, confidence, name_en),
     )
     row = conn.execute(
         "SELECT entity_id, context_note, confidence FROM article_entities "
@@ -137,7 +139,8 @@ def record_mentions(conn: Any, revision_id: str, summary_entities: Any, picks: A
     out: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
 
-    def add(surface: str, kind: str, role: str, pick: dict[str, Any] | None) -> None:
+    def add(surface: str, kind: str, role: str, pick: dict[str, Any] | None,
+            name_en: str | None = None) -> None:
         surface = (surface or "").strip()
         if not surface or (surface, role) in seen or len(out) >= max_mentions:
             return
@@ -157,9 +160,9 @@ def record_mentions(conn: Any, revision_id: str, summary_entities: Any, picks: A
         # Only segments where the name literally appears; no stored hit → no evidence ids.
         segments = _segments_with(segments_in, surface)
         row = _upsert(conn, revision_id=revision_id, entity_id=entity_id, surface=surface, role=role,
-                      context_note=note, segment_ids=segments, confidence=confidence)
+                      context_note=note, segment_ids=segments, confidence=confidence, name_en=name_en)
         out.append({
-            "surface": surface, "kind": kind, "role": role,
+            "surface": surface, "name_en": name_en, "kind": kind, "role": role,
             "entity_id": row.get("entity_id", entity_id),
             "context_note": row.get("context_note") if row.get("context_note") is not None else note,
             "uncertain": uncertain, "confidence": row.get("confidence", confidence),
@@ -169,13 +172,16 @@ def record_mentions(conn: Any, revision_id: str, summary_entities: Any, picks: A
     for entity in summary_entities or []:
         if isinstance(entity, dict):
             surface, kind, role = entity.get("surface"), entity.get("kind"), entity.get("role")
+            name_en = entity.get("name_en")
         else:
             surface, kind, role = entity.surface, entity.kind, entity.role
+            name_en = entity.name_en
         if not isinstance(surface, str) or not surface.strip() or kind not in _KINDS:
             continue
         surface = surface.strip()
         pick = note_by_surface.get(surface)
-        add(surface, str(kind), str(role or "mentioned"), pick)
+        add(surface, str(kind), str(role or "mentioned"), pick,
+            name_en if isinstance(name_en, str) else None)
 
     if author and isinstance(author["author_name"], str) and author["author_name"].strip():
         # ENT-03: the byline is its own role; it gets a profile only if one is already approved.

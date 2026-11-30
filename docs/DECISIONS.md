@@ -53,3 +53,24 @@ The owner can reopen any of them.
 - Whether or when to introduce authentication, cross-device vocabulary, public comments or multimedia.
 
 For each new decision record date, owner, status, options, rationale, consequences, affected requirement IDs and evidence. Do not silently reinterpret the requirements. No current source validation, license audit, model evaluation or infrastructure deployment has occurred during documentation initialization.
+
+## D-030: Retrieved Wikipedia entity backgrounds
+
+Entity backgrounds may only summarize a retrieved Wikipedia extract, with the page link and summarizing model disclosed. The model must judge that the page and article mention are the same entity; disambiguation pages and negative or uncertain matches never attach. Page URLs, not names, identify these profiles.
+
+Owner request, 2026-11-30: a tapped name should say who the person is ("a tiny Wikipedia-style description"), not only what
+the article says. This amends ENT-04 (no invented biography): a model still never writes a biography from memory.
+
+- Retrieval: the public article page `https://<zh|en>.wikipedia.org/wiki/<title>` through `cain.fetch.safe` after a robots
+  check. Wikipedia's robots.txt disallows `/w/` and `/api/` (the query and REST APIs) for bots, so those are not used.
+  Chinese Wikipedia by the name as written first, then English Wikipedia by the English name. Only the lead paragraph is kept.
+  Hits are cached 30 days and misses 7 (`entity_lookups`).
+- Identity: disambiguation pages never attach. The `entity_profile` role (flash) must answer "yes" that page and mention are
+  the same entity, using what the article says about them; a matching name alone is not enough. "no"/"unsure" leave the
+  mention unresolved, and its card shows only "In this article".
+- Display: the card shows the 1–2 sentence English summary, "From Wikipedia · <title> ↗" and "Summarized by <model>".
+- Identity key: the Wikipedia page URL (unique index); two pages never merge, and `resolve()` accepts `auto` entities only by
+  exact name with a unique match (ENT-01 unchanged).
+- Names are underlined in the Chinese and English text (up to 6 per article). The English spelling comes from the summary
+  (`summarize.v3` asks for it), else a pinyin guess for Chinese personal names, used only for exact matching.
+- Off switch: `CAIN_ENTITY_PROFILES=0`. Backfill: `cain entities backfill --days N`.

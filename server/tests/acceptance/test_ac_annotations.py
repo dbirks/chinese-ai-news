@@ -139,7 +139,8 @@ def test_ac13_normal_mode_highlights_useful_terms_and_never_acronyms(pipe, clien
     doc = doc_for(client, COMPETE_TITLE)
     assert doc["mode"] == "full" and doc["reading"]["segments"], "the reader needs the Chinese text"
     zh_text = {s["id"]: s["zh"] for s in doc["reading"]["segments"]}
-    cards = [a for a in zh_annotations(doc) if not a["learning_only"]]
+    # term cards only: people/organization names are underlined too (D-030) and are checked in test_entity_wiki
+    cards = [a for a in zh_annotations(doc) if not a["learning_only"] and a["kind"] not in ("person", "organization")]
     assert {"内卷", "推理"} == {a["surface"] for a in cards}, "the two useful terms carry context cards"
     assert all(a["note"] for a in cards), "each card explains how the term is used here"
     assert {a["glossary"]["id"] for a in cards} == {compete["id"], infer["id"]}

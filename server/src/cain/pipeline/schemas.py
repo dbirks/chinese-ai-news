@@ -60,6 +60,8 @@ def _repair_summary(d: dict) -> dict:
             continue
         e = dict(e)
         e["surface"] = _clip(str(e["surface"]), 80)
+        if e.get("name_en") is not None:
+            e["name_en"] = _clip(str(e["name_en"]), 80)
         if e.get("role") not in _ROLES:
             e["role"] = "mentioned"
         ents.append(e)
@@ -109,6 +111,7 @@ class TldrClaim(BaseModel):
 
 
 class SummaryEntity(BaseModel):
+    name_en: str | None = Field(default=None, max_length=80)
     surface: str = Field(min_length=1, max_length=80)
     kind: Literal["person", "organization", "model", "project"]
     role: Literal["author", "subject", "quoted", "mentioned", "interviewer"] = "mentioned"
@@ -182,3 +185,9 @@ class TrendSynthesisOutput(BaseModel):
     title_en: str = Field(max_length=120)
     title_zh: str | None = Field(default=None, max_length=40)
     synthesis: str = Field(max_length=500)
+
+
+class EntityProfileOutput(BaseModel):
+    same_entity: Literal["yes", "no", "unsure"]
+    summary_en: str = Field(max_length=320)
+    name_en: str | None = Field(default=None, max_length=80)
