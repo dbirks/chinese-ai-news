@@ -3,7 +3,7 @@
 ``CAIN_SEARCH_URL`` points at the in-cluster SearXNG (home-k8s ``chinese-ai-news-search``); empty disables search
 (tests, offline demo). The service is a fixed operator-configured internal URL, not fetched content, so it is
 called directly rather than through the SSRF-safe fetcher. Results — title, URL and the engine's snippet — are
-untrusted text that only ever reaches the model inside delimiters. Answers (and empty answers) are cached in
+untrusted text that only ever reaches the model inside delimiters. Non-empty answers are cached in
 ``entity_lookups`` under ``lang = 'web'`` so a backfill never repeats a query.
 """
 from __future__ import annotations
@@ -44,9 +44,9 @@ def _cached(query: str) -> list[Result] | None:
     cfg = _cfg()
     with db.conn() as c:
         row = c.execute(
-            "SELECT result FROM entity_lookups WHERE name = %s AND lang = %s AND fetched_at > now() - "
-            "(CASE WHEN result = '[]'::jsonb THEN %s ELSE %s END * interval '1 day')",
-            (query, _CACHE_LANG, int(cfg.get("negative_cache_days", 7)), int(cfg.get("cache_days", 30))),
+            "SELECT result FROM entity_lookups WHERE name = %s AND lang = %s AND result <> '[]'::jsonb "
+            "AND fetched_at > now() - %s * interval '1 day'",
+            (query, _CACHE_LANG, int(cfg.get("cache_days", 30))),
         ).fetchone()
     if row is None or not isinstance(row["result"], list):
         return None
@@ -103,8 +103,9 @@ def search(query: str, *, limit: int | None = None) -> list[Result]:
                               snippet=" ".join(str(item.get("content") or "").split())[:400]))
         if len(results) >= 10:
             break
-    if not results and data.get("unresponsive_engines"):
-        # Engines throttled or CAPTCHA'd us: "nothing found" would be a lie, so don't cache it.
+    if not results:
+        # Never cached: an empty answer is as often throttled/misconfigured engines as a truly unknown name,
+        # and caching it would hide that name for days.
         logger.warning("web_search_unanswered", extra={"engines": data.get("unresponsive_engines")})
         return []
     _store(query, results)
