@@ -144,6 +144,10 @@ def worker(threads: int = typer.Option(0, "--threads", help="0 = pipeline.toml w
         sys.stderr.write("cain worker: cain.pipeline.registry unavailable; no stage handlers loaded\n")
 
     _wait_for_schema()
+    if settings().llm_provider == "fake":
+        # Offline demo (README quick start): content-aware fake outputs, so real feeds flow end to end.
+        from cain.providers import fake_generators
+        fake_generators.install()
     if threads <= 0:
         threads = int((pipeline_config().get("concurrency", {}) or {}).get("worker_threads", 4))
     worker_id = settings().worker_id or f"{socket.gethostname()}-{os.getpid()}"
