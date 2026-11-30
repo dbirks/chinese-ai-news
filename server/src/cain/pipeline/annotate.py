@@ -50,6 +50,8 @@ __all__ = ["handle"]
 #: how many names a single article may get context cards for (ANN-01: a few, not every name)
 MAX_NAME_CARDS = 6
 NAME_KINDS = ("person", "organization")
+# Names the profile stage looks up (D-031): podcasts/products arrive as "project"/"model" summary entities.
+PROFILE_KINDS = ("person", "organization", "model", "project")
 
 
 def _stage_cfg() -> dict[str, Any]:
@@ -295,9 +297,12 @@ def handle(job: queue.Job) -> dict[str, Any]:
         ).rowcount
         inserted = _insert_occurrences(c, [*glossary_rows, *translation_rows, *summary_rows, *reading_rows], run_id)
 
-    if settings().entity_profiles and any(m.get("kind") in NAME_KINDS and not m.get("entity_id") for m in mentions):
-        queue.enqueue("profile_entities", {"article_id": article_id, "revision_id": str(revision_id)},
-                      key=f"profile_entities:{revision_id}", resource="model:flash")
+    if settings().entity_profiles and any(m.get("kind") in PROFILE_KINDS and not m.get("entity_id") for m in mentions):
+        tag = payload.get("republish_tag")
+        queue.enqueue("profile_entities", {"article_id": article_id, "revision_id": str(revision_id),
+                                           **({"republish_tag": tag} if tag else {})},
+                      key=f"profile_entities:{revision_id}" + (f":{tag}" if tag else ""),
+                      resource=router.resource_for("entity_profile"), priority=40)
 
     publish_key = _enqueue_publish(article_id, str(revision_id), summary_id,
                                    decision.translation_id if translation else None,

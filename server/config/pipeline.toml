@@ -28,8 +28,19 @@ inkling = "flash"
 [entities]
 # Article pages only (/wiki/<title>): Wikipedia's robots.txt disallows /w/ and /api/ for bots. D-030.
 wikipedia_base = { zh = "https://zh.wikipedia.org", en = "https://en.wikipedia.org" }
-max_per_article = 6
+max_per_article = 8
 cache_days = 30
+# D-031: web results (private SearXNG, CAIN_SEARCH_URL) shown to the model per name.
+search_results = 6
+# Seconds between search queries (the engines behind SearXNG throttle bursts).
+search_min_interval_s = 4
+# Never underlined or looked up: names every US tech reader knows. The model also marks others "household".
+well_known = ["OpenAI", "Anthropic", "Google", "Microsoft", "Nvidia", "NVIDIA", "Apple", "Meta", "Amazon", "Tesla",
+              "Elon Musk", "Sam Altman", "ChatGPT", "Claude", "Gemini", "GPT", "谷歌", "微软", "英伟达", "苹果",
+              "亚马逊", "特斯拉", "马斯克", "華為", "华为", "阿里巴巴", "腾讯", "騰訊", "百度", "字节跳动", "字節跳動",
+              "Alibaba", "Tencent", "Baidu", "ByteDance", "Huawei", "TikTok", "DeepSeek", "Getty Images", "YouTube",
+              "Facebook", "Instagram", "X", "Twitter", "GitHub", "Hugging Face", "Intel", "AMD", "Samsung", "TSMC",
+              "台积电", "台積電"]
 negative_cache_days = 7
 
 [concurrency]
@@ -147,4 +158,4 @@ review_chunk_chars = 1800  # smaller than translation chunks: long reviews retur
 
 [prompts]
 summarize = 3
-entity_profile = 2
+entity_profile = 3

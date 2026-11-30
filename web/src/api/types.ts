@@ -30,7 +30,7 @@ export interface Annotation { id: string; sense_id: string | null; segment_id: s
 export interface EntityCard { id: string | null; kind: string; name_en: string | null; name_zh: string | null
   context_note: string | null; roles: { role: string; org: string | null; as_of: string | null; source_url: string | null }[]; status: string
   /** English summary of the entity's Wikipedia article (null/absent until the pipeline has one). */
-  background?: { text_en: string; source_title: string; source_url: string; source_lang: 'zh' | 'en'; summarized_by: string } | null }
+  background?: { text_en: string; source_title: string; source_url: string; source_lang: 'zh' | 'en' | 'web'; summarized_by: string; sources?: { title: string; url: string }[] } | null }
 export interface RunInfo { stage: string; provider: string; requested_model: string; resolved_model: string | null
   started_at: string; completed_at: string | null; prompt_id: string | null }
 export interface ReviewInfo { result: string; reviewer_kind: 'model'|'human'; reviewer: string; independent: boolean; scope: string

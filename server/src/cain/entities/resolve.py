@@ -38,7 +38,9 @@ def resolve(conn: Any, surface: str, kind: str) -> str | None:
     """The approved entity this exact name refers to — but only when the match is unique (ENT-01).
 
     Matches ``name_zh``, ``name_en`` or an alias, same kind, ``status='approved'``. Any ambiguity
-    returns ``None``: an unresolved mention is honest, a merged profile is not (ENT-04).
+    returns ``None``: an unresolved mention is honest, a merged profile is not (ENT-04). Auto profiles
+    (D-031) are never matched by name: two people can share one, so each article's mention is checked in
+    its own context by profile_entities, which reuses an auto entity only through the same source URL.
     """
     name = (surface or "").strip()
     if not name or kind not in _KINDS:
@@ -46,7 +48,7 @@ def resolve(conn: Any, surface: str, kind: str) -> str | None:
     rows = conn.execute(
         """
         SELECT id FROM entities
-         WHERE status IN ('approved', 'auto') AND kind = %s
+         WHERE status = 'approved' AND kind = %s
            AND (name_zh = %s OR name_en = %s OR (status = 'approved' AND %s = ANY(aliases)))
          LIMIT 2
         """,

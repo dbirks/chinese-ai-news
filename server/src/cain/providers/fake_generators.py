@@ -248,7 +248,8 @@ _GENERATORS: dict[str, Any] = {
     ReviewOutput.__name__: review_output,
     TranslationOutput.__name__: translation_output,
     AnnotateOutput.__name__: annotate_output,
-    EntityProfileOutput.__name__: lambda user, rng: {"same_entity": "unsure", "summary_en": "", "name_en": None},
+    EntityProfileOutput.__name__: lambda user, rng: {"same_entity": "unsure", "summary_en": "", "name_en": None,
+                                                    "familiarity": "niche", "source_ids": []},
     TrendSynthesisOutput.__name__: trend_output,
 }
 

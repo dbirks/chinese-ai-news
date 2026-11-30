@@ -421,44 +421,106 @@ describe('context card (ANN-04/06, AC-13)', () => {
   })
 })
 
-describe('entity background in the card (ANN-04)', () => {
+describe('entity background in the card (ANN-04, D-031)', () => {
   const background = {
     text_en: 'Example Lab is a synthetic research organisation invented for this fixture; it describes no real lab.',
     source_title: 'Example Lab (sample)',
     source_url: 'https://example.org/wiki/example-lab-sample',
-    source_lang: 'en' as const,
+    source_lang: 'web' as const,
     summarized_by: 'qwen3-8-flash-next',
   }
 
-  it('shows the background text, its Wikipedia source and the model attribution before the article note', async () => {
+  it('joins the intro, one sources line and the model attribution into a single block', async () => {
     const user = userEvent.setup()
+    const joined = {
+      ...background,
+      sources: [
+        { title: 'Example Lab - Wikipedia', url: 'https://en.wikipedia.org/wiki/Example_Lab_Sample' },
+        { title: 'Example Lab blog', url: 'https://www.example.com/blog/sample' },
+      ],
+    }
     const surface = renderEntityCard(
-      { ...article.entities[1], background, context_note: 'Sample in-article note about the fixture lab.' },
+      { ...article.entities[1], background: joined, context_note: 'Sample in-article note about the fixture lab.' },
       null,
     )
     await user.click(screen.getByRole('button', { name: surface }))
     const card = screen.getByRole('dialog')
     const body = within(card)
 
-    const block = body.getByTestId('entity-background')
-    expect(within(block).getByText(background.text_en)).toBeTruthy()
-    expect(within(block).getByText(/From Wikipedia ·/)).toBeTruthy()
-    const link = within(block).getByRole('link', { name: /Example Lab \(sample\) ↗/ })
-    expect(link.getAttribute('href')).toBe('https://example.org/wiki/example-lab-sample')
-    expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(within(block).getByTestId('entity-attribution').textContent).toBe(
-      "Summarized by Qwen 3.8 Flash Next",
-    )
+    // exactly one intro block, and it holds the text, the sources and the attribution
+    const blocks = body.getAllByTestId('entity-background')
+    expect(blocks).toHaveLength(1)
+    const block = blocks[0]
+    expect(within(block).getByText(joined.text_en)).toBeTruthy()
+
+    const sources = within(block).getByTestId('entity-sources')
+    expect(sources.textContent).toBe('Sources: Wikipedia ↗ · example.com ↗')
+    const links = within(sources).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['Wikipedia ↗', 'example.com ↗'])
+    expect(links[0].getAttribute('data-testid')).toBe('entity-source')
+    expect(links[1].hasAttribute('data-testid')).toBe(false)
+    expect(links[0].getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Example_Lab_Sample')
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+    expect(within(block).getByTestId('entity-attribution').textContent).toBe('Written by Qwen 3.8 Flash Next')
+
     // nothing is injected as HTML
     expect(block.querySelector('script, iframe, [srcdoc]')).toBeNull()
     expect(card.innerHTML).not.toContain('dangerously')
 
-    // the contextual note follows the background
+    // one joined block: the separate "In this article" note is gone
+    expect(body.queryByText('In this article')).toBeNull()
+    expect(body.queryByText('Context')).toBeNull()
+    expect(body.queryByText('Sample in-article note about the fixture lab.')).toBeNull()
+    expect(body.queryByText('generated note')).toBeNull()
+  })
+
+  it('falls back to the single source fields and labels a plain host by its hostname', async () => {
+    const user = userEvent.setup()
+    const single = { ...background, source_url: 'https://www.example.com/x' }
+    const surface = renderEntityCard({ ...article.entities[1], background: single }, null)
+    await user.click(screen.getByRole('button', { name: surface }))
+    const block = within(screen.getByRole('dialog')).getByTestId('entity-background')
+    const sources = within(block).getByTestId('entity-sources')
+    expect(sources.textContent).toBe('Sources: example.com ↗')
+    const link = within(block).getByTestId('entity-source')
+    expect(link.getAttribute('href')).toBe('https://www.example.com/x')
+  })
+
+  it('links at most three sources', async () => {
+    const user = userEvent.setup()
+    const many = {
+      ...background,
+      sources: [
+        { title: 'A - Wikipedia', url: 'https://en.m.wikipedia.org/wiki/A' },
+        { title: 'B', url: 'https://www.example.com/b' },
+        { title: 'C', url: 'https://sample-wire.org/c' },
+        { title: 'D', url: 'https://fourth.example.net/d' },
+      ],
+    }
+    const surface = renderEntityCard({ ...article.entities[1], background: many }, null)
+    await user.click(screen.getByRole('button', { name: surface }))
+    const block = within(screen.getByRole('dialog')).getByTestId('entity-background')
+    expect(within(block).getByTestId('entity-sources').textContent).toBe(
+      'Sources: Wikipedia ↗ · example.com ↗ · sample-wire.org ↗',
+    )
+    expect(within(block).getAllByRole('link')).toHaveLength(3)
+  })
+
+  it('still shows the article note block when there is no background', async () => {
+    const user = userEvent.setup()
+    const surface = renderEntityCard(
+      { ...article.entities[1], background: null, context_note: 'Sample in-article note about the fixture lab.' },
+      null,
+    )
+    await user.click(screen.getByRole('button', { name: surface }))
+    const body = within(screen.getByRole('dialog'))
+    expect(body.queryByTestId('entity-background')).toBeNull()
     expect(body.getByText('In this article')).toBeTruthy()
+    expect(body.getByText('generated note')).toBeTruthy()
     expect(body.getByText('Sample in-article note about the fixture lab.')).toBeTruthy()
-    const text = card.textContent ?? ''
-    expect(text.indexOf(background.text_en)).toBeLessThan(text.indexOf('In this article'))
   })
 
   it('says no background is available when neither the summary nor a note exists', async () => {
@@ -478,7 +540,7 @@ describe('entity background in the card (ANN-04)', () => {
     const surface = renderEntityCard(
       { ...article.entities[1], name_en: null, background: null, context_note: null },
       'Fixture note only.',
-    )
+    ) // no context_note: the annotation's own note keeps the 'Context' label
     await user.click(screen.getByRole('button', { name: surface }))
     const body = within(screen.getByRole('dialog'))
     expect(body.getByRole('heading').textContent).toBe('示例实验室')

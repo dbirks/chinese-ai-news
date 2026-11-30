@@ -24,4 +24,6 @@ Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`
 Rules: never edit the database by hand for normal operations; every editorial action needs a reason and is audited in
 `editorial_actions`.
 
-To give recently published articles name underlines and Wikipedia backgrounds (D-030), run `uv run cain entities backfill --days N --json`: it re-runs annotate (one flash call per article), which enqueues `profile_entities` and a republish. `CAIN_ENTITY_PROFILES=0` turns the Wikipedia lookups off.
+To give recently published articles name underlines and Wikipedia backgrounds (D-030), run `uv run cain entities backfill --days N --json`: it re-runs annotate (one flash call per article), which enqueues `profile_entities` and a republish. `CAIN_ENTITY_PROFILES=0` turns the Wikipedia lookups off. To redo every name's intro with the current prompt (D-031: web search + in-context check), add `--reprofile --tag <new>`; it drops those articles' automatic profiles and well-known marks first. If intros stop appearing, check the `chinese-ai-news-search` pod and look for `web_search_unanswered` in the worker logs (engines throttled).
+
+Model outages: when the Collective says a model is "not currently available", `[outage_fallback]` in pipeline.toml routes its calls to the other model (inkling → flash); the worker logs `model_outage_fallback` and reviews show as self-checked. Remove the line to wait instead.

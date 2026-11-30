@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     worker_id: str = ""
     # Wikipedia backgrounds for people/organizations (D-030). Tests turn it off so nothing touches the network.
     entity_profiles: bool = True
+    # Private SearXNG used for entity backgrounds (D-031); empty = no web search (tests, offline demo).
+    search_url: str = ""
 
 
 @functools.cache

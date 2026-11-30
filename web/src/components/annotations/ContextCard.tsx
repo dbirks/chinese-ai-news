@@ -372,32 +372,62 @@ function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: An
   // An empty summary is no background at all — say so instead of showing a blank block.
   const background = summary && summary.text_en.trim() ? summary : null
   const note = entity.context_note ?? annotation.note
+
+  /** Reader-facing source label: `Wikipedia` for any *.wikipedia.org page, else the bare hostname (D-031). */
+  function sourceLabel(url: string, title: string): string {
+    let parsed: URL
+    try {
+      parsed = new URL(url)
+    } catch {
+      return title.trim() || url
+    }
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'wikipedia.org' || host.endsWith('.wikipedia.org')) return 'Wikipedia'
+    return host.replace(/^www\./, '')
+  }
+
+  // One joined source line, capped at three links; the legacy single-source fields are the fallback.
+  const sourceItems = (background
+    ? background.sources && background.sources.length > 0
+      ? background.sources
+      : [{ title: background.source_title, url: background.source_url }]
+    : []
+  ).slice(0, 3)
+  const sourceNodes = sourceItems.map((src, index) => [
+    index > 0 ? ' · ' : null,
+    <a
+      key={`${src.url}-${index}`}
+      className={styles.sourceLink}
+      href={src.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid={index === 0 ? 'entity-source' : undefined}
+    >
+      {`${sourceLabel(src.url, src.title)} ↗`}
+    </a>,
+  ])
+
   return (
     <div className={styles.body}>
       {background && (
         <section className={styles.block} data-testid="entity-background">
           <p className={styles.bgText}>{background.text_en}</p>
-          <p className={styles.bgMeta}>
-            {'From Wikipedia · '}
-            <a
-              className={styles.sourceLink}
-              href={background.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="entity-source"
-            >
-              {`${background.source_title} ↗`}
-            </a>
-          </p>
+          {sourceNodes.length > 0 && (
+            <p className={styles.bgMeta} data-testid="entity-sources">
+              {'Sources: '}
+              {sourceNodes}
+            </p>
+          )}
           {background.summarized_by ? (
             <p className={styles.bgMeta} data-testid="entity-attribution">
-              {`Summarized by ${modelName(background.summarized_by) ?? background.summarized_by}`}
+              {`Written by ${modelName(background.summarized_by) ?? background.summarized_by}`}
             </p>
           ) : null}
         </section>
       )}
 
-      {note ? (
+      {/* With an intro block the joined card is the whole story — no second "In this article" note (D-031). */}
+      {!background && note ? (
         <section className={styles.block}>
           <p className={styles.label}>
             {entity.context_note ? 'In this article' : 'Context'} <span className={styles.tag}>generated note</span>

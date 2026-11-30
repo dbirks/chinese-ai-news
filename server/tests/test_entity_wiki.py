@@ -62,3 +62,19 @@ def test_background_text_is_english_only():
     assert english_only("The Sample Institute (SI), abbreviated as 示例院, was founded in 1973.") == \
         "The Sample Institute (SI) was founded in 1973."
     assert english_only("Plain English.") == "Plain English."
+
+
+def test_web_search_drops_engine_redirect_stubs(clean_db, monkeypatch):
+    """Result URLs without a host (an engine's own redirect stub) are not usable citations."""
+    import httpx
+
+    from cain import config
+    from cain.entities import websearch
+
+    monkeypatch.setattr(config.settings(), "search_url", "http://search.invalid")
+    monkeypatch.setattr(websearch, "_cfg", lambda: {"search_min_interval_s": 0})
+    body = {"results": [{"title": "Stub", "url": "http:///go/v1/abc", "content": "x"},
+                        {"title": "Real", "url": "https://example.test/a", "content": "Synthetic snippet."}]}
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, json=body))
+    assert [r.url for r in websearch.search("示例 名字")] == ["https://example.test/a"]
+    assert [r.url for r in websearch.search("示例 名字")] == ["https://example.test/a"]  # cached

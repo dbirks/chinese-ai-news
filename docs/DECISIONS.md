@@ -74,3 +74,22 @@ the article says. This amends ENT-04 (no invented biography): a model still neve
 - Names are underlined in the Chinese and English text (up to 6 per article). The English spelling comes from the summary
   (`summarize.v3` asks for it), else a pinyin guess for Chinese personal names, used only for exact matching.
 - Off switch: `CAIN_ENTITY_PROFILES=0`. Backfill: `cain entities backfill --days N`.
+
+## D-031: Name intros from web search, checked in context; well-known names not underlined (owner, 2026-11-30)
+
+Supersedes D-030's Wikipedia-only backgrounds. The owner wants a short intro for people, companies, podcasts and
+products an American reader would not know, written from a web search (Wikipedia used when there is a page), and
+checked against the article because two people can share a name (two different people named Li Feifei).
+
+- Search: the app's own private SearXNG (`chinese-ai-news-search` in home-k8s, ClusterIP only, `CAIN_SEARCH_URL`).
+  The cluster's shared SearXNG was down and belongs to another app. Queries are spaced (`search_min_interval_s`)
+  because the engines throttle bursts; a throttled empty answer is not cached.
+- `entity_profile` v3 sees the article context, the Wikipedia lead `[w]` and web results `[r1…]`, and returns
+  same_entity, familiarity (household|niche), a 1–3 sentence intro and the source ids it used.
+- Household names (the `[entities] well_known` list, or the model's judgment) set `article_entities.well_known`
+  and lose their underline. Matched names are underlined in the Chinese text and the translation.
+- Auto profiles are never attached by name alone (`resolve()` matches approved entities only); every article's
+  mention gets its own in-context check and reuses an auto entity only through the same primary source URL.
+- The card is one block: intro, "Sources: Wikipedia ↗ · example.com ↗", "Written by <model>". No separate
+  "In this article" note when there is an intro.
+- Rerun: `cain entities backfill --days N --reprofile --tag <t>`.

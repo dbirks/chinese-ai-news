@@ -168,16 +168,21 @@ describe('word of the day (masthead)', () => {
     )
   }
 
-  it('shows three lines: headword, pinyin, first English sense', async () => {
+  it('renders the label, headword line, full sense and chevron', async () => {
     renderHome(fixture)
     const word = await screen.findByTestId('word-of-day')
     const entry = fixture.featured_word!.entry
     expect(word.getAttribute('href')).toBe(`/glossary/${entry.id}`)
     expect(word.getAttribute('title')).toBe(fixture.featured_word!.reason)
-    expect(Array.from(word.children).map((line) => line.textContent)).toEqual(
-      [entry.simplified, entry.pinyin, 'Compute'],
+    expect(word.querySelector('[class*="label"]')?.textContent).toBe('Word of the day')
+    // Headword and pinyin share one baseline-aligned line (a .head wrapper).
+    expect(word.querySelector('[class*="head"]')?.textContent).toBe(
+      `${entry.simplified}${entry.pinyin}`,
     )
-    expect(word.textContent).not.toMatch(/word of the day/i)
+    expect(word.querySelector('[class*="sense"]')?.textContent).toBe('Compute')
+    const chevron = word.querySelector('[class*="chevron"]')
+    expect(chevron?.textContent).toBe('›')
+    expect(chevron?.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('leaves a long English sense whole for CSS to clip', async () => {

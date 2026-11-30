@@ -164,12 +164,18 @@ class EntityRole(BaseModel):
     source_url: str | None = None
 
 
+class EntitySource(BaseModel):
+    title: str
+    url: str
+
+
 class EntityBackground(BaseModel):
     text_en: str
     source_title: str
     source_url: str
     source_lang: str
     summarized_by: str
+    sources: list[EntitySource] = []
 
 
 class EntityCard(BaseModel):

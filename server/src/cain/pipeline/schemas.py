@@ -189,5 +189,9 @@ class TrendSynthesisOutput(BaseModel):
 
 class EntityProfileOutput(BaseModel):
     same_entity: Literal["yes", "no", "unsure"]
-    summary_en: str = Field(max_length=320)
+    summary_en: str = Field(max_length=480)
     name_en: str | None = Field(default=None, max_length=80)
+    # v3 (D-031): would most US readers of tech news already know this name? "household" → no underline.
+    familiarity: Literal["household", "niche"] = "niche"
+    # v3: which numbered sources (w = the Wikipedia page, r1… = web results) the intro relies on.
+    source_ids: list[str] = Field(default_factory=list, max_length=6)

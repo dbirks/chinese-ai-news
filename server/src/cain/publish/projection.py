@@ -274,10 +274,17 @@ def _card_from_entity(
         })
     background = profile.get("background") if entity["status"] in ("auto", "approved") else None
     fields = ("text_en", "source_title", "source_url", "source_lang", "summarized_by")
+    raw_background = background
     background = ({k: background[k] for k in fields} if isinstance(background, dict)
                   and all(isinstance(background.get(k), str) for k in fields) else None)
     if background:
         background["text_en"] = english_only(background["text_en"])
+        # D-031: the sources the intro was written from (older Wikipedia-only backgrounds: that one page).
+        sources = [{"title": str(s["title"]), "url": str(s["url"])}
+                   for s in (raw_background.get("sources") or [])
+                   if isinstance(s, dict) and isinstance(s.get("title"), str)
+                   and isinstance(s.get("url"), str) and s["url"].startswith(("https://", "http://"))][:3]
+        background["sources"] = sources or [{"title": background["source_title"], "url": background["source_url"]}]
     return {
         "background": background,
         "id": entity["id"], "kind": entity["kind"],
@@ -485,10 +492,18 @@ def _annotations(
         (revision_id,),
     ).fetchall()
 
+    # D-031: names most US readers already know (OpenAI, Anthropic…) are not underlined.
+    well_known = {
+        str(name) for r in c.execute(
+            "SELECT surface, name_en FROM article_entities WHERE revision_id = %s AND well_known", (revision_id,),
+        ).fetchall() for name in (r["surface"], r["name_en"]) if name
+    }
     entity_cache: dict[str, dict[str, Any] | None] = {}
     glossary_cache: dict[str, dict[str, Any] | None] = {}
     out: list[dict[str, Any]] = []
     for row in rows:
+        if row["kind"] in ("person", "organization") and row["surface"] in well_known:
+            continue
         kind_artifact = row["artifact_type"]
         if kind_artifact == "summary":
             if summary_id is None or row["artifact_id"] != summary_id:
