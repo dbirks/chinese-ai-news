@@ -42,7 +42,10 @@ export function Masthead() {
         ))}
       </nav>
       <span className={styles.spacer} aria-hidden="true" />
-      <span className={styles.wordSlot}>{word ? <WordOfDay word={word} /> : null}</span>
+      <span className={styles.wordSlot}>
+        {/* WordOfDay keeps this word on screen until the reader's local-day word arrives. */}
+        <WordOfDay word={word} />
+      </span>
       <Link to="/search" className={styles.search}>Search</Link>
     </header>
   )

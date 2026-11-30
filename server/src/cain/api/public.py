@@ -1,6 +1,7 @@
 """Public API endpoints (docs/ARCHITECTURE.md §8). No auth; JSON only."""
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
@@ -147,9 +148,27 @@ def glossary_entry(entry_id: str = Path(min_length=1)):
     return JSONResponse(content=detail.model_dump(mode="json"))
 
 
+_DAY_RANGE_DAYS = 1  # every real time zone's local date is within ±1 of today's UTC date
+
+
+def _featured_day(raw: str | None) -> date | None:
+    """Parse the optional ?day= (the reader's local calendar date); None keeps the pipeline's own day."""
+    if raw is None or not raw.strip():
+        return None
+    try:
+        target = date.fromisoformat(raw.strip())
+    except ValueError as exc:
+        raise _err(422, "validation_error", "day must be YYYY-MM-DD") from exc
+    if abs((target - datetime.now(UTC).date()).days) > _DAY_RANGE_DAYS:
+        raise _err(422, "validation_error", "day out of range")
+    return target
+
+
 @router.get("/featured-word", response_model=schemas.FeaturedWord | None)
-def featured_word():
-    return feeds._featured_word()
+def featured_word(day: str | None = Query(default=None)):
+    """Word of the day. ?day=YYYY-MM-DD lets the reader's clock choose the day, so the slot turns at
+    their local midnight; the response stays publicly cacheable for 60s."""
+    return feeds._featured_word(_featured_day(day))
 
 
 # ─────────────── sources ───────────────

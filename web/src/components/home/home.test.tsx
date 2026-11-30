@@ -2,12 +2,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import type { HomeResponse } from '../../api/types'
+import type { FeaturedWord, HomeResponse } from '../../api/types'
 import homeFixtureJson from '../../api/fixtures/home.json'
 import { Layout } from '../Layout'
 import { HomePage } from '../../pages/HomePage'
+import { WordOfDay } from './WordOfDay'
+import { localDay, msUntilLocalMidnight } from './useWordOfDay'
 
-const api = vi.hoisted(() => ({ getHome: vi.fn(), getFeaturedWord: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getHome: vi.fn(),
+  getFeaturedWord: vi.fn(),
+  // The word-of-day hook fetches the reader's local day through the shared JSON helper.
+  fixturesEnabled: vi.fn(() => false),
+  getJSON: vi.fn(),
+  homeFixture: vi.fn(),
+}))
 vi.mock('../../api/client', () => api)
 
 const fixture = homeFixtureJson as HomeResponse
@@ -15,6 +24,7 @@ const fixture = homeFixtureJson as HomeResponse
 function renderHome(home: HomeResponse) {
   api.getHome.mockResolvedValue(home)
   api.getFeaturedWord.mockResolvedValue(home.featured_word)
+  api.getJSON.mockResolvedValue(home.featured_word)
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
@@ -149,30 +159,79 @@ describe('home page', () => {
 })
 
 describe('word of the day (masthead)', () => {
-  it('shows the headword with pinyin and its first English sense', async () => {
+  /** The slot on its own, so a test can control the local-day fetch timing. */
+  function renderWord(word: FeaturedWord | null) {
+    return render(
+      <MemoryRouter initialEntries={['/']}>
+        <WordOfDay word={word} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows three lines: headword, pinyin, first English sense', async () => {
     renderHome(fixture)
     const word = await screen.findByTestId('word-of-day')
     const entry = fixture.featured_word!.entry
     expect(word.getAttribute('href')).toBe(`/glossary/${entry.id}`)
-    expect(word.textContent).toContain(entry.simplified)
-    expect(word.textContent).toContain(`${entry.pinyin} · Compute`)
+    expect(word.getAttribute('title')).toBe(fixture.featured_word!.reason)
+    expect(Array.from(word.children).map((line) => line.textContent)).toEqual(
+      [entry.simplified, entry.pinyin, 'Compute'],
+    )
     expect(word.textContent).not.toMatch(/word of the day/i)
   })
 
-  it('truncates a long English sense', async () => {
+  it('leaves a long English sense whole for CSS to clip', async () => {
     const long = structuredClone(fixture)
     long.featured_word!.entry.senses[0].english =
       'computing power; the hardware capacity a model needs in order to run at all'
     renderHome(long)
     const word = await screen.findByTestId('word-of-day')
-    const note = word.querySelector('[class*="note"]')?.textContent ?? ''
-    expect(note.length).toBeLessThanOrEqual('suànlì · '.length + 29)
-    expect(note).toMatch(/…$/)
+    const sense = word.querySelector('[class*="sense"]')
+    expect(sense?.textContent).toBe(
+      'Computing power; the hardware capacity a model needs in order to run at all',
+    )
+    expect(sense?.textContent).not.toMatch(/…$/)
+  })
+
+  it('asks the API for the reader\u2019s local calendar day', async () => {
+    renderHome(fixture)
+    await screen.findByTestId('word-of-day')
+    expect(api.getJSON).toHaveBeenCalledWith(`/api/featured-word?day=${localDay()}`)
+  })
+
+  it('keeps the word it already has while the local-day fetch is in flight', async () => {
+    api.getJSON.mockReturnValue(new Promise<FeaturedWord | null>(() => {})) // never settles
+    renderWord(fixture.featured_word)
+    const word = await screen.findByTestId('word-of-day')
+    expect(word.textContent).toContain(fixture.featured_word!.entry.simplified)
+  })
+
+  it('keeps the word it already has when the local-day fetch fails', async () => {
+    api.getJSON.mockRejectedValue(new Error('offline'))
+    renderWord(fixture.featured_word)
+    const word = await screen.findByTestId('word-of-day')
+    expect(word.textContent).toContain(fixture.featured_word!.entry.pinyin)
   })
 
   it('stays out of the masthead when there is no featured word', async () => {
     renderHome({ ...fixture, featured_word: null })
     await screen.findByTestId('top-pick')
     expect(screen.queryByTestId('word-of-day')).toBeNull()
+  })
+})
+
+describe('word of the day clock', () => {
+  it('formats the reader\u2019s local date, not the UTC one', () => {
+    // A Date whose UTC form is 1970-01-01 but whose local fields say 2026-12-31: proves the
+    // formatter reads local getFullYear/getMonth/getDate rather than toISOString().
+    const fake = { getFullYear: () => 2026, getMonth: () => 11, getDate: () => 31 } as unknown as Date
+    expect(localDay(fake)).toBe('2026-12-31')
+    expect(localDay(new Date(2026, 4, 9))).toBe('2026-05-09')
+    expect(localDay(new Date(2026, 0, 5, 23, 59, 59))).toBe('2026-01-05')
+  })
+
+  it('measures the wait to the next local midnight', () => {
+    expect(msUntilLocalMidnight(new Date(2026, 4, 9, 23, 59, 0))).toBe(60_000)
+    expect(msUntilLocalMidnight(new Date(2026, 4, 9, 0, 0, 0))).toBe(24 * 60 * 60 * 1000)
   })
 })

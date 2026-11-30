@@ -11,9 +11,12 @@ const STATUS_TEXT = /updated \d{1,2}:\d{2}|quiet: nothing is trending|stale · l
 
 /** The first English sense of the featured word, as WordOfDay capitalises/truncates it. */
 async function featuredNote(request: import('@playwright/test').APIRequestContext): Promise<string> {
-  const home = await (await request.get('/api/home')).json()
-  expect(home.featured_word, 'the demo seed runs the featured-word job').not.toBeNull()
-  const entry = home.featured_word.entry
+  // The slot follows the reader's local calendar day (owner, 2026-11-30), so ask for the browser's day.
+  const now = new Date()
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const featured = await (await request.get(`/api/featured-word?day=${day}`)).json()
+  expect(featured, 'the glossary seed has a word to feature').not.toBeNull()
+  const entry = featured.entry
   const sense = String(entry.senses[0]?.english ?? '').trim()
   expect(sense, 'the seeded glossary has a featured word with an English sense').not.toBe('')
   return sense.charAt(0).toUpperCase() + sense.slice(1)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import base64
 import binascii
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from cain import db
@@ -321,10 +321,12 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
         return c.execute(sql, params).fetchall()
 
 
-def _featured_word() -> schemas.FeaturedWord | None:
+def _featured_word(day: date | None = None) -> schemas.FeaturedWord | None:
+    """Word of the day. `day` is the reader's calendar date when the caller knows it (the public
+    API passes ?day= from the browser's local date); None falls back to the pipeline's own day."""
     try:
         from cain.glossary.featured import pick_for_day
-        picked = pick_for_day()
+        picked = pick_for_day(day)
     except Exception:  # noqa: BLE001 - home must render even without a featured word
         return None
     if not picked or not picked.get("entry"):
