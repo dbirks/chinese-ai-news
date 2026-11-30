@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.staticfiles import StaticFiles
 
 from cain.api import public
@@ -73,6 +74,9 @@ def create_app() -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-Frame-Options"] = "DENY"
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            # Vite asset names carry a content hash, so they never change under the same URL (NFR-03).
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if (request.url.path.startswith("/api/") or request.url.path == "/api") \
                 and request.method == "GET":
             if request.url.path.startswith(_NO_STORE_PREFIXES):
@@ -106,6 +110,8 @@ def create_app() -> FastAPI:
                             content=_error_body("internal_error", "Internal server error.", request))
 
     _mount_spa(app)
+    # Outermost: compress text responses (the JS bundle and the CJK @font-face CSS shrink ~5-10x). NFR-03.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
     return app
 
 
