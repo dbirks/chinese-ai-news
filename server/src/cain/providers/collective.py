@@ -106,6 +106,11 @@ class CollectiveProvider:
                 status=resp.status_code,
                 retry_after_s=_retry_after(resp),
             )
+        if resp.status_code == 404 and "not currently available" in resp.text:
+            # The model exists but no contributor is serving it right now (GPU busy/restarting). That is an outage,
+            # not a bad request: wait and retry like a 503 instead of killing the job.
+            raise TransientProviderError(f"collective: {model} not currently available", status=503,
+                                         retry_after_s=_retry_after(resp))
         if resp.status_code >= 400:
             logger.warning("provider_reject", extra={"status": resp.status_code, "model": model})
             raise ProviderError(f"collective returned {resp.status_code}", status=resp.status_code)

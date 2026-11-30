@@ -187,6 +187,24 @@ def test_collective_400_is_permanent():
 
 
 @respx.mock
+def test_collective_model_not_currently_available_is_an_outage():
+    """No contributor serving the model right now: retry later (status 503 → throttled), don't kill the job."""
+    respx.post(URL).mock(return_value=httpx.Response(404, json={"error": {
+        "message": 'model "m" is not currently available', "type": "not_found_error"}}))
+    with pytest.raises(TransientProviderError) as excinfo:
+        _collective().generate_structured(model="m", system="s", user="u", schema=Echo, timeout_s=5)
+    assert excinfo.value.status == 503
+
+
+@respx.mock
+def test_collective_other_404_stays_permanent():
+    respx.post(URL).mock(return_value=httpx.Response(404, json={"error": {"message": "no such route"}}))
+    with pytest.raises(ProviderError) as excinfo:
+        _collective().generate_structured(model="m", system="s", user="u", schema=Echo, timeout_s=5)
+    assert not isinstance(excinfo.value, TransientProviderError)
+
+
+@respx.mock
 def test_collective_connection_timeout_is_transient():
     respx.post(URL).mock(side_effect=httpx.ConnectTimeout("too slow"))
     with pytest.raises(TransientProviderError):
