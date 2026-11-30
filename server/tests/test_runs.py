@@ -235,3 +235,38 @@ def test_rate_limited_call_raises_throttled_with_two_minute_wait(clean_db, monke
         raise AssertionError("expected Throttled")
     finally:
         fake.reset()
+
+
+# --------------------------------------------------------------------------- model outage fallback
+
+
+def test_offline_model_falls_back_to_the_outage_alias(clean_db, _fresh_fake):
+    """inkling 'not currently available' → the same call is answered by flash ([outage_fallback]); both runs logged."""
+    _fresh_fake.script["Echo"] = [
+        TransientProviderError("inkling offline", status=503, unavailable=True), {"echo": "ok"}]
+    _run_id, out, result = _run(role="review_summary")
+    assert out.echo == "ok"
+    assert result.requested_model == pipeline_config()["models"]["flash"]
+    with db.conn() as c:
+        rows = c.execute("SELECT requested_model, outcome FROM processing_runs WHERE stage = 'echo' "
+                         "ORDER BY started_at").fetchall()
+    assert [r["outcome"] for r in rows] == ["rate_limited", "ok"]
+    assert rows[0]["requested_model"] == pipeline_config()["models"]["inkling"]
+
+
+def test_offline_model_without_a_fallback_waits(clean_db, _fresh_fake, monkeypatch):
+    from cain.jobs.runner import Throttled
+    cfg = copy.deepcopy(pipeline_config())
+    cfg.pop("outage_fallback", None)
+    monkeypatch.setattr(router, "pipeline_config", lambda: cfg)
+    _fresh_fake.script["Echo"] = [TransientProviderError("inkling offline", status=503, unavailable=True)]
+    with pytest.raises(Throttled):
+        _run(role="review_summary")
+
+
+def test_busy_model_is_not_an_outage(clean_db, _fresh_fake):
+    """A plain 503 (busy) waits on the same model; only 'not currently available' switches models."""
+    from cain.jobs.runner import Throttled
+    _fresh_fake.script["Echo"] = [TransientProviderError("busy", status=503)]
+    with pytest.raises(Throttled):
+        _run(role="review_summary")

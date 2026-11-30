@@ -67,9 +67,12 @@ class ProviderError(Exception):
 class TransientProviderError(ProviderError):
     """429/5xx/timeout/connection reset — the job should retry with backoff."""
 
-    def __init__(self, message: str, *, status: int | None = None, retry_after_s: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, retry_after_s: int | None = None,
+                 unavailable: bool = False) -> None:
         super().__init__(message, status=status)
         self.retry_after_s = retry_after_s
+        # True when the gateway says no one is serving this model right now (an outage of that model only).
+        self.unavailable = unavailable
 
 
 class InvalidOutput(ProviderError):

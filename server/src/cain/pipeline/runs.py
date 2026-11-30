@@ -199,8 +199,45 @@ def run_model(
     input_artifact_ids: list[str] | tuple[str, ...] = (),
     initiator: str = "scheduler",
 ) -> tuple[str, BaseModel, ModelResult]:
-    """Budget-checked, fully recorded model call. Returns (run_id, validated model, ModelResult)."""
-    provider, model_id, _alias = router.provider_for(role)
+    """Budget-checked, fully recorded model call. Returns (run_id, validated model, ModelResult).
+
+    If the role's model is offline on the Collective ("not currently available") and ``[outage_fallback]`` names
+    another alias for it, the call is made once more on that model. The run records the model that actually
+    answered, so reviews computed from it are disclosed as self-checked when author and reviewer coincide.
+    """
+    kwargs = {"stage": stage, "role": role, "schema": schema, "prompt": prompt, "user": user, "article_id": article_id,
+                  "revision_id": revision_id, "input_artifact_ids": input_artifact_ids, "initiator": initiator}
+    try:
+        return _run_model_once(**kwargs)
+    except _ModelUnavailable as exc:
+        fallback = router.outage_fallback_alias(exc.alias)
+        if not fallback:
+            raise exc.throttled from exc.__cause__
+        logger.warning("model_outage_fallback", extra={"stage": stage, "alias": exc.alias, "fallback": fallback})
+        return _run_model_once(**kwargs, alias_override=fallback)
+
+
+class _ModelUnavailable(Exception):
+    def __init__(self, alias: str, throttled: Throttled) -> None:
+        super().__init__(str(throttled))
+        self.alias = alias
+        self.throttled = throttled
+
+
+def _run_model_once(
+    *,
+    stage: str,
+    role: str,
+    schema: type[BaseModel],
+    prompt: Prompt,
+    user: str,
+    article_id: str | None,
+    revision_id: str | None,
+    input_artifact_ids: list[str] | tuple[str, ...],
+    initiator: str,
+    alias_override: str | None = None,
+) -> tuple[str, BaseModel, ModelResult]:
+    provider, model_id, alias = router.provider_for(role, alias_override=alias_override)
     provider_name = getattr(provider, "name", "unknown")
     artifacts = list(input_artifact_ids)
     run_id, ledger_id = _reserve(
@@ -251,6 +288,11 @@ def run_model(
         # Wait and retry without spending the job's attempts, so an outage can't kill the backlog.
         if getattr(exc, "status", None) in (429, 502, 503, 504):
             wait = max(int(_cfg_value("timeouts", "rate_limit_wait_s")), int(exc.retry_after_s or 0))
+            if getattr(exc, "unavailable", False) and alias_override is None:
+                try:
+                    fail("rate_limited", "throttled", exc, retry_after_s=wait)
+                except Throttled as throttled:
+                    raise _ModelUnavailable(alias, throttled) from exc
             fail("rate_limited", "throttled", exc, retry_after_s=wait)
         fail("provider_error", "transient", exc)
     except TimeoutError as exc:

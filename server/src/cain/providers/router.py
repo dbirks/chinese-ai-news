@@ -14,7 +14,7 @@ from cain.providers.base import ModelProvider
 from cain.providers.collective import CollectiveProvider
 from cain.providers.fake import FakeProvider
 
-__all__ = ["config_hash", "fake_provider", "model_id_for", "provider_for", "resource_for"]
+__all__ = ["config_hash", "fake_provider", "model_id_for", "outage_fallback_alias", "provider_for", "resource_for"]
 
 _fake: FakeProvider | None = None
 _collective: CollectiveProvider | None = None
@@ -37,10 +37,21 @@ def model_id_for(role: str) -> str:
     return _resolve(role)[1]
 
 
-def provider_for(role: str) -> tuple[ModelProvider, str, str]:
-    """(provider, exact model id, alias) for a stage role."""
+def outage_fallback_alias(alias: str) -> str | None:
+    """``[outage_fallback]``: the alias to use while ``alias``'s model is offline on the Collective, if any."""
+    cfg = pipeline_config()
+    fallback = (cfg.get("outage_fallback") or {}).get(alias)
+    if not fallback or fallback == alias or not (cfg.get("models") or {}).get(fallback):
+        return None
+    return str(fallback)
+
+
+def provider_for(role: str, *, alias_override: str | None = None) -> tuple[ModelProvider, str, str]:
+    """(provider, exact model id, alias) for a stage role (or, during an outage, for ``alias_override``)."""
     global _fake, _collective, _collective_url
     alias, model_id = _resolve(role)
+    if alias_override:
+        alias, model_id = alias_override, str(pipeline_config()["models"][alias_override])
     s = settings()
     if settings().llm_provider == "fake":
         if _fake is None:

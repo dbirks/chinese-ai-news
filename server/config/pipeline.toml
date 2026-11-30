@@ -20,6 +20,11 @@ entity = "flash"
 entity_profile = "flash"
 trend_synthesis = "flash"
 
+[outage_fallback]
+# While a model is offline on the Collective ("not currently available"), its calls go to this alias instead of
+# waiting. Reviews done this way are same-model and disclosed as self-checked. Remove a line to wait instead.
+inkling = "flash"
+
 [entities]
 # Article pages only (/wiki/<title>): Wikipedia's robots.txt disallows /w/ and /api/ for bots. D-030.
 wikipedia_base = { zh = "https://zh.wikipedia.org", en = "https://en.wikipedia.org" }
