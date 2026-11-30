@@ -230,6 +230,15 @@ describe('article page — summary block', () => {
     expect(within(block).getAllByTestId('tldr-caveat').length).toBe(fixture.tldr!.caveats.length)
   })
 
+  it('leaves out a speaker label that is still in Chinese (summaries are English-only)', async () => {
+    const zh = clone(fixture)
+    zh.tldr!.claims[0].speaker = '林發立'
+    renderArticle(zh)
+    const block = await screen.findByTestId('tldr')
+    expect(within(block).queryByTestId('tldr-speaker-0')).toBeNull()
+    expect(block.textContent).not.toContain('林發立')
+  })
+
   it('says there is no summary when the article has none', async () => {
     const bare = clone(fixture)
     bare.tldr = null

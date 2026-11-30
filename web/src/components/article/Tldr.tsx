@@ -10,6 +10,9 @@ type Tldr = NonNullable<ArticleView['tldr']>
 type Claim = Tldr['claims'][number]
 
 /** Input-scope notes (SUM-02): what the summariser was actually given. */
+/** Summaries are English-only (owner, 2026-11-30): a speaker label still in Chinese is left out; the claim text names them. */
+const HAS_CJK = /[\u3400-\u9fff\uf900-\ufaff]/
+
 export function scopeNote(inputScope: string | null | undefined): string | null {
   switch (inputScope) {
     case 'feed_excerpt':
@@ -119,7 +122,7 @@ function ClaimBullet({
         •
       </span>
       <span className={styles.claimBody}>
-        {claim.speaker ? (
+        {claim.speaker && !HAS_CJK.test(claim.speaker) ? (
           <span className={styles.speaker} data-testid={`tldr-speaker-${index}`}>
             {claim.speaker}
           </span>
