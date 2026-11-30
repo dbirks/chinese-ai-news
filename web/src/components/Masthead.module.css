@@ -1,7 +1,9 @@
 .masthead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  /* Centre every item on one line (title, nav, word of the day, search): baseline alignment let the 30px title ride
+     ~6px above the 14px links. */
+  align-items: center;
   gap: 28px;
   padding: 18px var(--gutter);
   border-bottom: 2px solid var(--rule-strong);
@@ -19,7 +21,7 @@
 
 .nav {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 20px;
   font-family: var(--font-sans);
   font-size: 14px;
