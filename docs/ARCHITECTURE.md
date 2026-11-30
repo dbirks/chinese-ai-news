@@ -238,7 +238,7 @@ Endpoints:
 - `GET /api/people/{entity_id}` → EntityCard & {articles: StoryCard[]}
 - `GET /api/search?q&cursor` → Page<StoryCard & {snippet}> (+ `glossary` hits) — only over snapshot search_text
 - `POST /api/corrections` {target_type,target_id,target_version?,segment_id?,category,message,contact?} → 202; rate limit 5/hour per client hash (`api/ratelimit.py:CORRECTIONS_PER_HOUR`). Kept live by the glossary-entry report form (`pages/GlossaryEntryPage.tsx`); the article page no longer carries one (ADR 0005 owner decision, D-023).
-- `GET /api/health` → {ok, db, last_poll_at, last_trend_at, queue}
+- `GET /api/health` → {ok, db, last_poll_at, last_trend_at, last_published_at, publishing_stalled, queue} (stalled = no publication for `[schedule] stall_alert_hours` while queued work waits that long; the hourly trends job logs `pipeline_stalled`)
 
 Notes on public fields (ADR 0005 + owner UI decisions D-022/D-023): the projection still emits `title_zh`, `mode`,
 `dither_seed` and `reading.{mode,reason}` unchanged — the contract did not shrink. What changed is what a reader sees:

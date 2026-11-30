@@ -383,4 +383,7 @@ class Health(BaseModel):
     db: bool
     last_poll_at: str | None = None
     last_trend_at: str | None = None
+    last_published_at: str | None = None
+    # True when nothing has been published for [schedule] stall_alert_hours while work waits in the queue.
+    publishing_stalled: bool = False
     queue: dict[str, Any] = Field(default_factory=dict)

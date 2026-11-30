@@ -20,4 +20,7 @@ __all__ = ["handle"]
 @register("trends")
 def handle(job: Job) -> dict[str, Any]:
     window = (job.payload or {}).get("window")
+    from cain.pipeline import freshness
+
+    freshness.log_if_stalled()  # hourly: say so in the logs when nothing has been published for hours
     return snapshot.compute(None if window is None else int(window))

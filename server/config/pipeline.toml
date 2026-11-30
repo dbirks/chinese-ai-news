@@ -113,6 +113,8 @@ failed_artifact_days = 30
 [schedule]
 dispatch_interval_s = 30
 trend_interval_s = 3600
+# /api/health publishing_stalled + hourly `pipeline_stalled` warning after this many hours without a publication.
+stall_alert_hours = 4
 featured_word_tz = "Asia/Shanghai"
 reconcile_interval_s = 86400
 lease_s = 600

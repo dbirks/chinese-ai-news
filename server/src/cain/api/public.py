@@ -315,6 +315,7 @@ def health():
     ok = True
     last_poll_at = None
     last_trend_at = None
+    fresh: dict[str, Any] = {}
     try:
         with db.conn() as c:
             c.execute("SELECT 1")
@@ -323,6 +324,9 @@ def health():
             last_trend_at = feeds.iso(c.execute(
                 "SELECT max(calculated_at) AS t FROM trend_snapshots "
                 "WHERE status = 'published'").fetchone()["t"])
+            from cain.pipeline import freshness
+
+            fresh = freshness.check(c)
     except Exception:  # noqa: BLE001 - health reports DB failure, never raises
         ok = False
     queue_stats: dict[str, Any] = {}
@@ -333,7 +337,9 @@ def health():
         except Exception:  # noqa: BLE001 - health must answer even if queue stats fail
             queue_stats = {}
     body = schemas.Health(ok=ok, db=ok, last_poll_at=last_poll_at,
-                          last_trend_at=last_trend_at, queue=queue_stats)
+                          last_trend_at=last_trend_at, queue=queue_stats,
+                          last_published_at=feeds.iso(fresh.get("last_published_at")),
+                          publishing_stalled=bool(fresh.get("publishing_stalled")))
     if not ok:
         return JSONResponse(status_code=503, content=body.model_dump(mode="json"))
     return body
