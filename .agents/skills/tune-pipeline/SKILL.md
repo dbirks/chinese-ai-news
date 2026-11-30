@@ -23,6 +23,7 @@ before anyone reaches for an editor.
 | Poll more/less often | per source `poll_interval_s` in `config/sources.yaml` (then `cain sources sync`). |
 | Let stored text expire sooner | `[retention] raw_text_days` (restricted-rights page text) / `failed_artifact_days` (raw model output on failed runs); `0` disables that part. `cain retention prune --dry-run` shows the effect first. |
 | Change ranking | `[ranking]` weights (renormalized over known dimensions). Bump `policy_version` when weights change. |
+| Front page feels stale / too churny | `[ranking] home_half_life_hours` (default 24): home top pick and columns rank by score × 0.5^(age/half-life). Lower = fresher. |
 | Change trends | `[trends]` windows, `min_independent_sources`, weights, `algorithm_version`. |
 | Improve a prompt | copy `server/src/cain/prompts/<stage>.vN.md` to `vN+1`, edit, run the stage tests (`uv run pytest -q tests -k <stage>`). The new version is used automatically; idempotency keys include the prompt id, so items re-run only when reprocessed (`cain article reprocess <id> --stage <stage>`). Pin a version with `[prompts] <stage> = N`. |
 

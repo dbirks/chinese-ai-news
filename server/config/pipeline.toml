@@ -101,6 +101,8 @@ relevance = 0.20
 cross_cultural = 0.15
 evidence = 0.10
 freshness = 0.05
+# Front page: stored scores are halved every N hours of age (top pick and the four columns).
+home_half_life_hours = 24
 
 [trends]
 algorithm_version = "trend-1"

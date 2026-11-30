@@ -309,9 +309,14 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
     if exclude_id:
         where += " AND s.public_doc->>'id' <> %s"
         params.append(exclude_id)
+    # The stored score is fixed at publish time, so the front page decays it by age: a strong story from
+    # yesterday still beats a weak one from today, but a backlog batch cannot hold the front page for a week.
+    half_life = float(pipeline_config().get("ranking", {}).get("home_half_life_hours", 24) or 24)
+    decayed = (f"(s.public_doc->>'score')::double precision * "
+               f"power(0.5, GREATEST(extract(epoch FROM now() - {_SORT_TS}), 0) / 3600.0 / %s)")
     sql = (f"{_select_rows()} {_CURRENT_FROM}{where} "
-           f"ORDER BY {_PINNED} DESC, score DESC NULLS LAST, {_SORT_TS} DESC, s.id DESC LIMIT %s")
-    params.append(limit)
+           f"ORDER BY {_PINNED} DESC, {decayed} DESC NULLS LAST, {_SORT_TS} DESC, s.id DESC LIMIT %s")
+    params += [half_life, limit]
     with db.conn() as c:
         return c.execute(sql, params).fetchall()
 

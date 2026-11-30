@@ -190,6 +190,18 @@ def test_home_shape_and_sections(client):
     assert r.headers["cache-control"] == "public, max-age=60"
 
 
+def test_home_ranking_decays_with_age(client):
+    """A high-scoring story from two days ago loses the front page to a decent story from today."""
+    add_source()
+    add_article("src-exlab", title_en="Old strong story", score=0.9, published_at=_ago(hours=40))
+    add_article("src-exlab", title_en="Fresh decent story", score=0.5, published_at=_ago(hours=1))
+    add_article("src-exlab", title_en="Fresh weak story", score=0.1, published_at=_ago(hours=1))
+    body = client.get("/api/home").json()
+    assert body["top_pick"]["title_en"] == "Fresh decent story"
+    titles = [i["title_en"] for i in body["sections"][0]["items"]]
+    assert titles == ["Old strong story", "Fresh weak story"]  # 0.9·2^-40/24 ≈ 0.28 > 0.1
+
+
 def test_home_trending_stale_and_never(client):
     add_source()
     art_id, _ = add_article("src-exlab")
