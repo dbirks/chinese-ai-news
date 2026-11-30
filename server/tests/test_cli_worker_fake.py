@@ -18,6 +18,7 @@ def test_worker_installs_fake_generators(clean_db, monkeypatch):
     fake_generators.uninstall()
     monkeypatch.setattr(runner, "run_forever", lambda *a, **k: None)
     monkeypatch.setattr(cli, "_wait_for_schema", lambda: None)
+    monkeypatch.setattr(cli, "_dispatcher_loop", lambda stop: None)  # no background thread leaking into later tests
     try:
         result = CliRunner().invoke(cli.app, ["worker", "--threads", "1"])
         assert result.exit_code == 0, result.output
