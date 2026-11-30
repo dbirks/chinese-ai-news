@@ -1,5 +1,6 @@
 // Context card that opens from an annotation trigger (ANN-03/04/06, AC-13).
-// Desktop ≥700px: anchored popover (aria-modal=false). Phone <700px: bottom sheet (aria-modal=true).
+// The card is always a small anchored popover, on desktop and on phones (NFR-02): never modal,
+// no backdrop, no focus trap — the article stays readable and scrollable behind it.
 // Exactly one card may be open at a time — `AnnotationCardProvider` holds the open id and trigger.
 import {
   createContext,
@@ -11,7 +12,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -20,6 +20,7 @@ import { Link } from 'react-router'
 import type { Annotation, EntityCard, GlossaryEntry } from '../../api/types'
 import { SaveWordButton } from './SaveWordButton'
 import styles from './annotations.module.css'
+import { modelName } from '../../lib/models'
 
 /**
  * ARCHITECTURE §8's `Annotation` has no `sense_id`, but the storage layer does
@@ -43,7 +44,7 @@ function readPhone(): boolean {
     : window.innerWidth < 700
 }
 
-/** <700px: the card becomes a modal bottom sheet instead of a popover (NFR-02). */
+/** <700px: the card keeps the popover shape but is sized and spaced for a narrow viewport (NFR-02). */
 export function useIsPhone(): boolean {
   return useSyncExternalStore(subscribePhone, readPhone, () => false)
 }
@@ -115,6 +116,16 @@ const CARD_WIDTH = 340
 const GAP = 6
 const EDGE = 8
 
+// Phone: same popover, sized down — width min(320px, 100vw - 24px), kept 12px from the viewport edges.
+const PHONE_WIDTH = 320
+const PHONE_GAP = 8
+const PHONE_EDGE = 12
+
+/** Popover width for the current viewport class; also used for the horizontal clamp. */
+function popoverWidth(isPhone: boolean): number {
+  return isPhone ? Math.min(PHONE_WIDTH, window.innerWidth - PHONE_EDGE * 2) : CARD_WIDTH
+}
+
 export function cardIdFor(annotationId: string): string {
   return `cain-card-${annotationId}`
 }
@@ -128,19 +139,32 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isPhone = useIsPhone()
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  // Latest onClose for the scroll handler, without re-running the placement effect on every parent render.
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
 
   // Anchor below the trigger, flip above when the viewport is too short, clamp horizontally (NFR-02).
   useLayoutEffect(() => {
-    if (isPhone || !triggerEl) return
+    if (!triggerEl) return
+    const gap = isPhone ? PHONE_GAP : GAP
+    const edge = isPhone ? PHONE_EDGE : EDGE
+    const width = popoverWidth(isPhone)
     const place = () => {
       const rect = triggerEl.getBoundingClientRect()
       const vh = window.innerHeight
       const vw = window.innerWidth
+      // On a phone the popover is not modal, so a scrolled-away anchor would strand it: close instead.
+      if (isPhone && (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw)) {
+        closeRef.current()
+        return
+      }
       const h = cardRef.current?.offsetHeight || 240
-      const fitsBelow = rect.bottom + GAP + h <= vh
-      const fitsAbove = rect.top - GAP - h >= 0
-      const y = !fitsBelow && fitsAbove ? rect.top - GAP - h : Math.max(GAP, rect.bottom + GAP)
-      const x = Math.min(Math.max(rect.left, EDGE), Math.max(EDGE, vw - CARD_WIDTH - EDGE))
+      const fitsBelow = rect.bottom + gap + h <= vh
+      const fitsAbove = rect.top - gap - h >= 0
+      const y = !fitsBelow && fitsAbove ? rect.top - gap - h : Math.max(gap, rect.bottom + gap)
+      const x = Math.min(Math.max(rect.left, edge), Math.max(edge, vw - width - edge))
       setPos({ top: y + window.scrollY, left: x + window.scrollX })
     }
     place()
@@ -183,57 +207,36 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
     }
   }, [onClose, triggerEl])
 
-  // The sheet is modal, so Tab stays inside it; the popover deliberately does not trap.
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!isPhone || event.key !== 'Tab') return
-    const focusables = cardRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')
-    if (!focusables || focusables.length === 0) return
-    const list = Array.from(focusables)
-    const first = list[0]
-    const last = list[list.length - 1]
-    const active = document.activeElement
-    if (event.shiftKey && (active === first || active === cardRef.current)) {
-      event.preventDefault()
-      last.focus({ preventScroll: true })
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault()
-      first.focus({ preventScroll: true })
-    }
-  }
-
   const headingId = headingIdFor(annotation.id)
+  const className = [styles.card, isPhone ? styles.cardPhone : ''].filter(Boolean).join(' ')
   return createPortal(
-    <>
-      {isPhone && <div className={styles.backdrop} data-testid="card-backdrop" onClick={onClose} />}
-      <div
-        ref={cardRef}
-        id={cardIdFor(annotation.id)}
-        role="dialog"
-        aria-modal={isPhone ? 'true' : 'false'}
-        aria-labelledby={headingId}
-        data-testid="context-card"
-        data-kind={annotation.kind}
-        data-layer={annotation.layer}
-        className={`${styles.card} ${isPhone ? styles.sheet : styles.popover}`}
-        style={isPhone ? undefined : pos ? { top: pos.top, left: pos.left, width: CARD_WIDTH } : { width: CARD_WIDTH }}
-        onKeyDown={onKeyDown}
-      >
-        {isPhone && <span className={styles.handle} aria-hidden="true" />}
-        <div className={styles.header}>
-          <CardHeading annotation={annotation} headingRef={headingRef} headingId={headingId} />
-          <button
-            type="button"
-            className={styles.close}
-            onClick={onClose}
-            aria-label="Close"
-            data-testid="card-close"
-          >
-            ×
-          </button>
-        </div>
-        <CardBody annotation={annotation} articleId={articleId} />
+    <div
+      ref={cardRef}
+      id={cardIdFor(annotation.id)}
+      role="dialog"
+      aria-modal={isPhone ? undefined : 'false'}
+      aria-labelledby={headingId}
+      data-testid="context-card"
+      data-kind={annotation.kind}
+      data-layer={annotation.layer}
+      data-phone={isPhone ? 'true' : 'false'}
+      className={className}
+      style={pos ? { top: pos.top, left: pos.left, width: popoverWidth(isPhone) } : { width: popoverWidth(isPhone) }}
+    >
+      <div className={styles.header}>
+        <CardHeading annotation={annotation} headingRef={headingRef} headingId={headingId} />
+        <button
+          type="button"
+          className={styles.close}
+          onClick={onClose}
+          aria-label="Close"
+          data-testid="card-close"
+        >
+          ×
+        </button>
       </div>
-    </>,
+      <CardBody annotation={annotation} articleId={articleId} />
+    </div>,
     document.body,
   )
 }
@@ -248,16 +251,25 @@ function CardHeading({
   headingId: string
 }) {
   const entry = annotation.glossary
-  const entity = annotation.entity
-  const text = entry?.simplified ?? entity?.name_zh ?? entity?.name_en ?? annotation.surface
-  const lang = entry || entity?.name_zh ? 'zh-Hans' : undefined
+  const entity = entry ? null : annotation.entity
+  // Entities lead with the English name and show the Chinese name beside it (ANN-04).
+  const text = entry?.simplified ?? entity?.name_en ?? entity?.name_zh ?? annotation.surface
+  const lang = entry || (entity && !entity.name_en) ? 'zh-Hans' : undefined
+  const alt = entry
+    ? entry.traditional && entry.traditional !== entry.simplified
+      ? entry.traditional
+      : null
+    : entity?.name_en && entity.name_zh
+      ? entity.name_zh
+      : null
+  const altLang = entry?.traditional ? 'zh-Hant' : 'zh-Hans'
   return (
     <h2 ref={headingRef} id={headingId} tabIndex={-1} className={styles.headword} lang={lang}>
       {text}
-      {entry?.traditional && entry.traditional !== entry.simplified && (
-        <span className={styles.traditional} lang="zh-Hant">
+      {alt && (
+        <span className={styles.headAlt} lang={altLang}>
           {' '}
-          {entry.traditional}
+          {alt}
         </span>
       )}
     </h2>
@@ -355,25 +367,46 @@ function GlossaryBody({
 
 function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: AnnotationWithSense }) {
   const roles = entity.roles ?? []
+  const kind = annotation.kind === 'person' || annotation.kind === 'organization' ? annotation.kind : entity.kind
+  const summary = kind === 'person' || kind === 'organization' ? (entity.background ?? null) : null
+  // An empty summary is no background at all — say so instead of showing a blank block.
+  const background = summary && summary.text_en.trim() ? summary : null
+  const note = entity.context_note ?? annotation.note
   return (
     <div className={styles.body}>
-      {entity.name_en && entity.name_zh && <p className={styles.entityAlt}>{entity.name_en}</p>}
-
-      {entity.context_note ? (
-        <section className={styles.block}>
-          <p className={styles.label}>
-            In this article <span className={styles.tag}>generated note</span>
+      {background && (
+        <section className={styles.block} data-testid="entity-background">
+          <p className={styles.bgText}>{background.text_en}</p>
+          <p className={styles.bgMeta}>
+            {'From Wikipedia · '}
+            <a
+              className={styles.sourceLink}
+              href={background.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="entity-source"
+            >
+              {`${background.source_title} ↗`}
+            </a>
           </p>
-          <p className={styles.note}>{entity.context_note}</p>
+          {background.summarized_by ? (
+            <p className={styles.bgMeta} data-testid="entity-attribution">
+              {`Summarized by ${modelName(background.summarized_by) ?? background.summarized_by}`}
+            </p>
+          ) : null}
         </section>
-      ) : annotation.note ? (
+      )}
+
+      {note ? (
         <section className={styles.block}>
           <p className={styles.label}>
-            Context <span className={styles.tag}>generated note</span>
+            {entity.context_note ? 'In this article' : 'Context'} <span className={styles.tag}>generated note</span>
           </p>
-          <p className={styles.note}>{annotation.note}</p>
+          <p className={styles.note}>{note}</p>
         </section>
       ) : null}
+
+      {!background && !note && <p className={styles.empty}>No background available yet.</p>}
 
       {roles.length > 0 && (
         <section className={styles.block}>

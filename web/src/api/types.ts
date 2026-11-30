@@ -28,7 +28,9 @@ export interface Annotation { id: string; sense_id: string | null; segment_id: s
   kind: 'term'|'vocab'|'cultural'|'person'|'organization'|'contested'; learning_only: boolean; uncertain: boolean
   note: string | null; glossary: GlossaryEntry | null; entity: EntityCard | null }
 export interface EntityCard { id: string | null; kind: string; name_en: string | null; name_zh: string | null
-  context_note: string | null; roles: { role: string; org: string | null; as_of: string | null; source_url: string | null }[]; status: string }
+  context_note: string | null; roles: { role: string; org: string | null; as_of: string | null; source_url: string | null }[]; status: string
+  /** English summary of the entity's Wikipedia article (null/absent until the pipeline has one). */
+  background?: { text_en: string; source_title: string; source_url: string; source_lang: 'zh' | 'en'; summarized_by: string } | null }
 export interface RunInfo { stage: string; provider: string; requested_model: string; resolved_model: string | null
   started_at: string; completed_at: string | null; prompt_id: string | null }
 export interface ReviewInfo { result: string; reviewer_kind: 'model'|'human'; reviewer: string; independent: boolean; scope: string

@@ -3,10 +3,10 @@
 // Fixture content is synthetic "Example Lab Blog" sample material (web/src/api/fixtures/article.json).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import type { ArticleView, GlossaryEntry } from '../../api/types'
+import type { ArticleView, EntityCard, GlossaryEntry } from '../../api/types'
 import articleJson from '../../api/fixtures/article.json'
 import { cpLength, sliceCp, splitByAnnotations } from '../../lib/codepoints'
 import { PREFS_STORAGE_KEY } from '../../lib/prefs'
@@ -61,6 +61,75 @@ function Harness({
 }
 
 const segmentHost = (id: string) => document.querySelector(`[data-segment-id="${id}"]`)
+
+/** Pretend matchMedia so the phone (<700px) branch is taken. */
+function asPhoneWidth(): void {
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string) =>
+      ({
+        matches: query.includes('max-width'),
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  )
+}
+
+/** Rectangle helper: put an element at a known offset from the top of the viewport. */
+function rectAt(top: number, height = 20): DOMRect {
+  return {
+    top,
+    bottom: top + height,
+    left: 40,
+    right: 140,
+    width: 100,
+    height,
+    x: 40,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+/** Render one synthetic zh annotation for an entity card (background block tests). */
+function renderEntityCard(entity: EntityCard, note: string | null, kind: 'person' | 'organization' = 'organization') {
+  const surface = '示例实验室'
+  const text = `${surface}公布了示例基准结果。`
+  const ann = {
+    id: 'ann_bg_sample',
+    sense_id: null,
+    segment_id: 's9',
+    layer: 'zh' as const,
+    start: 0,
+    end: Array.from(surface).length,
+    surface,
+    kind,
+    learning_only: false,
+    uncertain: false,
+    note,
+    glossary: null,
+    entity,
+  }
+  render(
+    <MemoryRouter>
+      <AnnotationCardProvider>
+        <AnnotatedText
+          text={text}
+          annotations={[ann]}
+          layer="zh"
+          learning={false}
+          lang="zh-Hans"
+          segmentId="s9"
+        />
+      </AnnotationCardProvider>
+    </MemoryRouter>,
+  )
+  return surface
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -234,8 +303,7 @@ describe('context card (ANN-04/06, AC-13)', () => {
     render(<Harness segmentId="s1" layer="en" />)
     await user.click(screen.getByRole('button', { name: 'Dr. Lin Yi' }))
     const body = within(screen.getByRole('dialog'))
-    expect(body.getByText('林一')).toBeTruthy()
-    expect(body.getByText('Dr. Lin Yi')).toBeTruthy()
+    expect(body.getByRole('heading').textContent).toBe('Dr. Lin Yi 林一')
     expect(body.getByText(/Example Lab engineer/)).toBeTruthy()
     expect(body.getByText(/as of 2026-11-28/)).toBeTruthy()
     expect(body.getByRole('link', { name: 'source' }).getAttribute('href')).toBe(
@@ -283,7 +351,7 @@ describe('context card (ANN-04/06, AC-13)', () => {
     )
     await user.click(screen.getByRole('button', { name: target }))
     const body = within(screen.getByRole('dialog'))
-    expect(body.getByText('示例实验室')).toBeTruthy()
+    expect(body.getByRole('heading').textContent).toBe('Example Lab 示例实验室')
     expect(body.queryByText('Profile not yet reviewed.')).toBeNull()
     expect(body.getByRole('link', { name: /Full profile/ }).getAttribute('href')).toBe('/people/ent_example_lab')
   })
@@ -301,29 +369,121 @@ describe('context card (ANN-04/06, AC-13)', () => {
     expect(body.getByText('Example (generated)')).toBeTruthy()
   })
 
-  it('becomes a bottom sheet with a backdrop on phone widths (NFR-02)', async () => {
+  it('stays a small non-modal popover on phone widths and closes on outside click / Escape (NFR-02)', async () => {
     const user = userEvent.setup()
-    vi.stubGlobal(
-      'matchMedia',
-      (query: string) =>
-        ({
-          matches: query.includes('max-width'),
-          media: query,
-          onchange: null,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          addListener: () => {},
-          removeListener: () => {},
-          dispatchEvent: () => false,
-        }) as unknown as MediaQueryList,
+    asPhoneWidth()
+    render(
+      <Harness segmentId="s1" layer="en">
+        <p data-testid="outside">rest of the page</p>
+      </Harness>,
     )
-    render(<Harness segmentId="s1" layer="en" />)
     await user.click(screen.getByRole('button', { name: '内卷' }))
+
     const card = screen.getByRole('dialog')
-    expect(card.getAttribute('aria-modal')).toBe('true')
+    // not a modal bottom sheet any more: no aria-modal, no backdrop, no sheet handle
+    expect(card.hasAttribute('aria-modal')).toBe(false)
+    expect(card.getAttribute('data-phone')).toBe('true')
+    expect(screen.queryByTestId('card-backdrop')).toBeNull()
+    expect(card.querySelector('[data-testid="card-backdrop"]')).toBeNull()
+    // sized for the narrow viewport: min(320px, 100vw - 24px) with an internal scroll (CSS)
+    expect(card.style.width).toBe(`${Math.min(320, window.innerWidth - 24)}px`)
     expect(within(card).getByTestId('card-close')).toBeTruthy()
-    await user.click(screen.getByTestId('card-backdrop'))
+
+    // Escape closes and returns focus to the word
+    await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: '内卷' })).toBe(document.activeElement))
+
+    // a tap outside closes it; the page was never blocked
+    await user.click(screen.getByRole('button', { name: '内卷' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    await user.click(screen.getByTestId('outside'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // tapping the same word again toggles it shut
+    await user.click(screen.getByRole('button', { name: '内卷' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '内卷' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes the phone popover once the anchor word is scrolled off-screen (NFR-02)', async () => {
+    const user = userEvent.setup()
+    asPhoneWidth()
+    render(<Harness segmentId="s1" layer="en" />)
+    const trigger = screen.getByRole('button', { name: '内卷' })
+    await user.click(trigger)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    trigger.getBoundingClientRect = () => rectAt(window.innerHeight + 80) // scrolled past the bottom edge
+    fireEvent.scroll(window)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('entity background in the card (ANN-04)', () => {
+  const background = {
+    text_en: 'Example Lab is a synthetic research organisation invented for this fixture; it describes no real lab.',
+    source_title: 'Example Lab (sample)',
+    source_url: 'https://example.org/wiki/example-lab-sample',
+    source_lang: 'en' as const,
+    summarized_by: 'qwen3-8-flash-next',
+  }
+
+  it('shows the background text, its Wikipedia source and the model attribution before the article note', async () => {
+    const user = userEvent.setup()
+    const surface = renderEntityCard(
+      { ...article.entities[1], background, context_note: 'Sample in-article note about the fixture lab.' },
+      null,
+    )
+    await user.click(screen.getByRole('button', { name: surface }))
+    const card = screen.getByRole('dialog')
+    const body = within(card)
+
+    const block = body.getByTestId('entity-background')
+    expect(within(block).getByText(background.text_en)).toBeTruthy()
+    expect(within(block).getByText(/From Wikipedia ·/)).toBeTruthy()
+    const link = within(block).getByRole('link', { name: /Example Lab \(sample\) ↗/ })
+    expect(link.getAttribute('href')).toBe('https://example.org/wiki/example-lab-sample')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(within(block).getByTestId('entity-attribution').textContent).toBe(
+      "Summarized by Qwen 3.8 Flash Next",
+    )
+    // nothing is injected as HTML
+    expect(block.querySelector('script, iframe, [srcdoc]')).toBeNull()
+    expect(card.innerHTML).not.toContain('dangerously')
+
+    // the contextual note follows the background
+    expect(body.getByText('In this article')).toBeTruthy()
+    expect(body.getByText('Sample in-article note about the fixture lab.')).toBeTruthy()
+    const text = card.textContent ?? ''
+    expect(text.indexOf(background.text_en)).toBeLessThan(text.indexOf('In this article'))
+  })
+
+  it('says no background is available when neither the summary nor a note exists', async () => {
+    const user = userEvent.setup()
+    const surface = renderEntityCard({ ...article.entities[1], background: null, context_note: null }, null)
+    await user.click(screen.getByRole('button', { name: surface }))
+    const body = within(screen.getByRole('dialog'))
+    expect(body.getByText('No background available yet.')).toBeTruthy()
+    expect(body.queryByTestId('entity-background')).toBeNull()
+    expect(body.queryByText('In this article')).toBeNull()
+    // the header still identifies the entity by both names
+    expect(body.getByRole('heading').textContent).toBe('Example Lab 示例实验室')
+  })
+
+  it('falls back to the Chinese name when there is no English name', async () => {
+    const user = userEvent.setup()
+    const surface = renderEntityCard(
+      { ...article.entities[1], name_en: null, background: null, context_note: null },
+      'Fixture note only.',
+    )
+    await user.click(screen.getByRole('button', { name: surface }))
+    const body = within(screen.getByRole('dialog'))
+    expect(body.getByRole('heading').textContent).toBe('示例实验室')
+    expect(body.getByText('Fixture note only.')).toBeTruthy()
+    expect(body.queryByText('No background available yet.')).toBeNull()
   })
 })
 

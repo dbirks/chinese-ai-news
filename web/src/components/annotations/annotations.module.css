@@ -1,4 +1,4 @@
-/* Annotation reading layer: triggers, context card (popover + sheet), save control, reader toggles.
+/* Annotation reading layer: triggers, context card (anchored popover, desktop + phone), save control, reader toggles.
    Colour, font and spacing come from web/src/styles/tokens.css only — no raw hex here. */
 
 .text {
@@ -57,13 +57,6 @@
 }
 
 /* ── context card shell (ANN-04/06) ────────────────────────────────────── */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: color-mix(in srgb, var(--ink) 25%, transparent);
-}
-
 .card {
   position: absolute;
   z-index: 51;
@@ -82,25 +75,18 @@
   overflow: auto;
 }
 
-/* Phone: bottom sheet, full width, rounded top, taller allowance (NFR-02). */
-.sheet {
-  position: fixed;
-  inset: auto 0 0 0;
-  width: auto;
-  max-height: 70vh;
-  border: 0;
-  border-top: 1px solid var(--rule-strong);
-  border-radius: 12px 12px 0 0;
-  padding: var(--s3) var(--s4) var(--s6);
+/* Phone (NFR-02): the same anchored popover, sized down — never a modal sheet, no backdrop,
+   the article stays scrollable behind it. Width/clamp also computed in JS for placement. */
+.card.cardPhone {
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(50vh, 360px);
+  padding: var(--s3);
 }
 
-.handle {
-  display: block;
-  width: 44px;
-  height: 4px;
-  margin: 0 auto var(--s3);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ink-3) 55%, transparent);
+.card.cardPhone .close {
+  width: 32px;
+  height: 32px;
+  margin: -8px -8px 0 0;
 }
 
 .header {
@@ -124,7 +110,7 @@
   outline-offset: 3px;
 }
 
-.traditional {
+.headAlt {
   font-size: 0.7em;
   font-weight: 400;
   color: var(--muted);
@@ -247,10 +233,21 @@
   color: var(--ink-2);
 }
 
-.entityAlt {
+/* Entity background summary (Wikipedia-derived, ANN-04). */
+.bgText {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
+  color: var(--ink-2);
+}
+
+.bgMeta {
+  margin: var(--s2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.empty {
+  margin: 0;
   color: var(--muted);
 }
 
