@@ -63,8 +63,14 @@ def _mentions(revision_id: str, limit: int) -> list[dict[str, Any]]:
             WHERE ae.revision_id = %s AND ae.entity_id IS NULL AND NOT ae.well_known AND ae.role <> 'author'
         """, (list(PROFILE_KINDS), revision_id)).fetchall()
     mentions = [dict(r) for r in rows]
-    mentions.sort(key=lambda m: (m["kind"] != "person", _ROLE_ORDER.get(m["role"], 9), m["id"]))
-    return mentions[:limit]
+    # Listed household names are marked on every mention (cheap, no lookup), before the per-article cap.
+    listed = [m for m in mentions if is_well_known(m["surface"], m.get("name_en"))]
+    if listed:
+        with db.conn() as c:
+            c.execute("UPDATE article_entities SET well_known = true WHERE id = ANY(%s)", ([m["id"] for m in listed],))
+    rest = [m for m in mentions if m not in listed]
+    rest.sort(key=lambda m: (m["kind"] != "person", _ROLE_ORDER.get(m["role"], 9), m["id"]))
+    return listed + rest[:limit]
 
 
 def _sources(mention: dict[str, Any], title: str) -> tuple[wikipedia.Page | None, list[websearch.Result]]:
@@ -141,9 +147,7 @@ def handle(job: queue.Job) -> dict:
     attached = well_known = 0
     for mention in _mentions(str(revision_id), int(_cfg().get("max_per_article", 8))):
         if is_well_known(mention["surface"], mention.get("name_en")):
-            with db.conn() as c:
-                c.execute("UPDATE article_entities SET well_known = true WHERE id = %s", (mention["id"],))
-            well_known += 1
+            well_known += 1  # already marked in _mentions
             continue
         page, results = _sources(mention, title)
         if not page and not results:
@@ -189,9 +193,15 @@ def handle(job: queue.Job) -> dict:
                           (entity_id, kind, mention["surface"], name_en, Jsonb({"background": background})))
             c.execute("UPDATE article_entities SET entity_id = %s, name_en = COALESCE(name_en, %s) "
                       "WHERE id = %s AND entity_id IS NULL", (entity_id, name_en, mention["id"]))
+            # Every spelling the article layers may use: as written, the summary's English, the model's English,
+            # and annotate's pinyin guess for Chinese person names ("Lin Fali" vs the model's "Fa-Li Lin").
+            from cain.pipeline.annotate import pinyin_person_name
+
+            spellings = sorted({x for x in (mention["surface"], mention.get("name_en"), name_en,
+                                            pinyin_person_name(mention)) if x})
             c.execute("UPDATE annotation_occurrences SET entity_id = %s WHERE revision_id = %s AND entity_id IS NULL "
-                      "AND kind IN ('person', 'organization') AND surface IN (%s, %s)",
-                      (entity_id, revision_id, mention["surface"], name_en or mention["surface"]))
+                      "AND kind IN ('person', 'organization') AND surface = ANY(%s)",
+                      (entity_id, revision_id, spellings))
         _underline(str(revision_id), str(article_id), mention, entity_id, name_en)
         attached += 1
     if attached or well_known:

@@ -131,3 +131,16 @@ def test_no_search_configured_means_no_web_lookup(pipe, client, fake, search, mo
     title = "示例云公司高管示例人物乙谈示例模型"
     _publish(pipe, fake, "off", title, [{"surface": PERSON, "kind": "person", "role": "quoted"}])
     assert not rows("SELECT id FROM processing_runs WHERE stage = 'profile_entities'")
+
+
+def test_listed_names_lose_the_underline_even_past_the_per_article_cap(pipe, client, fake, search, monkeypatch):
+    from cain.pipeline import profile_entities
+
+    cfg = dict(profile_entities._cfg(), max_per_article=1)
+    monkeypatch.setattr(profile_entities, "_cfg", lambda: cfg)
+    search([MATCH])
+    title = "示例云公司高管示例人物乙谈 Anthropic"
+    _publish(pipe, fake, "cap", title, [{"surface": PERSON, "kind": "person", "role": "quoted"},
+                                         {"surface": "Anthropic", "kind": "organization", "role": "mentioned"}])
+    assert scalar("SELECT count(*) FROM article_entities WHERE surface = 'Anthropic' AND well_known") == 1
+    assert not _cards(doc_for(client, title), "Anthropic")
