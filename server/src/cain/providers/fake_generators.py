@@ -18,11 +18,15 @@ from typing import Any
 from cain.pipeline.schemas import (
     AnnotateOutput,
     EntityProfileOutput,
+    GlossaryCategoryOutput,
+    GlossaryCharsOutput,
     ReviewOutput,
     ScreenOutput,
     StructuredSummary,
+    TitleGlossOutput,
     TranslationOutput,
     TrendSynthesisOutput,
+    VoiceQuoteOutput,
 )
 from cain.providers import router
 
@@ -251,6 +255,12 @@ _GENERATORS: dict[str, Any] = {
     EntityProfileOutput.__name__: lambda user, rng: {"same_entity": "unsure", "summary_en": "", "name_en": None,
                                                     "familiarity": "niche", "source_ids": []},
     TrendSynthesisOutput.__name__: trend_output,
+    # D-033 stages: deliberately empty/neutral; tests script real answers.
+    TitleGlossOutput.__name__: lambda user, rng: {"words": [{"zh": "示例", "pinyin": "shìlì", "en": "sample"}]},
+    VoiceQuoteOutput.__name__: lambda user, rng: {"quote": "", "author_role": None},
+    GlossaryCharsOutput.__name__: lambda user, rng: {
+        "characters": [{"char": "示", "pinyin": "shì", "english": "to show", "words": []}], "note": None},
+    GlossaryCategoryOutput.__name__: lambda user, rng: {"category": "technical"},
 }
 
 

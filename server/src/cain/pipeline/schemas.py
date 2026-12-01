@@ -195,3 +195,46 @@ class EntityProfileOutput(BaseModel):
     familiarity: Literal["household", "niche"] = "niche"
     # v3: which numbered sources (w = the Wikipedia page, r1… = web results) the intro relies on.
     source_ids: list[str] = Field(default_factory=list, max_length=6)
+
+
+# ─────────────── D-033 stages ───────────────
+
+class TitleWordOut(BaseModel):
+    zh: str = Field(min_length=1, max_length=40)
+    pinyin: str | None = Field(default=None, max_length=80)
+    en: str | None = Field(default=None, max_length=80)
+
+
+class TitleGlossOutput(BaseModel):
+    """title_gloss: the Chinese title as consecutive tokens (joined they must spell the title exactly)."""
+    words: list[TitleWordOut] = Field(min_length=1, max_length=60)
+
+
+class VoiceQuoteOutput(BaseModel):
+    """voice_quote: one sentence copied verbatim from the English translation, and the author's role as the
+    article itself states it (null when the article does not say)."""
+    quote: str = Field(default="", max_length=300)
+    author_role: str | None = Field(default=None, max_length=80)
+
+
+class CharacterWordOut(BaseModel):
+    zh: str = Field(min_length=1, max_length=8)
+    en: str = Field(min_length=1, max_length=40)
+
+
+class CharacterOut(BaseModel):
+    char: str = Field(min_length=1, max_length=1)
+    pinyin: str = Field(min_length=1, max_length=12)
+    english: str = Field(min_length=1, max_length=80)
+    words: list[CharacterWordOut] = Field(default_factory=list, max_length=3)
+
+
+class GlossaryCharsOutput(BaseModel):
+    """glossary_chars: one item per character of the entry, in order, and a one-sentence note on how they combine."""
+    characters: list[CharacterOut] = Field(min_length=1, max_length=8)
+    note: str | None = Field(default=None, max_length=240)
+
+
+class GlossaryCategoryOutput(BaseModel):
+    """glossary_category (D-033 one-off): the reader-facing category for one entry."""
+    category: Literal["technical", "industry", "policy", "culture"]

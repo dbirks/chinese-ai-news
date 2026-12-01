@@ -19,6 +19,11 @@ annotate = "flash"
 entity = "flash"
 entity_profile = "flash"
 trend_synthesis = "flash"
+# D-033 stages
+title_gloss = "flash"
+voice_quote = "flash"
+glossary_chars = "flash"
+glossary_category = "flash"
 
 [outage_fallback]
 # While a model is offline on the Collective ("not currently available"), its calls go to this alias instead of
@@ -161,3 +166,7 @@ review_chunk_chars = 1800  # smaller than translation chunks: long reviews retur
 [prompts]
 summarize = 3
 entity_profile = 3
+title_gloss = 1
+voice_quote = 1
+glossary_chars = 1
+glossary_category = 1
