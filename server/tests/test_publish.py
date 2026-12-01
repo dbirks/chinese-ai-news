@@ -280,13 +280,16 @@ def add_glossary(simplified="内卷", *, pinyin="nèijuǎn", english="involution
 
 
 def _add_entity_to(c, rev_id: str, surface: str, *, kind="person", name_en=None, name_zh=None,
-                   roles=None, status="approved", resolve=True):
+                   roles=None, status="approved", resolve=True, background=None):
     entity_id = None
     if resolve:
         entity_id = new_id("ent")
+        profile: dict[str, Any] = {"roles": list(roles or [])}
+        if background:
+            profile["background"] = background
         c.execute(
             "INSERT INTO entities (id, kind, name_en, name_zh, profile, status) VALUES (%s, %s, %s, %s, %s, %s)",
-            (entity_id, kind, name_en, name_zh, Jsonb({"roles": list(roles or [])}), status),
+            (entity_id, kind, name_en, name_zh, Jsonb(profile), status),
         )
     c.execute(
         "INSERT INTO article_entities (id, revision_id, entity_id, surface, role, context_note) "
@@ -952,12 +955,20 @@ def test_projected_document_is_a_valid_articleview_and_serves_the_api():
     entry_id, sense_id = add_glossary(simplified="注意力缓存")
     add_annotation(rev, artifact_type="translation", artifact_id=trn, segment_id="s1",
                    text=SEG_EN[1], surface="inference cost", glossary_id=entry_id, sense_id=sense_id)
-    add_annotation(rev, artifact_type="summary", artifact_id=sum_id, segment_id="c0",
-                   text=CLAIM_TEXT, surface="Example Lab", kind="organization")
     with db.conn() as c:
+        # D-034: an underlined organization needs a profiled background, not just a mention.
+        lab = _add_entity_to(c, rev, "示例实验室", kind="organization", name_en="Example Lab",
+                             name_zh="示例实验室",
+                             background={"text_en": "Example Lab is a fictional sample laboratory that "
+                                                     "publishes synthetic reports.",
+                                         "source_title": "Example Lab (sample page)",
+                                         "source_url": "https://example.org/about",
+                                         "source_lang": "en", "summarized_by": "collective/model-profile"})
         _add_entity_to(c, rev, "林一", kind="person", name_en="Lin Yi", name_zh="林一",
                        roles=[{"role": "研究负责人", "org": "Example Lab", "as_of": "2026-11-01",
                                "source_url": "https://example.org/about"}])
+    add_annotation(rev, artifact_type="summary", artifact_id=sum_id, segment_id="c0",
+                   text=CLAIM_TEXT, surface="Example Lab", kind="organization", entity_id=lab)
     snapshot.publish(art)
     doc = current_doc(art)["doc"]
 
@@ -968,6 +979,8 @@ def test_projected_document_is_a_valid_articleview_and_serves_the_api():
     assert view.provenance.translation.review.reviewer == MODEL_B
     assert {a.layer for a in view.annotations} == {"en", "summary"}  # §8 layer names
     assert view.entities[0].roles[0].org == "Example Lab"
+    # D-034: the card says how the Chinese name is said, tone marks included.
+    assert next(c for c in view.entities if c.name_zh == "林一").name_pinyin == "Lín Yī"
     # nothing outside the §8 shape is stored
     assert set(doc) == set(schemas.ArticleView.model_fields)
     assert {a["sense_id"] for a in doc["annotations"]} == {sense_id, None}

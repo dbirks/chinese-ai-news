@@ -69,11 +69,11 @@ def test_same_person_page_attaches_a_cited_background(pipe, client, fake, wiki):
 
 
 def test_unsure_or_disambiguation_never_attaches(pipe, client, fake, wiki):
+    """D-034: no background means no underline — an unsure name is not worth a dead tap."""
     wiki("zh", NAME, _wiki_html(NAME, WIKI_TEXT))
     fake.script["EntityProfileOutput"] = [{"same_entity": "unsure", "summary_en": "", "name_en": None}]
     _publish(pipe, fake, "unsure", TITLE)
-    cards = _person_cards(doc_for(client, TITLE))
-    assert cards and all(not (c["entity"] or {}).get("background") for c in cards)
+    assert _person_cards(doc_for(client, TITLE)) == []
     assert scalar("SELECT count(*) FROM entities") == 0
 
 

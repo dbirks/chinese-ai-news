@@ -55,6 +55,9 @@ _TOPIC_MAP = {
     "policy": ("监管", "監管", "政策"),
 }
 
+#: D-034 (owner: "the TL;DR lists many reflexive caveats"): the fake model mirrors the v4 prompt.
+_MAX_CAVEATS = 2
+
 
 def _segments(user: str) -> list[tuple[str, str, str]]:
     """[(short_id, kind, text)] for every segment line in the prompt."""
@@ -191,7 +194,7 @@ def summary_output(user: str, rng: random.Random) -> dict[str, Any]:
             claim = _claim_for(sid, text)
             tldr.append(claim)  # keep every substantive segment: bullets cap at 6 anyway
             tldr = tldr[:5]
-            if _has(text, _CAVEAT) and len(caveats) < 6:
+            if _has(text, _CAVEAT) and len(caveats) < _MAX_CAVEATS:
                 caveats.append(f"Stated caveat in {sid} (sample).")
             sp = _SPEAKER.search(text)
             if sp and len(entities) < 20:
@@ -242,6 +245,20 @@ def annotate_output(user: str, rng: random.Random) -> dict[str, Any]:
     return {"picks": [], "learning_term_ids": []}
 
 
+#: D-034 step 0: the fake model refuses to write an intro for a name the article itself hides.
+_PSEUDONYM = ("pseudonym", "pseudo-", "alias", "化名", "化名報導", "asked not to be named", "not their real name")
+
+
+def entity_profile_output(user: str, rng: random.Random) -> dict[str, Any]:
+    """Neutral by default (no match); "notable: no" when the article says the name is not a real one."""
+    low = user.lower()
+    if any(marker.lower() in low for marker in _PSEUDONYM):
+        return {"same_entity": "unsure", "summary_en": "", "name_en": None, "familiarity": "niche",
+                "source_ids": [], "notable": "no", "notable_reason": "Sample: quoted under a pseudonym."}
+    return {"same_entity": "unsure", "summary_en": "", "name_en": None, "familiarity": "niche",
+            "source_ids": [], "notable": "yes", "notable_reason": None}
+
+
 def trend_output(user: str, rng: random.Random) -> dict[str, Any]:
     return {"title_en": "Sample trend", "title_zh": "示例话题", "synthesis": "Sample synthesis text."}
 
@@ -252,8 +269,7 @@ _GENERATORS: dict[str, Any] = {
     ReviewOutput.__name__: review_output,
     TranslationOutput.__name__: translation_output,
     AnnotateOutput.__name__: annotate_output,
-    EntityProfileOutput.__name__: lambda user, rng: {"same_entity": "unsure", "summary_en": "", "name_en": None,
-                                                    "familiarity": "niche", "source_ids": []},
+    EntityProfileOutput.__name__: entity_profile_output,
     TrendSynthesisOutput.__name__: trend_output,
     # D-033 stages: deliberately empty/neutral; tests script real answers.
     TitleGlossOutput.__name__: lambda user, rng: {"words": [{"zh": "示例", "pinyin": "shìlì", "en": "sample"}]},

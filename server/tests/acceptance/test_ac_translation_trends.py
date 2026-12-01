@@ -120,7 +120,7 @@ def trend_sources(pipe, fake):
                     source_type='lab' if i == 7 else 'independent_blog', items=[
                         {'slug': 'one', 'title': f'示例报道：{subject}', 'paragraphs': paragraphs,
                          'date': rfc822(datetime.now(UTC))}])
-    for i, topic in enumerate(('实验数据', '工程限制')):
+    for i, topic in enumerate(('实验数据', '工程限制', '样本设备')):  # three independent items: D-034 floor
         pipe.source(f'rumor_{i}', items=[{'slug': 'one', 'title': f'示例传闻：{topic}',
                     'paragraphs': [f'示例传闻涉及{topic}，这个合成讨论没有经过独立确认。' * 5],
                     'date': rfc822(datetime.now(UTC))}])

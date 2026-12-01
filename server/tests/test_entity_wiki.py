@@ -10,7 +10,7 @@ def test_summary_name_and_prompt():
         "entities": [{"surface": "示例人物", "kind": "person", "name_en": "A" * 90}],
     })
     assert summary.entities[0].name_en == "A" * 80
-    assert load("summarize").version == 3
+    assert load("summarize").version == 4  # D-034 pins summarize.v4 (fewer caveats)
 
 
 def test_reading_names_avoid_terms_and_match_word_boundaries():

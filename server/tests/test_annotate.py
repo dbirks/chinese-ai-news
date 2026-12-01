@@ -265,7 +265,8 @@ def test_first_occurrence_is_normal_repeats_are_learning_only(fake):
     xiancun = add_glossary("显存", [("Video memory; VRAM", "sns_vram")])
     art, rev = add_article(segments={1: seg})
     add_summary(rev, claims=[claim(TLDR_TEXT)])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili)], "learning_term_ids": [xiancun["id"]]}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili, sense="sns_inf")],
+                                      "learning_term_ids": [xiancun["id"]]}]
 
     annotate.handle(job(art, rev))
     occs = valid(rev, artifact_type="source_segment")
@@ -289,7 +290,7 @@ def test_surrogate_pair_text_keeps_code_point_offsets(fake):
     seg = "𠮷田说，行业越来越内卷。"
     art, rev = add_article(segments={1: seg})
     add_summary(rev, claims=[claim(TLDR_TEXT)])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural")], "learning_term_ids": []}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural", sense="sns_nj")], "learning_term_ids": []}]
 
     annotate.handle(job(art, rev))
     occ = next(o for o in valid(rev, artifact_type="source_segment") if o["surface"] == "内卷")
@@ -355,7 +356,7 @@ def test_code_segments_are_never_annotated(fake):
     neijuan = add_glossary("内卷", [("Involution", "sns_nj")], category="cultural")
     art, rev = add_article(segments={1: ("code", "内卷 = involution  # 内卷"), 2: "正文里的内卷值得注释。"})
     add_summary(rev, claims=[claim(TLDR_TEXT)])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural")], "learning_term_ids": []}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural", sense="sns_nj")], "learning_term_ids": []}]
 
     annotate.handle(job(art, rev))
     occs = [o for o in valid(rev, artifact_type="source_segment") if o["surface"] == "内卷"]
@@ -394,7 +395,7 @@ def test_translation_layer_anchors_only_on_a_real_gloss_match(fake):
         {"id": "t1", "source_segment_ids": ["s1"], "text": "Inference cost stays high."},
         {"id": "t2", "source_segment_ids": ["s2"], "text": "The team discussed something else entirely."},
     ])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili)], "learning_term_ids": []}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili, sense="sns_inf")], "learning_term_ids": []}]
 
     out = annotate.handle(job(art, rev))
     occs = valid(rev, artifact_type="translation")
@@ -415,7 +416,7 @@ def test_translation_layer_skips_acronym_glosses_and_respects_word_bounds(fake):
         {"id": "t1", "source_segment_ids": ["s1"], "text": "The video memory is short, so we quantize."},
         {"id": "t2", "source_segment_ids": ["s2"], "text": "VRAM is completely full."},
     ])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(xiancun)], "learning_term_ids": []}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(xiancun, sense="sns_vram")], "learning_term_ids": []}]
 
     annotate.handle(job(art, rev))
     occs = valid(rev, artifact_type="translation")
@@ -447,6 +448,31 @@ def test_person_names_are_annotated_in_the_summary(fake):
     claims = [TLDR_TEXT, TLDR_TEXT_2]
     assert claims[int(occ["segment_id"][1:])][occ["start_cp"]:occ["end_cp"]] == occ["surface"]
     assert out["annotations_summary"] == 1
+
+
+def test_uncertain_and_empty_note_picks_are_never_anchored(fake):
+    """D-034: a hedged pick or a name with no note is dropped before anything is stored.
+
+    The prompt asks the model for certainty (annotate.v2); the code does not trust it — an
+    occurrence is what makes a word tappable, and a tap must open something.
+    """
+    tuili = add_glossary("推理", [("Inference", "sns_inf")])
+    art, rev = add_article(segments={1: "李明说，示例模型还需要更多显存，推理成本也高。"})
+    add_summary(rev, claims=[claim(TLDR_TEXT), claim(TLDR_TEXT_2, speaker="李明")],
+                entities=[{"surface": "李明", "kind": "person", "role": "quoted"}])
+    fake.script["AnnotateOutput"] = [{"picks": [
+        {"kind": "person", "glossary_entry_id": None, "sense_id": None, "surface": "李明",
+         "contextual_note": None, "uncertain": False},                     # no note → no underline
+        {"kind": "person", "glossary_entry_id": None, "sense_id": None, "surface": "李明",
+         "contextual_note": "Maybe the sample speaker.", "uncertain": True},  # hedged → no underline
+        pick(tuili, sense="sns_inf", uncertain=True),                       # hedged term → no card
+    ], "learning_term_ids": []}]
+
+    out = annotate.handle(job(art, rev))
+    assert out["annotations"] == 0 or all(
+        o["learning_only"] for o in valid(rev)), "only learning-mode highlights survive"
+    assert [o for o in valid(rev) if not o["learning_only"]] == []
+    assert all(not o["uncertain"] for o in valid(rev)), "no uncertain row is stored at all"
 
 
 def test_no_passing_summary_publishes_without_annotations(fake):
@@ -585,13 +611,13 @@ def test_rerun_invalidates_previous_occurrences(fake):
     neijuan = add_glossary("内卷", [("Involution", "sns_nj")], category="cultural")
     art, rev = add_article(segments={1: SEG_MAIN})
     add_summary(rev, claims=[claim(TLDR_TEXT)])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili)], "learning_term_ids": []}]
+    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili, sense="sns_inf")], "learning_term_ids": []}]
     first = annotate.handle(job(art, rev))
     first_valid = valid(rev)
     assert first["annotations_normal"] == 1
     assert all(o["valid"] for o in first_valid)
 
-    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural")],
+    fake.script["AnnotateOutput"] = [{"picks": [pick(neijuan, kind="cultural", sense="sns_nj")],
                                       "learning_term_ids": []}]
     annotate.handle(job(art, rev))
     still_valid = valid(rev)
@@ -622,7 +648,8 @@ def test_public_document_carries_the_annotations(fake):
     add_summary(rev, claims=[claim(TLDR_TEXT)])
     add_translation(rev, segments=[{"id": "t1", "source_segment_ids": ["s1"],
                                     "text": "Engineers say involution and inference costs stay high."}])
-    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili), pick(neijuan, kind="cultural")],
+    fake.script["AnnotateOutput"] = [{"picks": [pick(tuili, sense="sns_inf"),
+                                      pick(neijuan, kind="cultural", sense="sns_nj")],
                                       "learning_term_ids": []}]
     annotate.handle(job(art, rev))
     result = snapshot.publish(art, actor="test")

@@ -143,7 +143,7 @@ sources:
     region: null
     source_type: journalism
     topics: [censorship, policy, technology_culture]
-    section_hint: voices
+    section_hint: industry_society  # D-034: Voices is personal blogs only
     adapter: rss
     adapter_config:
       feed_url: https://chinadigitaltimes.net/chinese/feed
@@ -193,7 +193,7 @@ sources:
     affiliation: "Shenzhen Shaomai Network Technology Co., Ltd."
     affiliation_evidence: "Footer: '© 2013-2026 深圳市烧麦网络科技有限公司'."
     topics: [technology_culture, developer_tools, agents]
-    section_hint: voices
+    section_hint: industry_society  # D-034: Voices is personal blogs only
     adapter: rss
     adapter_config:
       feed_url: https://sspai.com/feed

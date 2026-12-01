@@ -22,7 +22,10 @@ Flow:
    set is the only valid one, and no duplicate valid rows appear.
 
 Person context is never a biography: the note is whatever the article said about them, stored with
-reduced confidence and flagged uncertain when the model was not sure (ENT-04, ANN-05).
+reduced confidence and flagged uncertain when the model was not sure (ENT-04, ANN-05). D-034 then
+throws that hedge away: an uncertain pick, or a name with no note, anchors nothing at all — a word
+the reader can tap must open a card with something in it (and the publish projection drops such
+rows from documents that were stored before the rule).
 """
 from __future__ import annotations
 
@@ -163,6 +166,26 @@ def _reading_names(revision_id: str, mentions: list[dict[str, Any]], texts: dict
     return rows
 
 
+def _useful_picks(picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """D-034: a pick must offer the reader something, or it is dropped before anything is stored.
+
+    The annotate prompt asks for certainty and a note; the code does not trust that (ANN-07): a
+    hedged pick (``uncertain``) or a person/organization without a contextual note would open a card
+    that says "no context is available", which is worse than no underline at all. A glossary pick
+    may go without a note when it carries a sense — the dictionary card is the content there.
+    """
+    out: list[dict[str, Any]] = []
+    for pick in picks:
+        if pick.get("uncertain"):
+            continue
+        note = pick.get("contextual_note")
+        has_note = isinstance(note, str) and note.strip()
+        if not has_note and not (pick.get("glossary_entry_id") and pick.get("sense_id")):
+            continue
+        out.append(pick)
+    return out
+
+
 def _picks_by_surface(picks: Any) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for pick in picks or []:
@@ -270,25 +293,30 @@ def handle(job: queue.Job) -> dict[str, Any]:
             article_id=article_id, revision_id=str(revision_id), input_artifact_ids=artifacts,
         )
     picks = [p.model_dump() for p in out.picks]
+    # D-034: an uncertain or empty-note pick would open an empty card, so nothing is anchored from it
+    # (the mention itself still records what the article said — AC-15 is about the data, not the underline).
+    useful_picks = _useful_picks(picks)
     learning_ids = [str(i) for i in out.learning_term_ids if i]
 
     glossary_rows = annotator.select(
-        cands, picks, max_normal, info=info, texts=texts, learning_ids=learning_ids,
+        cands, useful_picks, max_normal, info=info, texts=texts, learning_ids=learning_ids,
         max_learning=max_learning,
     )
     translation_rows = annotator.translation_layer(
         [r for r in glossary_rows if not r["learning_only"]], translation, info
     )
-    picks_by_surface = _picks_by_surface(picks)
+    picks_by_surface = _picks_by_surface(useful_picks)
 
     with db.conn() as c:
         mentions = entity_resolve.record_mentions(
             c, str(revision_id), data.get("entities") or [], picks
         )
+        # D-034: a name the model hedged about is never underlined, only stored.
+        name_mentions = [m for m in mentions if not m.get("uncertain")]
         summary_rows = annotator.summary_layer(
-            str(summary_id), claims, _name_targets(mentions, picks_by_surface, str(revision_id))
+            str(summary_id), claims, _name_targets(name_mentions, picks_by_surface, str(revision_id))
         )
-        reading_rows = _reading_names(str(revision_id), mentions, texts, translation,
+        reading_rows = _reading_names(str(revision_id), name_mentions, texts, translation,
                                       [*glossary_rows, *translation_rows])
         # Idempotent re-run: yesterday's spans become history, never a second valid set.
         invalidated = c.execute(

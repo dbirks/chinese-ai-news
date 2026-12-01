@@ -31,16 +31,20 @@ __all__ = [
     "ENTITY_KINDS",
     "EVENT_MODALITIES",
     "PRIMARY_RELATIONSHIPS",
+    "RELEASE_ENTITY_KINDS",
     "assign",
     "assign_detailed",
     "entity_keys",
     "fetch_evidence",
     "normalize_subject",
+    "single_release_only",
     "syndicated_article_ids",
 ]
 
 #: entity kinds that participate in clustering (people are deliberately excluded)
 ENTITY_KINDS = ("model", "organization", "project")
+#: of those, the kinds that name a *product release* (an organization names a lab, not a launch)
+RELEASE_ENTITY_KINDS = ("model", "project")
 #: modalities that may establish that something actually happened (hypothetical may not)
 EVENT_MODALITIES = ("reported", "announced")
 #: relationships that make a lab's own post a primary announcement
@@ -105,6 +109,42 @@ def event_subject_keys(data: dict[str, Any] | None) -> list[tuple[str, str]]:
 
 def topics_of(data: dict[str, Any] | None) -> list[str]:
     return [str(t).strip().lower() for t in (data or {}).get("topics") or [] if str(t).strip()]
+
+
+def _release_keys(row: dict[str, Any]) -> set[str]:
+    """The model/project entity keys one evidence article names (organisations do not count)."""
+    return {k for k in row.get("entity_keys") or [] if k.partition(":")[0] in RELEASE_ENTITY_KINDS}
+
+
+def _topics(row: dict[str, Any]) -> set[str]:
+    return {str(t).strip().lower() for t in row.get("topics") or [] if str(t).strip()}
+
+
+def single_release_only(rows: list[dict[str, Any]]) -> bool:
+    """True when a window's articles share nothing but one named product release (D-034).
+
+    The trending rail is meant for *themes*; a single launch repeated by several sources belongs in
+    its section column. Rule chosen: drop the cluster only when **every** article in the window
+    names one and the same model/product entity (exactly one shared ``model:``/``project:`` key)
+    **and** the articles share no topic tag at all. The shared topic is the theme signal — sources
+    that all tag ``open_weights``, ``inference`` or ``research`` are converging on a subject, not
+    merely reposting a release, so such a cluster stays. A cluster whose members name no product
+    entity (coverage of an un-named development, discussion threads) is kept too: it cannot be
+    shown to be one launch, and dropping it would hide real themes. Volume alone never rescues a
+    cluster: syndicated copies are already excluded from ``members`` and the two-source floor in
+    :func:`cain.trends.score.qualifies` removes the lone lab post with its copies.
+    """
+    rows = [row for row in rows if row]
+    if len(rows) < 2:
+        return False  # nothing to compare; the thresholds decide these
+    shared_entities = _release_keys(rows[0])
+    shared_topics = _topics(rows[0])
+    for row in rows[1:]:
+        shared_entities &= _release_keys(row)
+        shared_topics &= _topics(row)
+        if not shared_entities:
+            return False
+    return len(shared_entities) == 1 and not shared_topics
 
 
 def has_event_candidate(data: dict[str, Any] | None) -> bool:

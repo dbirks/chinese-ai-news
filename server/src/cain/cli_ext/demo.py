@@ -62,6 +62,24 @@ _TOPICS = [
         "文章比较了几种蒸馏和微调方案在示例任务上的成本，并给出了失败案例。",
         "作者提醒，这些经验来自一个示例项目，换一个领域结果可能完全不同。",
     ]),
+    # D-034: a trend needs two sources and three articles. These three sample pieces (split across both
+    # publishable demo sources by the alternating assignment below) open with the same sample
+    # announcement, so the demo corpus carries one honest multi-source theme for the trends rail.
+    ("示例：共享评测集的首周反馈", [
+        "示例评测联盟发布：共享中文长文本评测集已经开放下载，首周有多家示例团队提交了结果。",
+        "作者认为共享评测集能减少各家自建榜单的重复劳动，但样本规模仍然偏小。",
+        "文章列出了几个示例团队的初步分数，并说明这些数字只用于演示。",
+    ]),
+    ("示例：实验室如何使用共享评测集", [
+        "示例评测联盟发布：共享中文长文本评测集已经开放下载，示例实验室当天就跑完了全部任务。",
+        "实验室工程师说，长文本任务暴露了检索和摘要两类模型的不同弱点。",
+        "他们计划把内部评测逐步迁移到这套示例评测集上。",
+    ]),
+    ("示例：独立开发者眼中的共享评测集", [
+        "示例评测联盟发布：共享中文长文本评测集已经开放下载，一位示例独立开发者第一时间做了复现。",
+        "他认为评测集的许可写得清楚，小团队也能放心使用。",
+        "文末他提醒，评测分数只是参考，真实任务仍需自己测试。",
+    ]),
 ]
 
 

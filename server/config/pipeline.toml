@@ -134,12 +134,25 @@ evidence = 0.10
 freshness = 0.05
 # Front page: stored scores are halved every N hours of age (top pick and the four columns).
 home_half_life_hours = 24
+# D-034: the front-page lead is the day's AI *development* story, not whichever score is highest.
+# A story is top-pick eligible when it carries at least one top_pick_topic (whatever its column),
+# or when it has no topic tags at all and sits in one of top_pick_sections. A story whose topics are
+# only policy/regulation/society stays in its column and is never the lead; Voices never leads.
+top_pick_sections = ["models_research", "open_source", "industry_society"]
+# The screen.v2 topic vocabulary that means AI development (model releases, research, training,
+# inference, agents, open source, chips/compute). safety/business/policy/labor/culture are absent
+# on purpose: a story tagged only with those is not a development lead.
+top_pick_topics = ["model_releases", "open_weights", "training", "inference", "hardware_compute",
+                   "agents", "benchmarks", "research", "developer_tools"]
 
 [trends]
-algorithm_version = "trend-1"
+algorithm_version = "trend-2"  # D-034: theme floors (2 sources / 3 articles) + single-release drop
 windows_hours = [6, 24, 72, 168]
 default_window_hours = 72
 min_independent_sources = 2
+# D-034: a trend is a theme developing across several articles, not one product launch: a cluster
+# also needs this many articles in the window (syndicated copies count as mentions/articles).
+min_articles = 3
 weights = { I = 0.30, B = 0.25, M = 0.20, F = 0.15, E = 0.10 }
 max_items = 8
 
@@ -164,8 +177,10 @@ chunk_chars = 3500
 review_chunk_chars = 1800  # smaller than translation chunks: long reviews returned empty content
 
 [prompts]
-summarize = 3
-entity_profile = 3
+summarize = 4
+entity_profile = 4
+annotate = 2
+trend_synthesis = 2
 title_gloss = 1
 voice_quote = 1
 glossary_chars = 1

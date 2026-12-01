@@ -26,6 +26,32 @@ SECTION_NAMES = {
 LIMIT_DEFAULT = 30
 LIMIT_MAX = 50
 
+# D-034: Voices is personal writing. Membership needs both halves:
+#   * the *source* is a personal blog (`sources.source_type`; joined live, not the copy the publish
+#     step wrote into public_doc), and
+#   * the piece is personal writing — filed under the voices section, or an opinion/interview form.
+# So an outlet's opinion column stays in Industry & society, and a blog's plain news item stays in
+# its own section too: the Voices page previews personal writing, the news columns keep the news.
+VOICE_SOURCE_TYPE = "independent_blog"
+
+
+def _voices_clause(negate: bool = False) -> tuple[str, list[Any]]:
+    """WHERE fragment selecting (or excluding) the Voices set; use with the ``src`` join."""
+    personal_writing = ("(s.public_doc->>'section' = 'voices' OR s.public_doc->'forms' ? 'opinion' "
+                        "OR s.public_doc->'forms' ? 'interview')")
+    inner = f"src.source_type = %s AND {personal_writing}"
+    return (f" AND NOT ({inner})" if negate else f" AND {inner}", [VOICE_SOURCE_TYPE])
+
+
+# Front-page lead (D-034): the day's AI-development story. A doc "carries a development topic" when
+# any of its topic tags is in [ranking].top_pick_topics; its topic list is read defensively because
+# older snapshots may hold anything in that key.
+_TOPICS_JSON = ("CASE WHEN jsonb_typeof(s.public_doc->'topics') = 'array' "
+                "THEN s.public_doc->'topics' ELSE '[]'::jsonb END")
+_HAS_TOPIC_N = (f"(SELECT count(*) FROM jsonb_array_elements_text({_TOPICS_JSON}) AS tp(v) "
+                f"WHERE tp.v = ANY(%s)) > 0")
+_NO_TOPICS = f"jsonb_array_length({_TOPICS_JSON}) = 0"
+
 # FROM/WHERE shared by every current-content query.
 _CURRENT_FROM = """
     FROM publication_snapshots s
@@ -106,7 +132,12 @@ def _filter_clause(*, form: str | None, topic: str | None, source: str | None,
     if source:
         sql += " AND src.id = %s"
         params.append(source)
-    if section:
+    if section == "voices":
+        # D-034: personal blogs only (OPN-01 narrowed by source, see _voices_clause).
+        clause, clause_params = _voices_clause()
+        sql += clause
+        params += clause_params
+    elif section:
         sql += " AND s.public_doc->>'section' = %s"
         params.append(section)
     return sql, params
@@ -151,10 +182,14 @@ def latest(*, cursor: str | None = None, limit: int | None = None, form: str | N
 def voices(*, cursor: str | None = None, limit: int | None = None, form: str | None = None,
            topic: str | None = None, source: str | None = None,
            section: str | None = None) -> schemas.Page[schemas.StoryCard]:
-    """forms ∋ opinion|interview OR section=voices, ordered by recency."""
+    """Personal writing from personal-blog sources only (D-034), ordered by recency.
+
+    Before D-034 this was "any opinion/interview piece, or the voices section", so a newsroom's
+    opinion column read as a Voice; now the source has to be an ``independent_blog`` as well.
+    """
+    clause, clause_params = _voices_clause()
     return latest(cursor=cursor, limit=limit, form=form, topic=topic, source=source, section=section,
-                  extra_where=(" AND ((s.public_doc->'forms' ? 'opinion' OR s.public_doc->'forms' ? "
-                               "'interview') OR s.public_doc->>'section' = 'voices')"))
+                  extra_where=clause, extra_params=clause_params)
 
 
 def ranked(*, cursor: str | None = None, limit: int | None = None, form: str | None = None,
@@ -294,19 +329,64 @@ def trend_by_id(snapshot_id: str) -> schemas.TrendBlock | None:
 
 # ─────────────── home ───────────────
 
+def _ranking_cfg() -> dict[str, Any]:
+    return pipeline_config().get("ranking") or {}
+
+
+def _top_pick_sections() -> list[str]:
+    """``[ranking].top_pick_sections``: columns an untagged story may still lead from."""
+    return [str(k) for k in (_ranking_cfg().get("top_pick_sections") or []) if str(k).strip()]
+
+
+def _top_pick_topics() -> list[str]:
+    """``[ranking].top_pick_topics``: the screen topic keys that mean AI *development*."""
+    return [str(t).strip().lower() for t in (_ranking_cfg().get("top_pick_topics") or [])
+            if str(t).strip()]
+
+
+def _top_pick_clause() -> tuple[str, list[Any]]:
+    """WHERE fragment for a story that may lead the front page (D-034).
+
+    Eligible: a story that carries at least one development topic in any column, or an untagged
+    story sitting in one of ``top_pick_sections``. A story whose topics are *only* policy /
+    regulation / society is excluded wherever it sits — it keeps its column but never the lead — and
+    no Voice leads either (personal writing is not the day's development story). Empty configuration
+    does not disable the Voices exclusion; it drops the topic/section requirement, i.e. the
+    pre-D-034 rule.
+    """
+    sections, topics = _top_pick_sections(), _top_pick_topics()
+    sql, params = _voices_clause(negate=True)
+    if not sections and not topics:
+        return sql, params
+    arms: list[str] = []
+    if topics:
+        arms.append(_HAS_TOPIC_N)
+        params.append(topics)
+    if sections:
+        # untagged story in a development column: no topics to disqualify it
+        arms.append(f"({_NO_TOPICS} AND s.public_doc->>'section' = ANY(%s))")
+        params.append(sections)
+    return sql + " AND (" + " OR ".join(arms) + ")", params
+
+
 def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, limit: int,
-                 require_summary: bool = False) -> list[dict[str, Any]]:
+                 require_summary: bool = False, top_pick_only: bool = False) -> list[dict[str, Any]]:
     where = f" AND {_SORT_TS} >= now() - make_interval(hours => %s)"
     params: list[Any] = [hours]
     if section == "voices":
-        # Same membership as /voices (OPN-01): opinion/interview pieces from any section, plus the voices section.
-        where += (" AND ((s.public_doc->'forms' ? 'opinion' OR s.public_doc->'forms' ? 'interview')"
-                  " OR s.public_doc->>'section' = 'voices')")
+        # D-034: the Voices column is personal writing from personal blogs, not any outlet's column.
+        clause, clause_params = _voices_clause()
+        where += clause
+        params += clause_params
     elif section:
         where += " AND s.public_doc->>'section' = %s"
         params.append(section)
     if require_summary:
         where += " AND s.public_doc->>'mode' <> 'link_only'"
+    if top_pick_only:
+        clause, clause_params = _top_pick_clause()
+        where += clause
+        params += clause_params
     if exclude_id:
         where += " AND s.public_doc->>'id' <> %s"
         params.append(exclude_id)
@@ -348,17 +428,30 @@ def _featured_word(day: date | None = None) -> schemas.FeaturedWord | None:
                                 article=article, reason=picked.get("reason") or "fallback_reuse")
 
 
+def _top_pick() -> schemas.StoryCard | None:
+    """The front-page lead: an AI-development story if one exists (D-034).
+
+    Ladder, and it is reported honestly when it has to climb: first the best development-eligible
+    story of the last 48 hours, then the same filter over 7 days, and only when nothing qualifies at
+    all the pre-D-034 rule (best decayed story of 48 hours) — so a quiet news day still has a lead
+    instead of an empty masthead, and a policy day no longer puts a policy story on top.
+    """
+    for hours, top_pick_only in ((48, True), (24 * 7, True), (48, False)):
+        rows = _ranked_docs(section=None, hours=hours, exclude_id=None, limit=1,
+                            require_summary=True, top_pick_only=top_pick_only)
+        if rows:
+            return schemas.StoryCard.model_validate(rows[0]["doc"])
+    return None
+
+
 def home() -> schemas.HomeResponse:
-    top_pick = None
-    top_rows = _ranked_docs(section=None, hours=48, exclude_id=None, limit=1, require_summary=True)
-    if top_rows:
-        top_pick = schemas.StoryCard.model_validate(top_rows[0]["doc"])
+    top_pick = _top_pick()
     top_id = top_pick.id if top_pick else None
 
     order = pipeline_config().get("sections", {}).get("order", DEFAULT_SECTION_ORDER) \
         or DEFAULT_SECTION_ORDER
-    # Each story appears in one column only. Voices picks first (an opinion piece filed under another
-    # section belongs in Voices on the front page), then the others in display order.
+    # Each story appears in one column only. Voices picks first (a personal blog's piece belongs in
+    # Voices even when the screener filed it under another section), then the rest in display order.
     shown: set[str] = {top_id} if top_id else set()
     picked: dict[str, list[dict[str, Any]]] = {}
     for key in sorted(order, key=lambda k: k != "voices"):

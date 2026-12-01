@@ -53,7 +53,8 @@ def _repair_summary(d: dict) -> dict:
         claims.append(c)
     d["tldr"] = claims
     d["thesis"] = _clip(d.get("thesis"), 400)
-    d["caveats"] = [_clip(str(x), 400) for x in (d.get("caveats") or [])][:6]
+    # D-034: the reader's TL;DR carries at most two caveats (see summarize.v4 rule 6).
+    d["caveats"] = [c for c in (_clip(str(x), 400) for x in (d.get("caveats") or [])) if c.strip()][:2]
     ents = []
     for e in d.get("entities") or []:
         if not isinstance(e, dict) or e.get("kind") not in _ENTITY_KINDS or not str(e.get("surface") or "").strip():
@@ -130,7 +131,7 @@ class StructuredSummary(BaseModel):
     input_scope: Literal["full_text", "partial_text", "feed_excerpt", "title_only"]
     tldr: list[TldrClaim] = Field(default_factory=list, max_length=6)
     thesis: str | None = Field(default=None, max_length=400)
-    caveats: list[str] = Field(default_factory=list, max_length=6)
+    caveats: list[str] = Field(default_factory=list, max_length=2)
     entities: list[SummaryEntity] = Field(default_factory=list, max_length=20)
     topics: list[str] = Field(default_factory=list, max_length=8)
     event_candidates: list[EventCandidate] = Field(default_factory=list, max_length=6)
@@ -185,6 +186,9 @@ class TrendSynthesisOutput(BaseModel):
     title_en: str = Field(max_length=120)
     title_zh: str | None = Field(default=None, max_length=40)
     synthesis: str = Field(max_length=500)
+    # D-034 (prompt v2): the model may find no theme connecting the articles; the job then drops that
+    # cluster instead of publishing a single release as a "trend". Default True = keep.
+    is_trend: bool = True
 
 
 class EntityProfileOutput(BaseModel):
@@ -195,6 +199,9 @@ class EntityProfileOutput(BaseModel):
     familiarity: Literal["household", "niche"] = "niche"
     # v3: which numbered sources (w = the Wikipedia page, r1… = web results) the intro relies on.
     source_ids: list[str] = Field(default_factory=list, max_length=6)
+    # v4 (D-034): is this a name a reader benefits from knowing? Default "yes" keeps v1–v3 outputs valid.
+    notable: Literal["yes", "no"] = "yes"
+    notable_reason: str | None = Field(default=None, max_length=120)
 
 
 # ─────────────── D-033 stages ───────────────

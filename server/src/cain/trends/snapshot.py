@@ -13,6 +13,12 @@ same failed snapshot is recorded while the public API keeps serving the last pub
 There is no caching of synthesis across snapshots: each window is its own calculation and the
 model call is recorded in ``processing_runs`` with its input hash, so re-running the same window
 twice writes two runs and two equivalent snapshots (no duplicate work is claimed as a cache hit).
+
+D-034 added two honest gates in front of the rail: clusters that are one product launch repeated by
+several sources are dropped before synthesis (:func:`cain.trends.cluster.single_release_only`), and a
+cluster the model answers ``is_trend: false`` to is dropped after it — ranks are numbered over what
+is left, and when nothing is left the snapshot is ``empty``, so the API serves an empty list rather
+than a padded rail.
 """
 from __future__ import annotations
 
@@ -114,10 +120,12 @@ def _heading(state: dict[str, Any]) -> str:
 
 
 def _synthesize(state: dict[str, Any], prompt: Any) -> tuple[str | None, dict[str, Any]]:
-    """Returns (run_id, {title_en, title_zh, synthesis}); synthesis None on *any* failure.
+    """Returns (run_id, {title_en, title_zh, synthesis, is_trend}); synthesis None on *any* failure.
 
     The fallback title is the deterministic cluster label, so a dead model still yields an
-    explainable heading plus its source list rather than invented analysis (TREND-06).
+    explainable heading plus its source list rather than invented analysis (TREND-06). A failure is
+    never read as "no theme": ``is_trend`` defaults to True in the fallback, because the honest
+    statement about a cluster the model could not judge is the one the deterministic path writes.
     """
     try:
         user = render(prompt, kind=state["kind"], summaries=_synthesis_input(state))
@@ -133,6 +141,7 @@ def _synthesize(state: dict[str, Any], prompt: Any) -> tuple[str | None, dict[st
             "title_en": data.title_en,
             "title_zh": data.title_zh,
             "synthesis": data.synthesis,
+            "is_trend": data.is_trend,
         }
     except BudgetPaused:
         raise  # a paused budget affects every item; retry the whole window later (PIPE-07)
@@ -141,7 +150,7 @@ def _synthesize(state: dict[str, Any], prompt: Any) -> tuple[str | None, dict[st
             "trend_synthesis_failed",
             extra={"cluster_id": state["id"], "error": type(exc).__name__, "detail": str(exc)[:300]},
         )
-        return None, {"title_en": _heading(state), "title_zh": None, "synthesis": None}
+        return None, {"title_en": _heading(state), "title_zh": None, "synthesis": None, "is_trend": True}
 
 
 def _publishable_ids(state: dict[str, Any]) -> list[str]:
@@ -181,14 +190,24 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
     eligible = [
         item for item in candidates
         if item["qualifies"] and not item["cluster"]["stale_discovery"] and item["total_mentions"] > 0
+        # D-034: one launch repeated by several sources is a story, not a theme (see the rule docstring).
+        and not clustering.single_release_only(item["cluster"]["mentions"])
     ]
     eligible.sort(key=lambda item: (-item["score"], -item["total_mentions"], item["cluster"]["id"]))
     chosen = eligible[: max_items()]
 
     outputs: list[dict[str, Any]] = []
+    rejected: list[str] = []
     prompt = load_prompt("trend_synthesis") if chosen else None
     for item in chosen:
         run_id, synthesis = _synthesize(item["cluster"], prompt)
+        if not synthesis["is_trend"]:
+            # The model judged the articles and found no theme connecting them: drop the cluster
+            # rather than pad the rail (D-034) — the reader sees fewer, better trends or none.
+            rejected.append(item["cluster"]["id"])
+            logger.info("trend_cluster_rejected", extra={"cluster_id": item["cluster"]["id"],
+                                                        "reason": "is_trend=false"})
+            continue
         outputs.append(
             {
                 "item": item,
@@ -235,6 +254,7 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
         "calculated_at": now,
         "clusters": len(states),
         "eligible": len(eligible),
+        "rejected": len(rejected),
         "items": [
             {
                 "rank": rank,

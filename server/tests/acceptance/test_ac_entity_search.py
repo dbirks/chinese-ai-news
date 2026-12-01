@@ -90,8 +90,8 @@ def test_same_name_in_another_article_is_checked_again(pipe, client, fake, searc
     _publish(pipe, fake, "a1", "示例云公司高管示例人物乙谈示例模型", person)
     _publish(pipe, fake, "a2", "示例大学学者示例人物乙谈示例研究", person)
     assert scalar("SELECT count(*) FROM processing_runs WHERE stage = 'profile_entities'") == 2
-    second = _cards(doc_for(client, "示例大学学者示例人物乙谈示例研究"), PERSON)
-    assert all(not (c["entity"] or {}).get("background") for c in second)
+    assert _cards(doc_for(client, "示例大学学者示例人物乙谈示例研究"), PERSON) == [], \
+        "D-034: an unsure name is not underlined at all — no card that can only say 'no context'"
 
 
 def test_well_known_names_are_not_underlined_or_looked_up(pipe, client, fake, search):

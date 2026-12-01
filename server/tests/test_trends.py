@@ -262,6 +262,23 @@ def _job(kind: str, payload: dict[str, Any]) -> Job:
     )
 
 
+def add_coverage(data: dict[str, Any], *, count: int = 2, prefix: str = "src-cov",
+                 name: str = "Example Coverage") -> list[str]:
+    """Give a small fixture the evidence D-034 demands of a trend.
+
+    Since D-034 a rail item needs ``[trends].min_independent_sources`` (2) sources **and**
+    ``[trends].min_articles`` (3) articles in the window, with no single-source exception. Tests that
+    are about something other than the floor (fallback headings, speculation, rumours) publish this
+    extra independent coverage so the cluster still qualifies.
+    """
+    ids: list[str] = []
+    for i in range(count):
+        sid = f"{prefix}{i}"
+        add_source(sid, name=f"{name} {i}")
+        ids.append(publish_article(sid, data=data, relationship="original_reporting"))
+    return ids
+
+
 def _ac11_sources() -> None:
     add_source("src-lab", name="Example Lab", source_type="lab")
     add_source("src-a1", name="Example Analyst One")
@@ -372,11 +389,16 @@ def test_freshness_is_zero_without_a_stated_date():
 
 def test_qualification_and_labels():
     now = datetime.now(UTC)
-    assert scoring.qualifies(2, False) is True
-    assert scoring.qualifies(1, False) is False
-    assert scoring.qualifies(1, True) is True  # single primary announcement → emerging signal
+    assert scoring.qualifies(2, 3) is True
+    assert scoring.qualifies(1, 5) is False  # D-034: the rail never shows a single source, even a lab's own
+    assert scoring.qualifies(1, 5, minimum=1) is True  # the floor is a knob, not a law of nature
+    assert scoring.qualifies(2, 2) is False  # D-034: two sources, too few articles → no theme yet
+    assert scoring.qualifies(2, 3, articles_minimum=4) is False
+    assert scoring.qualifies(2) is True  # groups-only question (no article count given)
+    assert scoring.min_articles() == 3
     assert scoring.labels(has_primary=True, independent=1, renewed_discussion=False,
-                          first_seen=None, now=now) == "single_source"
+                          first_seen=None, now=now) == "single_source"  # the label still describes
+    # single-source coverage in the admin views; qualifies() simply never puts it on the rail
     assert scoring.labels(has_primary=False, independent=3, renewed_discussion=True,
                           first_seen=_ago(days=200), now=now) == "renewed_discussion"
     assert scoring.labels(has_primary=False, independent=2, renewed_discussion=False,
@@ -487,10 +509,11 @@ def test_commentary_with_shared_entities_joins_the_event_cluster(clean_db):
     ]
     op = publish_article("src-op", data=data, relationship="commentary", forms=("opinion",),
                          published=_ago(hours=5))
+    add_coverage(_release_data(), count=1, prefix="src-covx")  # D-034 article floor
 
     item = snapshots.compute(72)["items"][0]
     assert _cluster_of(op) == _cluster_of(lab) == item["cluster_id"]
-    assert item["independent_sources"] == 2 and item["total_mentions"] == 2
+    assert item["independent_sources"] == 3 and item["total_mentions"] == 3
 
 
 def test_same_affiliation_sources_count_once(clean_db):
@@ -631,6 +654,7 @@ def test_hypothetical_speculation_is_not_an_event_until_it_ships(clean_db):
                            modalities=("announced",), models=("Example Model 9",))
     lab = publish_article("src-lab", data=shipped, relationship="institutional",
                           forms=("announcement",))
+    add_coverage(shipped, count=1, prefix="src-covy")  # D-034 article floor
     item = snapshots.compute(72)["items"][0]
     assert item["cluster_id"] == cluster_id  # the speculation cluster grew into the event
     assert _cluster_of(lab) == cluster_id
@@ -646,8 +670,9 @@ def test_two_source_rumour_stays_marked_rumour(clean_db):
                         modalities=("rumored",), models=("Example Model 9",))
     for sid in ("src-r1", "src-r2"):
         publish_article(sid, data=data)
+    add_coverage(data, count=1, prefix="src-r3")  # D-034 article floor
     item = snapshots.compute(72)["items"][0]
-    assert item["independent_sources"] == 2
+    assert item["independent_sources"] == 3
     assert item["confirmation"] == "rumor"  # volume never launders a rumour (TREND-05)
     assert _cluster_row(item["cluster_id"])["confirmation"] == "rumor"
 
@@ -687,8 +712,10 @@ def test_ac12_no_evidence_gives_an_empty_snapshot(clean_db):
 
 def test_failed_synthesis_falls_back_to_the_deterministic_heading(clean_db, _fresh_fake):
     add_source("src-lab", name="Example Lab", source_type="lab")
-    publish_article("src-lab", data=_release_data(), relationship="institutional",
+    release = _release_data()
+    publish_article("src-lab", data=release, relationship="institutional",
                     forms=("announcement",))
+    add_coverage(release)  # D-034 floors: without them this cluster is not a trend at all
     _fresh_fake.script["TrendSynthesisOutput"] = [
         TransientProviderError("collective exploded (test script)")
     ]
@@ -703,8 +730,10 @@ def test_failed_synthesis_falls_back_to_the_deterministic_heading(clean_db, _fre
 
 def test_invalid_model_output_is_also_a_contained_failure(clean_db, _fresh_fake):
     add_source("src-lab", name="Example Lab", source_type="lab")
-    publish_article("src-lab", data=_release_data(), relationship="institutional",
+    release = _release_data()
+    publish_article("src-lab", data=release, relationship="institutional",
                     forms=("announcement",))
+    add_coverage(release)  # D-034 floors
     _fresh_fake.script["TrendSynthesisOutput"] = ["invalid"]
     result = snapshots.compute(72)
     assert result["status"] == "published"
@@ -718,8 +747,10 @@ def test_budget_pause_fails_the_run_instead_of_silently_degrading(clean_db, _fre
     from cain.jobs.runner import BudgetPaused
 
     add_source("src-lab", name="Example Lab", source_type="lab")
-    publish_article("src-lab", data=_release_data(), relationship="institutional",
+    release = _release_data()
+    publish_article("src-lab", data=release, relationship="institutional",
                     forms=("announcement",))
+    add_coverage(release)  # D-034 floors
     _fresh_fake.script["TrendSynthesisOutput"] = [BudgetPaused("daily token budget reached (test)")]
     with pytest.raises(BudgetPaused):
         snapshots.compute(72)
@@ -729,7 +760,9 @@ def test_budget_pause_fails_the_run_instead_of_silently_degrading(clean_db, _fre
 
 def test_job_level_failure_records_a_failed_snapshot(clean_db, monkeypatch):
     add_source("src-lab", name="Example Lab", source_type="lab")
-    publish_article("src-lab", data=_release_data(), relationship="institutional")
+    release = _release_data()
+    publish_article("src-lab", data=release, relationship="institutional")
+    add_coverage(release)  # D-034 floors: the run must reach the synthesiser to fail in it
 
     def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("synthesis subsystem down (test)")

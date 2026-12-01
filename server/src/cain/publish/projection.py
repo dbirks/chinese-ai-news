@@ -49,7 +49,7 @@ _CTX_SQL = """
            a.discovered_at, a.language, a.status, a.is_archival,
            s.id AS source_id_ref, s.name AS source_name, s.name_zh AS source_name_zh,
            s.source_type AS source_type, s.homepage AS source_homepage,
-           s.max_excerpt_chars AS max_excerpt_chars,
+           s.section_hint AS section_hint, s.max_excerpt_chars AS max_excerpt_chars,
            r.id AS revision_id, r.ordinal AS revision_ordinal, r.extraction_scope AS extraction_scope
       FROM articles a
       JOIN sources s ON s.id = a.source_id
@@ -61,6 +61,59 @@ _CTX_SQL = """
 _CJK = "\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef"
 _CJK_PAREN = re.compile(rf"\s*[（(][^()（）]*[{_CJK}][^()（）]*[)）]")
 _CJK_RUN = re.compile(rf"[{_CJK}]+")
+#: Han characters only (pinyin is meaningless for a Latin name or punctuation).
+_HAN_CHARS = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+#: Compound surnames are two characters; every other Chinese surname we meet is one. Both scripts.
+_COMPOUND_SURNAMES = frozenset((
+    "欧阳", "歐陽", "欧陽", "司马", "司馬", "上官", "东方", "東方", "诸葛", "諸葛", "南宫", "南宮",
+    "西门", "西門", "东郭", "東郭", "独孤", "獨孤", "慕容", "夏侯", "长孙", "長孫", "宇文", "轩辕", "軒轅",
+    "司徒", "司空", "申屠", "呼延", "闻人", "聞人", "左丘", "夹谷", "夾谷", "颛孙", "顓孫", "仲孙", "仲孫",
+    "公孙", "公孫", "公羊", "公冶", "澹台", "太史", "端木", "百里", "百裡",
+))
+
+
+_PINYIN_SYLLABLE = re.compile(r"[A-Za-z\u00c0-\u024f]+")
+
+
+def name_pinyin(name_zh: str | None, kind: str = "") -> str | None:
+    """Tone-marked pinyin of a stored Chinese name (D-034), shown under it in the reader's card.
+
+    People are written the way a reader looks them up — surname first, then the given name as one
+    word ("Wáng Shuāng", "Zhāng Sānfēng"); organizations are spaced by word ("Zìjié Tiàodòng").
+    ``None`` when the name is absent or holds no Han characters: we never invent a romanisation for
+    "OpenAI", and a rare character pypinyin cannot read stays unromanised rather than echoed.
+    """
+    name = (name_zh or "").strip()
+    if not name or not _HAN_CHARS.search(name):
+        return None
+    from pypinyin import Style
+    from pypinyin import pinyin as _pinyin
+
+    syllables = [item[0] for item in _pinyin(name, style=Style.TONE, heteronym=False)]
+    # one syllable per character, each of them really romanised: pypinyin echoes what it cannot read
+    # (a rare character, digits, a Latin run), and an echoed character is not a pronunciation
+    if len(syllables) != len(name) or any(
+            not _PINYIN_SYLLABLE.fullmatch(s) for s in syllables if s != "·"):
+        return None
+    if "·" in name:  # a transliterated foreign name is written out syllable by syllable
+        return " ".join(s.capitalize() for s in syllables if s != "·")
+    if kind == "person":
+        first = 2 if name[:2] in _COMPOUND_SURNAMES else 1
+        first = min(first, max(len(syllables) - 1, 1))
+        surname = "".join(syllables[:first]).capitalize()
+        given = "".join(syllables[first:]).capitalize()
+        return " ".join(p for p in (surname, given) if p)
+    from pypinyin.seg.simpleseg import seg
+
+    words = [w for w in seg(name) if _HAN_CHARS.search(w)] or [name]
+    parts: list[str] = []
+    for word in words:
+        # the segmenter's words cover the name in order; pypinyin gave one syllable per character
+        count = len(_HAN_CHARS.findall(word))
+        chunk, syllables = "".join(syllables[:count]), syllables[count:]
+        if chunk:
+            parts.append(chunk.capitalize())
+    return " ".join(parts) or None
 
 
 def english_only(text: str) -> str:
@@ -239,9 +292,11 @@ def _glossary_api(c: psycopg.Connection, entry_id: str | None) -> dict[str, Any]
     return lookup.as_api({**row, "senses": senses})
 
 
-def _unresolved_card(surface: str | None, context_note: str | None) -> dict[str, Any]:
+def _unresolved_card(surface: str | None, context_note: str | None, *, kind: str = "unknown",
+                     name_pinyin: str | None = None) -> dict[str, Any]:
     """A mention we could not resolve: no id, no invented identity, only what the article said."""
-    return {"id": None, "kind": "unknown", "name_en": None, "name_zh": surface,
+    return {"id": None, "kind": kind, "name_en": None, "name_zh": surface,
+            "name_pinyin": name_pinyin,
             "context_note": context_note, "roles": [], "status": "unresolved", "background": None}
 
 
@@ -289,16 +344,25 @@ def _card_from_entity(
         "background": background,
         "id": entity["id"], "kind": entity["kind"],
         "name_en": entity["name_en"], "name_zh": entity["name_zh"],
+        # D-034: how to say the stored Chinese name, so the card teaches the pronunciation too.
+        "name_pinyin": name_pinyin(entity["name_zh"], entity["kind"]),
         "context_note": context_note, "roles": roles, "status": entity["status"],
     }
 
 
 def _entity_card(
-    c: psycopg.Connection, cache: dict[str, dict[str, Any] | None], row: dict[str, Any]
+    c: psycopg.Connection, cache: dict[str, dict[str, Any] | None], row: dict[str, Any], *,
+    kind_hint: str | None = None,
 ) -> dict[str, Any]:
-    """EntityCard for an ``article_entities`` mention (unresolved ones carry ``id: null``)."""
+    """EntityCard for an ``article_entities`` mention (unresolved ones carry ``id: null``).
+
+    ``kind_hint`` is the annotation row's own kind: an unresolved mention has no stored kind, and
+    D-034's pinyin needs one to know whether to split the name surname-first.
+    """
     if row["entity_id"] is None:
-        return _unresolved_card(row["surface"], row["context_note"])
+        kind = kind_hint or "unknown"
+        return _unresolved_card(row["surface"], row["context_note"], kind=kind,
+                                name_pinyin=name_pinyin(row["surface"], kind))
     return _card_from_entity(c, cache, row["entity_id"], row["context_note"])
 
 
@@ -408,7 +472,7 @@ def _corrections(c: psycopg.Connection, article_id: str) -> list[dict[str, Any]]
 
 
 def _classification_fields(c: psycopg.Connection, classification_id: str | None) -> dict[str, Any]:
-    empty = {"forms": [], "section": None, "topics": []}
+    empty = {"forms": [], "section": None, "topics": [], "section_is_override": False}
     if classification_id is None:
         return empty
     row = c.execute(
@@ -418,7 +482,7 @@ def _classification_fields(c: psycopg.Connection, classification_id: str | None)
     if row is None:
         return empty
     fields = {"forms": list(row["forms"] or []), "section": row["section"],
-              "topics": list(row["topics"] or [])}
+              "topics": list(row["topics"] or []), "section_is_override": False}
     override = row.get("override") or {}
     if isinstance(override, dict):  # editor override wins over the model verdict
         for key in ("forms", "section", "topics"):
@@ -427,6 +491,7 @@ def _classification_fields(c: psycopg.Connection, classification_id: str | None)
                 if key == "section":
                     if isinstance(value, str) and value:
                         fields["section"] = value
+                        fields["section_is_override"] = True  # CLS-01: an editorial choice, not a model guess
                 elif isinstance(value, list):
                     fields[key] = [v for v in value if isinstance(v, str)]
     return fields
@@ -480,6 +545,16 @@ def _annotations(
     """Valid annotation occurrences for the exact displayed artifacts only (ANN-02).
 
     Offsets are Unicode code points into the text that this document ships; mismatches are dropped.
+
+    D-034 (owner): a tap must open something, so a row that would open an empty or hedged card is
+    dropped here rather than shipped — this also repairs already-published articles on re-projection:
+
+    * ``uncertain`` rows never reach a reader ("Sense uncertain in this context").
+    * a glossary row survives only when its entry resolves **and** it has a sense or a note.
+    * a person/organization row survives only when the card has a sourced background; the old
+      "context note only" underline is gone, and only the **first** mention per entity per layer
+      keeps even that underline.
+    * a row with neither glossary nor entity needs a non-empty contextual note.
     """
     rows = c.execute(
         """
@@ -498,12 +573,34 @@ def _annotations(
             "SELECT surface, name_en FROM article_entities WHERE revision_id = %s AND well_known", (revision_id,),
         ).fetchall() for name in (r["surface"], r["name_en"]) if name
     }
+    # Reading order, not id order: the document ships zh segments in ``zh_by_id`` insertion order
+    # (segment ids are random suffixes, so sorting them is meaningless), then the aligned English
+    # of the same segments, then the TL;DR claims by index.
+    zh_order = {sid: pos for pos, sid in enumerate(zh_by_id)}
+    en_order = {sid: pos for pos, sid in enumerate(en_by_id)}
+    layer_rank = {"zh": 0, "en": 1, "summary": 2}
+
+    def _reading_key(row: dict[str, Any]) -> tuple[int, int, int, str]:
+        artifact = row["artifact_type"]
+        if artifact == "summary":
+            return (layer_rank["summary"], int(str(row["segment_id"])[1:] or 0),
+                    int(row["start_cp"]), str(row["id"]))
+        if artifact == "translation":
+            return (layer_rank["en"], en_order.get(short_id(row["segment_id"]), 10_000),
+                    int(row["start_cp"]), str(row["id"]))
+        sid = short_id(row["segment_id"])
+        if sid not in zh_order:
+            sid = short_id(row["artifact_id"])
+        return (layer_rank["zh"], zh_order.get(sid, 10_000), int(row["start_cp"]), str(row["id"]))
+
     entity_cache: dict[str, dict[str, Any] | None] = {}
     glossary_cache: dict[str, dict[str, Any] | None] = {}
-    out: list[dict[str, Any]] = []
-    for row in rows:
+    candidates: list[dict[str, Any]] = []
+    for row in sorted(rows, key=_reading_key):
         if row["kind"] in ("person", "organization") and row["surface"] in well_known:
             continue
+        if bool(row["uncertain"]):
+            continue  # D-034: never ship a card that begins "we are not sure"
         kind_artifact = row["artifact_type"]
         if kind_artifact == "summary":
             if summary_id is None or row["artifact_id"] != summary_id:
@@ -541,6 +638,7 @@ def _annotations(
         if not (0 <= start < end <= len(text)) or text[start:end] != surface:
             continue  # ANN-02: offsets do not match the shipped text
         note = row["contextual_note"]
+        note = note.strip() if isinstance(note, str) and note.strip() else None
         entity = None
         if row["entity_id"]:
             entity_row = c.execute(
@@ -549,9 +647,13 @@ def _annotations(
                 (revision_id, row["entity_id"]),
             ).fetchone()
             if entity_row is not None:
-                entity = _entity_card(c, entity_cache, entity_row)
+                entity = _entity_card(c, entity_cache, entity_row, kind_hint=row["kind"])
             else:
                 entity = _card_from_entity(c, entity_cache, row["entity_id"], None)
+        elif row["kind"] in ("person", "organization"):
+            # D-034: an underlined name with no profile is exactly the dead tap the owner complained
+            # about — the name is not underlined at all, so no card lookup is needed for anything else.
+            continue
         entry_id = row["glossary_entry_id"]
         if entry_id:
             if entry_id not in glossary_cache:
@@ -559,17 +661,55 @@ def _annotations(
             glossary = glossary_cache[entry_id]
         else:
             glossary = None
-        out.append({
-            "id": row["id"], "sense_id": row["sense_id"], "segment_id": segment_id, "layer": layer,
-            "start": start, "end": end, "surface": surface, "kind": row["kind"],
-            "learning_only": bool(row["learning_only"]), "uncertain": bool(row["uncertain"]),
-            "note": note if isinstance(note, str) and note.strip() else None,
-            "glossary": glossary, "entity": entity,
+        if entry_id:
+            has_sense = bool(row["sense_id"]) or bool((glossary or {}).get("senses"))
+            if glossary is None or not (has_sense or note):
+                continue  # D-034: a word with neither a sense nor a note opens nothing
+        elif entity is None and not note:
+            continue
+        candidates.append({
+            "row": row, "entity": entity, "note": note, "layer": layer,
+            "value": {
+                "id": row["id"], "sense_id": row["sense_id"], "segment_id": segment_id, "layer": layer,
+                "start": start, "end": end, "surface": surface, "kind": row["kind"],
+                "learning_only": bool(row["learning_only"]), "uncertain": False,
+                "note": note, "glossary": glossary, "entity": entity,
+            },
         })
+
+    out: list[dict[str, Any]] = []
+    named: set[str] = set()  # first mention per entity (per surface when unresolved) per layer
+    for cand in candidates:
+        row, entity = cand["row"], cand["entity"]
+        if row["kind"] in ("person", "organization"):
+            if not (entity or {}).get("background"):
+                continue  # D-034: no sourced intro → no underline, no empty card
+            key = (f"{cand['layer']}|{row['kind']}|"
+                   f"{row['entity_id'] or f'surface:{row['surface']}'}")
+            if key in named:
+                continue  # D-034: a name is underlined at its first appearance, not in every paragraph
+            named.add(key)
+        out.append(cand["value"])
     return out
 
 
 # ─────────────── the document ───────────────
+
+def _section_for_source(section: str | None, ctx: dict[str, Any], *, editorial: bool = False) -> str | None:
+    """D-034: ``voices`` is reserved for personal blogs (``source_type = independent_blog``).
+
+    When the *screener* filed a non-blog at voices, use the source's own ``section_hint``; if that
+    hint is itself voices (or missing) fall back to ``industry_society``. Every other section — and
+    a blog's own ``voices`` verdict — is the screener's and stays untouched. ``editorial`` (an
+    override) is a human decision and is never moved: CLS-01 says the override wins.
+    """
+    if section != "voices" or editorial:
+        return section
+    if (ctx["source_type"] or "") == "independent_blog":
+        return section
+    hint = ctx.get("section_hint")
+    return hint if isinstance(hint, str) and hint and hint != "voices" else "industry_society"
+
 
 def byline(raw: str | None) -> str | None:
     """The author field as a name, or None: some feeds put a profile URL or an email address there."""
@@ -624,6 +764,9 @@ def build_public_doc(
     tldr = _tldr(summary, claims) if shows_summary else None
 
     fields = _classification_fields(c, decision.classification_id)
+    # D-034 (owner): Voices is *personal blogs* only. A newsroom or community post that reads like an
+    # opinion piece is filed under its source's own section instead, so the shelf keeps its meaning.
+    section = _section_for_source(fields["section"], ctx, editorial=fields["section_is_override"])
     score, why_selected = _score_fields(c, decision.score_id)
     screen_title = None
     if decision.classification_id:
@@ -641,7 +784,7 @@ def build_public_doc(
         "source": _source_ref(ctx),
         "author": byline(ctx["author_name"]),
         "forms": fields["forms"],
-        "section": fields["section"],
+        "section": section,
         "topics": fields["topics"],
         "published_at": iso(ctx["published_at"]),
         "discovered_at": iso(ctx["discovered_at"]),
@@ -662,7 +805,7 @@ def build_public_doc(
         "entities": _entities(c, ctx["revision_id"]),
         "provenance": _provenance(c, ctx, summary, translation, mode),
         "corrections": _corrections(c, article_id),
-        "related": _related(c, article_id, fields["section"]),
+        "related": _related(c, article_id, section),  # the reader's section, after the D-034 voices rule
     }
     # D-033 extras (each null until its stage has run; see cain.publish.extras).
     english = " ".join(str(seg.get("en") or "") for seg in segments)

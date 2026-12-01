@@ -234,6 +234,8 @@ class EntityCard(BaseModel):
     kind: str
     name_en: str | None = None
     name_zh: str | None = None
+    # D-034: tone-marked pinyin of name_zh (people: surname first), shown under the Chinese name.
+    name_pinyin: str | None = None
     context_note: str | None = None
     roles: list[EntityRole] = Field(default_factory=list)
     status: str = "unreviewed"

@@ -25,8 +25,11 @@ from cain.config import pipeline_config
 
 __all__ = [
     "DEFAULT_WEIGHTS",
+    "MIN_ARTICLES_DEFAULT",
     "MIN_INDEPENDENT_DEFAULT",
     "labels",
+    "min_articles",
+    "min_independent_sources",
     "qualifies",
     "score_cluster",
     "weights",
@@ -38,6 +41,7 @@ BREADTH_CAP = 5  # B saturates here
 MOMENTUM_SATURATION = 3.0  # log2(ratio+1) reaching 3 → M = 1
 EMERGING_MAX_AGE = timedelta(hours=24)
 MIN_INDEPENDENT_DEFAULT = 2
+MIN_ARTICLES_DEFAULT = 3
 
 _HOURS = 3600.0
 
@@ -63,6 +67,15 @@ def min_independent_sources() -> int:
                                                               MIN_INDEPENDENT_DEFAULT))
     except (TypeError, ValueError):
         return MIN_INDEPENDENT_DEFAULT
+
+
+def min_articles() -> int:
+    """``[trends].min_articles`` (D-034): how many window articles a theme needs."""
+    try:
+        return max(1, int((pipeline_config().get("trends") or {}).get("min_articles",
+                                                                     MIN_ARTICLES_DEFAULT)))
+    except (TypeError, ValueError):
+        return MIN_ARTICLES_DEFAULT
 
 
 def _hours_ago(moment: datetime, now: datetime) -> float:
@@ -98,15 +111,30 @@ def _quality(rows: list[dict[str, Any]], rumor_only: bool) -> float:
     return strong / len(rows)
 
 
-def qualifies(independent: int, has_primary: bool, *, minimum: int | None = None) -> bool:
-    """Minimum evidence threshold (§6.4 step 3).
+def qualifies(
+    independent: int,
+    articles: int | None = None,
+    *,
+    minimum: int | None = None,
+    articles_minimum: int | None = None,
+) -> bool:
+    """Minimum evidence threshold (§6.4 step 3, D-034).
 
-    A standard trend needs ``min_independent_sources`` distinct independent groups, or exactly one
-    primary announcement — which is published, but labelled ``single_source`` rather than pretending
-    to be independently confirmed.
+    A trend is a theme developing across the sources, so it needs ``min_independent_sources``
+    distinct independent groups **and** ``min_articles`` articles in the window (syndicated copies
+    count as articles; they never count as a group). Since D-034 there is **no** single-source
+    exception any more — a lone lab announcement, however primary, is one source talking and is
+    published in its section column instead of the trending rail; the rail never shows a trend with
+    fewer than two sources. ``articles`` may be None (callers that only ask about groups), in which
+    case the article floor is not evaluated.
     """
     floor = min_independent_sources() if minimum is None else minimum
-    return independent >= floor or (has_primary and independent == 1)
+    if independent < floor:
+        return False
+    if articles is None:
+        return True
+    floor_articles = min_articles() if articles_minimum is None else articles_minimum
+    return articles >= floor_articles
 
 
 def labels(
@@ -182,7 +210,7 @@ def score_cluster(
             has_primary=has_primary, independent=independent,
             renewed_discussion=renewed_discussion, first_seen=first_seen, now=now,
         ),
-        "qualifies": qualifies(independent, has_primary),
+        "qualifies": qualifies(independent, total),
         "recent_count": recent,
         "previous_count": previous,
         "undated_members": len(undated),
