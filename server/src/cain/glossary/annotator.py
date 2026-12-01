@@ -55,11 +55,15 @@ DENSITY_STEP_CHARS = 1500
 DEFAULT_MAX_LEARNING = 40
 MAX_OCCURRENCES_PER_ENTRY = 3
 
-#: annotation_occurrences.kind for each glossary category (spec §9 categories)
+#: annotation_occurrences.kind for each glossary category (spec §9 categories). D-033's four reader
+#: shelves (technical/industry/policy/culture) map too, so a recategorised word keeps its old underline kind.
 KIND_BY_CATEGORY = {
     "technical": "term",
     "vocab": "vocab",
     "cultural": "cultural",
+    "culture": "cultural",
+    "industry": "term",
+    "policy": "term",
     "idiom": "cultural",
     "contested": "contested",
 }

@@ -33,6 +33,9 @@ STAGE_MODULES: tuple[str, ...] = (
     "annotate",
     "profile_entities",
     "publish",
+    "title_gloss",  # D-033 extras: both run after a publication, never before
+    "voice_quote",
+    "glossary_chars",  # D-033: per glossary entry, no article of its own
     "trends_job",
     "featured_job",
     "reconcile",

@@ -24,6 +24,7 @@ _articles_app = typer.Typer(no_args_is_help=True, help="Inspect articles (admin 
 _article_app = typer.Typer(no_args_is_help=True, help="Editorial actions on one article.")
 _trends_app = typer.Typer(no_args_is_help=True, help="Trends.")
 _entities_app = typer.Typer(no_args_is_help=True, help="Entity registry (ENT-01).")
+_extras_app = typer.Typer(no_args_is_help=True, help="D-033 article extras (title gloss, Voices pull quote).")
 _retention_app = typer.Typer(no_args_is_help=True, help="Retention windows (RIGHTS-04).")
 
 
@@ -60,6 +61,7 @@ def register(app: typer.Typer) -> None:
     app.add_typer(_article_app, name="article")
     app.add_typer(_trends_app, name="trends")
     app.add_typer(_entities_app, name="entities")
+    app.add_typer(_extras_app, name="extras")
     app.add_typer(_retention_app, name="retention")
 
     _register_articles(_articles_app)
@@ -203,6 +205,67 @@ def _extend_glossary(glossary_app: typer.Typer) -> None:
         entry_doc = data.get("entry") or {}
         _emit(data, as_json,
               [f"featured {entry_doc.get('simplified', entry)} on {data.get('day')}"])
+
+    @glossary_app.command("chars")
+    def glossary_chars(entry: str | None = typer.Argument(None, help="One entry id (gls_…) to queue."),
+                       missing: bool = typer.Option(False, "--missing",
+                                                    help="Queue every approved entry that has no breakdown yet."),
+                       limit: int = typer.Option(20, "--limit", help="With --missing: at most this many entries."),
+                       as_json: bool = typer.Option(False, "--json")) -> None:
+        """Queue the character-by-character breakdown (D-033) for glossary entries that lack one.
+
+        The model answers per character (toneful pinyin as this word reads it, a short English meaning,
+        up to two other common words using it) and the answer is stored only when those characters really
+        spell the entry and their readings really are the entry's pinyin.
+        """
+        from cain.pipeline import glossary_chars as chars_stage
+
+        if not entry and not missing:
+            _fail("give an entry id or --missing")
+            return
+        if entry:
+            job_id = chars_stage.enqueue_if_missing(entry)
+            if job_id is None:
+                _fail(f"nothing to queue for {entry} (not an approved 2–8 character entry, "
+                      f"or it already has a breakdown)")
+                return
+            _emit({"entry_id": entry, "job_id": job_id}, as_json, [f"queued glossary_chars for {entry}: job {job_id}"])
+            return
+        queued = chars_stage.enqueue_missing(limit=limit if limit > 0 else None)
+        lines = [f"queued {sum(1 for q in queued if q['job_id'])} of {len(queued)} entry(ies) lacking a breakdown:"]
+        lines += [f"  {q['simplified']:12} {q['entry_id']} "
+                  f"job {q['job_id'] if q['job_id'] is not None else '(already queued)'}" for q in queued]
+        if not queued:
+            lines = ["every approved entry already has a character breakdown (or nothing breakable to ask about)"]
+        _emit({"queued": queued, "count": len(queued)}, as_json, lines)
+
+    @glossary_app.command("recategorise")
+    def glossary_recategorise(dry_run: bool = typer.Option(False, "--dry-run",
+                                                          help="Ask the model, write nothing."),
+                              as_json: bool = typer.Option(False, "--json")) -> None:
+        """One-off pass: shelve approved entries as technical / industry / policy / culture (D-033).
+
+        Entries already on one of those four are left alone, so an interrupted pass is simply rerun. The
+        value being replaced is kept in ``category_legacy`` (first move only) so the decision can be undone.
+        """
+        from cain.glossary import recategorise
+
+        def show(item: dict[str, Any]) -> None:
+            legacy = "" if dry_run else f"legacy {item['legacy'] or '—'}"
+            typer.echo(f"  {item['simplified']:12} {item['before']:10} → {item['after']:9} {legacy:18} {item['made_by']}")
+
+        if not as_json:
+            typer.echo(f"{'would move' if dry_run else 'moving'} entries outside technical / industry / policy / culture…")
+        data = recategorise.recategorise(dry_run=dry_run, progress=None if as_json else show)
+        moved = data["checked"] if dry_run else data["changed"]
+        lines = [(f"would move {moved} entry(ies)" if dry_run else f"moved {moved} entry(ies)")
+                 if data["checked"] else "no approved entry is outside the four reader categories"]
+        for failure in data["failures"]:
+            lines.append(f"  ! {failure['simplified']} ({failure['before']}): {failure['error']}")
+        if data.get("stopped"):
+            lines.append(f"stopped early: {data['stopped']} — {data['remaining']} entry(ies) still to place; "
+                         f"rerun the command when the model or the budget allows")
+        _emit(data, as_json, lines)
 
 
 # ─────────────── articles (plural: read) ───────────────
