@@ -62,6 +62,16 @@ const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unkno
   },
   { name: 'trending', ready: 'trending-page', visit: (p) => p.goto('/trending') },
   { name: 'glossary', ready: 'glossary-page', visit: (p) => p.goto('/glossary') },
+  { name: 'glossary-list', ready: 'glossary-list', visit: async (p) => {
+    await p.goto('/glossary')
+    await p.getByTestId('glossary-view-list').click()
+  } },
+  { name: 'entry', ready: 'glossary-entry', visit: async (p) => {
+    await p.goto(`/a/${labId}`)
+    const trigger = await showChineseHighlights(p)
+    await trigger.click()
+    await p.getByTestId('card-glossary-link').click()
+  } },
   {
     name: 'saved',
     ready: 'saved-page',
@@ -76,6 +86,15 @@ const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unkno
       await p.goto('/saved')
     },
   },
+  { name: 'review-deck', ready: 'review-deck', visit: async (p) => {
+    await p.goto(`/a/${labId}`)
+    const trigger = await showChineseHighlights(p)
+    await trigger.click()
+    const save = p.getByRole('dialog').getByTestId('save-word')
+    if ((await save.getAttribute('aria-pressed')) !== 'true') await save.click()
+    await p.goto('/saved')
+    await p.getByTestId('saved-review').click()
+  } },
   { name: 'sources', ready: 'sources-page', visit: (p) => p.goto('/sources') },
   {
     name: 'admin',
@@ -117,3 +136,18 @@ for (const shot of SHOTS) {
 function testInfoNote(note: string): void {
   test.info().annotations.push({ type: 'screenshot', description: note })
 }
+
+test('people at 390, 768 and 1280', async ({ page }) => {
+  await page.goto(`/a/${labId}`)
+  await expect(page.getByTestId('article-page')).toBeVisible()
+  const link = page.locator('a[href^="/people/"]').first()
+  test.skip(await link.count() === 0, 'Demo seed has no linked person profile')
+  const href = await link.getAttribute('href')
+  expect(href).toBeTruthy()
+  for (const size of SIZES) {
+    await page.goto(href!)
+    await expect(page.getByTestId('people-page')).toBeVisible()
+    const file = await shoot(page, 'people', size)
+    testInfoNote(`people ${size.width}px → ${file}`)
+  }
+})

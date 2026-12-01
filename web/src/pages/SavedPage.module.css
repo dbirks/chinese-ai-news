@@ -1,36 +1,144 @@
-/* /saved — browser-local word list (SAVE-02/03/05). Disclosure first, then the rows; the deck that
-   the Review button opens is styled in components/glossary/glossary.module.css. Tokens only. */
+/* /saved — D-033 saved words (design/prototype-d033: Prototype.dc.html 219–230, Prototype Phone.dc.html
+   128–140; refs screenshots/ref/p-saved.png, ph-saved.png). The black band and its Controls come from
+   components/PageBand; this module owns the switch, the review button, the cards/list and the empty state.
+   The review overlay is styled in components/glossary/ReviewDeck.module.css.
+   Colours with no token in tokens.css are local custom properties, flagged with a comment. */
 
 .page {
+  /* no token: the white word cards of the prototype (#fff, one step brighter than --paper) */
+  --card-white: #fff;
+  /* no token: the amber "needs attention" line the prototype uses on black (#e0a35a) */
+  --warn-on-dark: #e0a35a;
   padding-bottom: var(--s7);
 }
 
-.header {
-  padding: var(--s6) var(--gutter) 0;
+.content {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: var(--s5) 40px 64px;
 }
 
-.h1 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--fs-h1);
-  line-height: 1.15;
+/* ── band controls: Cards / List switch + Review ───────────────────────── */
+.switch {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--bar-line);
+}
+
+.switchBtn,
+.switchOn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.switchBtn {
+  color: var(--on-bar-2);
+}
+
+.switchBtn:hover {
+  color: var(--on-bar);
+}
+
+/* active segment on the dark band: paper background, ink text (prototype sv.cardsBg / cardsFg) */
+.switchOn {
   color: var(--ink);
+  background: var(--on-bar);
 }
 
-.disclosure {
-  margin: var(--s2) 0 0;
-  max-width: 62ch;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-  color: var(--muted);
+.switchBtn:focus-visible,
+.switchOn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
 }
 
-/* ── storage blocked ────────────────────────────────────────────────────── */
+.switchIcon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.switchLabel {
+  display: inline;
+}
+
+.review {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 38px;
+  padding: 9px 16px;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--card-white); /* the button text on the accent red, as in the prototype */
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+
+.review:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--ink));
+}
+
+.review:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.review:disabled {
+  color: var(--on-bar-muted);
+  background: var(--bar-rule-2);
+  cursor: not-allowed;
+}
+
+.reviewIcon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* SAVE-02 keeps a basic filter; the prototype has none, so it lives quietly in the band. */
+.filter {
+  display: block;
+  margin-top: var(--s1);
+}
+
+.filterInput {
+  width: min(320px, 100%);
+  min-height: 34px;
+  padding: 6px 12px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--on-bar);
+  background: transparent;
+  border: 1px solid var(--bar-line);
+  border-radius: 0;
+}
+
+.filterInput::placeholder {
+  color: var(--on-bar-faint);
+}
+
+.filterInput:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── storage blocked / removal refused ─────────────────────────────────── */
 .notice {
-  margin-top: var(--s4);
   padding: var(--s4);
   background: var(--paper-2);
   border-left: 2px solid var(--warn);
@@ -53,25 +161,38 @@
   color: var(--ink-2);
 }
 
-/* ── empty ──────────────────────────────────────────────────────────────── */
+.storageError {
+  margin: 0 0 var(--s4);
+  padding: var(--s3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  color: var(--ink);
+  background: var(--paper-2);
+  border-left: 2px solid var(--warn);
+}
+
+/* ── empty ─────────────────────────────────────────────────────────────── */
 .empty {
-  padding: var(--s6) var(--gutter);
-  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 560px;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--ink);
 }
 
 .emptyBody {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs-h2);
-  line-height: 1.35;
-  color: var(--ink);
-}
-
-.emptyLink {
-  margin: var(--s3) 0 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
 .link {
@@ -80,230 +201,405 @@
   text-underline-offset: 3px;
 }
 
-/* ── controls ───────────────────────────────────────────────────────────── */
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  margin: var(--s5) var(--gutter) 0;
-  padding: var(--s3) 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule-strong);
-}
-
-.search {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.searchInput {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--s3);
+.noMatch {
+  margin: 0;
   font-family: var(--font-sans);
   font-size: var(--fs-body);
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 0;
-}
-
-.searchInput::placeholder {
   color: var(--muted);
 }
 
-.review {
-  min-height: var(--tap);
-  padding: 0 var(--s4);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--paper);
-  background: var(--ink);
-  border: 1px solid var(--ink);
+/* ── cards (default view) ──────────────────────────────────────────────── */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 170px;
+  padding: 20px;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: var(--card-white);
+  border: 1px solid var(--rule);
+}
+
+.card:hover {
+  border-color: var(--ink);
+}
+
+/* the first card is the black one (prototype: the lead cell of the grid) */
+.cardLead {
+  color: var(--on-bar);
+  background: var(--bar);
+  border-color: var(--bar);
+}
+
+.cardLead:hover {
+  border-color: var(--bar-line);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.swatch {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+/* the × sits above the card's stretched link, so the two controls never nest */
+.cardX {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -10px -10px 0 0;
+  padding: 10px;
+  color: inherit;
+  opacity: 0.7;
+  background: none;
+  border: none;
   cursor: pointer;
 }
 
-.review:disabled {
-  color: var(--muted);
-  background: var(--paper);
-  border-color: var(--rule);
-  cursor: not-allowed;
+.cardX:hover {
+  opacity: 1;
 }
 
-.noMatch {
-  margin: 0;
-  padding: var(--s5) var(--gutter);
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  color: var(--muted);
+.cardX:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
-/* ── rows ───────────────────────────────────────────────────────────────── */
-.list {
-  margin: 0;
-  padding: 0 var(--gutter);
-  list-style: none;
+.crossIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.cardLink {
   display: flex;
   flex-direction: column;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s2) var(--s4);
-  align-items: start;
-  padding: var(--s4) 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
+  gap: 6px;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
 }
 
-.termLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px var(--s3);
-  margin: 0;
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
-.zh {
+.cardZh {
   font-family: var(--font-zh-serif);
   font-weight: 400; /* KingHwa has one weight (D-032) */
-  font-size: var(--fs-h2);
-  line-height: 1.25;
-  color: var(--ink);
+  font-size: 48px;
+  line-height: 1.1;
+  color: inherit;
 }
 
-.trad {
-  font-family: var(--font-zh-serif);
-  font-size: 16px;
-  color: var(--muted);
+.cardPinyin {
+  font-size: 14px;
+  color: inherit;
+  opacity: 0.7;
 }
 
-.pinyin {
-  font-family: var(--font-mono);
-  font-size: var(--fs-teaser);
-  color: var(--muted);
-}
-
-.english {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.checking {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--muted);
+.cardSense {
+  font-size: 15px;
+  line-height: 1.35;
+  color: inherit;
 }
 
 .gone {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--warn);
 }
 
-.merged {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
-  line-height: 1.5;
-  color: var(--ink-3);
+.cardLead .gone {
+  color: var(--warn-on-dark);
 }
 
-.snapshot {
-  color: var(--muted);
+/* ── list view ─────────────────────────────────────────────────────────── */
+.list {
+  max-width: 1040px;
 }
 
-.example {
-  margin: var(--s1) 0 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
-  line-height: 1.5;
-  color: var(--ink-3);
+.listHead,
+.listRow {
+  display: grid;
+  grid-template-columns: 120px 180px minmax(0, 1fr) 300px 70px;
+  gap: 0 var(--s2);
+  align-items: center;
 }
 
-.exampleZh {
-  font-family: var(--font-zh-serif);
-  font-size: var(--fs-body); /* Chinese needs a step up from the 13.5px Latin example line */
-  color: var(--ink-2);
+.listHead {
+  position: relative;
 }
 
-.kind {
-  display: inline-block;
-  margin-right: var(--s1);
-  padding: 0 4px;
+.listHead span {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-strong);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-3);
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-}
-
-.origin,
-.savedAt {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
   color: var(--muted);
 }
 
-.side {
+.listRow {
+  position: relative;
+  font-family: var(--font-sans);
+}
+
+.listRow > * {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.listRow:hover {
+  background: var(--paper-2);
+}
+
+.listZh {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* the 中文 cell carries the row link (the same stretched-link trick as the cards) */
+.listZh::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.listPinyin {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.listSense {
+  display: flex;
+  align-items: center;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.listFrom {
   display: flex;
   align-items: center;
 }
 
-.remove {
-  min-height: var(--tap);
-  padding: 0 var(--s3);
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
+.listFromLink {
+  display: block;
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listFromLink:hover {
   color: var(--accent);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 3px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.listFromLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.listRemove {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.remove {
+  position: relative;
+  z-index: 1;
+  padding: 8px 0 8px 8px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: none;
+  border: none;
   cursor: pointer;
 }
 
 .remove:hover {
-  border-color: var(--accent);
+  color: var(--accent);
 }
 
+.remove:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── tablet: one card column fewer, the saved-from column narrows ──────── */
+@media (max-width: 1099px) {
+  .content {
+    padding: var(--s5) var(--gutter) var(--s7);
+  }
+
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .listHead,
+  .listRow {
+    grid-template-columns: 100px 150px minmax(0, 1fr) 190px 70px;
+  }
+}
+
+/* ── phone (Prototype Phone.dc.html 128–140) ───────────────────────────── */
 @media (max-width: 699px) {
-  .header {
-    padding-top: var(--s5);
+  .content {
+    padding: 14px var(--gutter) 28px;
   }
 
-  .controls {
-    align-items: stretch;
-    flex-direction: column;
+  .switchBtn,
+  .switchOn {
+    min-height: var(--tap);
+    width: var(--tap);
+    padding: 0;
   }
 
-  /* the row flex-basis becomes the block axis in a column: drop it */
-  .search {
-    flex: 0 0 auto;
+  /* the × is the only way to remove a word in the cards view: give it the 44px target */
+  .cardX {
+    margin: -14px -14px 0 0;
+    padding: 14px;
   }
 
-  .row {
-    grid-template-columns: minmax(0, 1fr);
+  /* the prototype's phone switch is icon-only; the label stays in the accessible name via aria-label */
+  .switchLabel {
+    display: inline-block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .side {
-    justify-content: flex-start;
+  .review {
+    flex: 1;
+    min-height: var(--tap);
+    font-size: 14px;
+  }
+
+  .filterInput {
+    width: 100%;
+    min-height: var(--tap);
+  }
+
+  .emptyBody {
+    font-size: var(--fs-body);
+  }
+
+  .cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .card {
+    gap: 5px;
+    min-height: 140px;
+    padding: var(--s4) 14px 14px;
+  }
+
+  .cardZh {
+    font-size: 38px;
+    line-height: 1.15;
+  }
+
+  .cardPinyin {
+    font-size: 13px;
+  }
+
+  .cardSense {
+    font-size: 14px;
+  }
+
+  /* phone list row: 中文 | pinyin + meaning + saved-from stacked | Remove */
+  .listHead {
+    display: none;
+  }
+
+  .listRow {
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'zh pinyin remove'
+      'zh sense remove'
+      'zh from remove';
+    min-height: 58px;
+  }
+
+  .listZh {
+    grid-area: zh;
+    font-size: 22px;
+  }
+
+  .listPinyin {
+    grid-area: pinyin;
+    padding-bottom: 0;
+    border-bottom: none;
+    font-size: 12.5px;
+  }
+
+  .listSense {
+    grid-area: sense;
+    padding-top: 0;
+    font-size: 14.5px;
+  }
+
+  .listFrom {
+    grid-area: from;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  .listFromLink {
+    font-size: 12px;
+  }
+
+  .listRemove {
+    grid-area: remove;
   }
 }

@@ -1,0 +1,447 @@
+/* D-033 review deck (ReviewDeck.tsx) — sizes and colours from design/prototype-d033:
+   Prototype.dc.html 262–283 (desktop) and Prototype Phone.dc.html 195–212 (phone), refs
+   screenshots/ref/p-review.png. tokens.css is the only source of shared colours; the two that
+   have no token are declared locally with a comment, as the orchestrator asked. */
+
+.scrim {
+  /* no token: the review room is a warmer ink than --bar, and the swipe green of the prototype */
+  --rv-bg: #24201d;
+  --rv-knew: #9fd1a8;
+  /* no token: the prototype's button white on the accent red */
+  --rv-white: #fff;
+
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* the answered card flies past the stage; never let it create a scrollbar */
+  overflow: hidden;
+  padding: var(--s5);
+  background: var(--rv-bg);
+  color: var(--on-bar);
+  font-family: var(--font-sans);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+  max-width: 760px;
+  outline: none;
+}
+
+/* ── progress row ───────────────────────────────────────────────────────── */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(640px, 100%);
+}
+
+.progress {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-bar-muted);
+  white-space: nowrap;
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  background: var(--bar-rule-2);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--nav-active);
+  transition: width 0.25s ease;
+}
+
+.exit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: var(--tap);
+  padding: 0;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--on-bar-2);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.exit:hover {
+  color: var(--on-bar);
+}
+
+.exit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.exitIcon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* ── the stack ──────────────────────────────────────────────────────────── */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 410px;
+}
+
+.back,
+.card {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 460px;
+  height: 400px;
+}
+
+.back {
+  display: block;
+}
+
+.back1 {
+  transform: translateX(calc(-50% - 40px)) rotate(-5deg);
+  background: var(--paper-2);
+}
+
+.back2 {
+  transform: translateX(calc(-50% + 30px)) rotate(3deg);
+  background: var(--on-bar-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  /* transform/opacity come from the component (drag + fly-off); the transition is the .26s ease */
+  transform: translateX(-50%) rotate(-1.5deg);
+  transition: transform 0.26s ease, opacity 0.26s ease;
+  background: var(--bar);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.card:active {
+  cursor: grabbing;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.cardZh {
+  font-family: var(--font-zh-serif);
+  font-weight: 400; /* KingHwa has one weight (D-032) */
+  font-size: 120px;
+  line-height: 1;
+  color: var(--on-bar);
+}
+
+.cardPinyin {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  color: var(--on-bar-muted);
+}
+
+.cardMeaning {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 40px;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--on-bar-2);
+}
+
+.cardExample {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.5;
+  color: var(--on-bar-muted);
+}
+
+.exampleZh {
+  font-family: var(--font-zh-serif);
+  font-size: var(--fs-body);
+  color: var(--on-bar-2);
+}
+
+.exampleKind {
+  align-self: center;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-bar-muted);
+  border: 1px solid var(--bar-line);
+}
+
+.cardHint {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--on-bar-faint);
+}
+
+/* the answer stamps shown while a card is dragged past the badge threshold */
+.stamp {
+  position: absolute;
+  top: 22px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 2px solid currentColor;
+  background: none;
+}
+
+.stampKnew {
+  right: 16px;
+  color: var(--rv-knew);
+  transform: rotate(12deg);
+}
+
+.stampLearning {
+  left: 16px;
+  color: var(--accent-on-dark);
+  transform: rotate(-12deg);
+}
+
+/* ── answers ────────────────────────────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 10px 18px;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  background: none;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.btnIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.btnLearning {
+  border: 1px solid var(--accent-on-dark);
+  color: var(--accent-on-dark);
+}
+
+.btnKnew {
+  border: 1px solid var(--rv-knew);
+  color: var(--rv-knew);
+}
+
+.btnAccent {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--rv-white);
+}
+
+.btnQuiet {
+  font-weight: 500;
+  border: 1px solid var(--bar-line);
+  color: var(--on-bar-2);
+}
+
+.keyHint {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--on-bar-faint);
+}
+
+.swipeHint {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--on-bar-faint);
+}
+
+/* ── done ───────────────────────────────────────────────────────────────── */
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.doneTitle {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 40px;
+  color: var(--on-bar);
+}
+
+.doneTally {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  color: var(--on-bar-2);
+}
+
+.doneButtons {
+  display: flex;
+  gap: 12px;
+  padding-top: var(--s2);
+}
+
+/* ── tablet: the deck narrows, the card keeps its 460px unless there is no room ── */
+@media (max-width: 1099px) {
+  .stage {
+    height: 400px;
+  }
+
+  .back,
+  .card {
+    width: min(460px, 100%);
+  }
+}
+
+/* ── phone (Prototype Phone.dc.html 195–212): full screen, card fills the width ── */
+@media (max-width: 699px) {
+  .scrim {
+    padding: var(--s5) var(--s4) var(--s6);
+    align-items: stretch;
+  }
+
+  .box {
+    gap: var(--s4);
+    max-width: none;
+    height: 100%;
+  }
+
+  .head {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .progress {
+    font-size: 10.5px;
+  }
+
+  .stage {
+    flex: 1;
+    height: auto;
+    min-height: 320px;
+  }
+
+  .back,
+  .card {
+    top: var(--s4);
+    bottom: var(--s2);
+    height: auto;
+    width: calc(100% - 28px);
+  }
+
+  .cardZh {
+    font-size: 96px;
+  }
+
+  .cardPinyin {
+    font-size: 20px;
+  }
+
+  .cardMeaning {
+    padding: 0 var(--s7);
+    font-size: 17px;
+  }
+
+  .cardHint {
+    bottom: 18px;
+    font-size: 11px;
+  }
+
+  .controls {
+    width: 100%;
+    gap: 12px;
+  }
+
+  .btn {
+    flex: 1;
+    height: 48px;
+    gap: 6px;
+  }
+
+  .keyHint,
+  .swipeHint {
+    display: none;
+  }
+
+  .doneTitle {
+    font-size: 36px;
+  }
+
+  .doneTally {
+    font-size: 16px;
+  }
+
+  .doneButtons {
+    flex-direction: column;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .fill {
+    transition: none;
+  }
+}

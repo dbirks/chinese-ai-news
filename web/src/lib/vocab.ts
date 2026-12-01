@@ -11,6 +11,9 @@ export const VOCAB_VERSION = 1
 export const VOCAB_UNAVAILABLE_MESSAGE =
   "Saving isn't available in this browser (private mode or storage blocked)."
 
+/** Last answer given in the review deck (D-033): "knew it" or "still learning". */
+export type ReviewResult = 'knew' | 'learning'
+
 export interface VocabEntry {
   saved_at: string
   sense_id?: string
@@ -18,6 +21,11 @@ export interface VocabEntry {
   surface?: string
   pinyin?: string
   english?: string
+  /** D-033 review metadata (optional): the last answer and when it was given. Old documents — and
+   *  documents written by a newer build — stay readable: readers ignore unknown keys, and a
+   *  missing pair simply means "never reviewed", so the storage format is backward compatible. */
+  review_result?: ReviewResult
+  reviewed_at?: string
 }
 
 /** Saved item as handed back by `list()`: entry plus its canonical glossary id. */
@@ -85,10 +93,12 @@ function coerceEntry(raw: unknown): VocabEntry | null {
   const saved_at = str(o.saved_at)
   if (!saved_at) return null
   const entry: VocabEntry = { saved_at }
-  for (const key of ['sense_id', 'article_id', 'surface', 'pinyin', 'english'] as const) {
+  for (const key of ['sense_id', 'article_id', 'surface', 'pinyin', 'english', 'reviewed_at'] as const) {
     const v = str(o[key])
     if (v) entry[key] = v
   }
+  const review_result = str(o.review_result)
+  if (review_result === 'knew' || review_result === 'learning') entry.review_result = review_result
   return entry
 }
 
@@ -181,6 +191,34 @@ export function remove(id: string): void {
   if (!(id in doc.entries)) return
   delete doc.entries[id]
   write(doc)
+}
+
+/**
+ * Record the answer the reader gave for a word in the review deck (D-033). Idempotent per answer,
+ * never touches `saved_at`, and says nothing about words that are no longer saved (a card can be
+ * removed in another tab while the deck is open).
+ */
+export function recordReview(id: string, knew: boolean): void {
+  const doc = read()
+  const entry = doc.entries[id]
+  if (!entry) return
+  entry.review_result = knew ? 'knew' : 'learning'
+  entry.reviewed_at = new Date().toISOString()
+  write(doc)
+}
+
+/**
+ * Deck order (D-033): words answered "still learning" come back first, then words never reviewed
+ * in this browser, then words already known. Inside each group the `list()` order (newest saved
+ * first) is kept, so the queue is stable and honest rather than shuffled.
+ */
+export function reviewOrder<T extends { review_result?: ReviewResult | undefined }>(items: T[]): T[] {
+  const rank = (item: T): number =>
+    item.review_result === 'learning' ? 0 : item.review_result === 'knew' ? 2 : 1
+  return items
+    .map((item, at) => ({ item, at, rank: rank(item) }))
+    .sort((a, b) => a.rank - b.rank || a.at - b.at)
+    .map(({ item }) => item)
 }
 
 /** Re-render on our own changes (window event) and on other tabs' changes (storage event). */
