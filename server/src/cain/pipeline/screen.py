@@ -7,7 +7,8 @@ classifier version is always recoverable, CLS-01) and an ``article_scores`` row 
 policy version, computed score, RNK-01). Then the funnel decision (PIPE-04):
 
 * spam / irrelevant → ``skipped`` (never published, never ranked, RNK-02).
-* score below ``[stages].enrich_min_screen``, the source's daily enrichment cap reached, or more
+* published more than ``[stages].enrich_max_age_days`` ago (``too_old``), score below
+  ``[stages].enrich_min_screen``, the source's daily enrichment cap reached, or more
   than ``[publication].max_chars`` of text → ``skipped`` too. Historically such an item was still
   handed to ``publish`` (a link-only card was policy-allowed); under ADR 0005 it is not, because the
   site lists complete articles only — it reaches the gate solely to take down a live snapshot.
@@ -268,8 +269,14 @@ def handle(job: queue.Job) -> dict:
     screen_score = score if score is not None else 0.0
     min_screen = float(_stage_cfg().get("enrich_min_screen", 0.35))
     cap = int(_stage_cfg().get("enrich_per_source_daily", 8))
+    max_age_days = int(_stage_cfg().get("enrich_max_age_days", 0) or 0)
     reason: str | None = None
-    if screen_score < min_screen:
+    if (max_age_days and article["published_at"] is not None
+            and (datetime.now(UTC) - article["published_at"]).days > max_age_days):
+        # A new source's first poll hands over its whole feed (one blog: 184 posts back to 2023); old
+        # posts would spend the source's daily slots and land in the feeds with stale dates.
+        reason = "too_old"
+    elif screen_score < min_screen:
         reason = "below_threshold"
     elif _daily_cap_reached(article["source_id"], cap):
         reason = "daily_cap"

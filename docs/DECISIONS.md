@@ -180,3 +180,14 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Footer is one row (wordmark + Sources); About is gone (there was no About page). The font licence notice and the
   "machine-generated and reviewed by a second model; translation review is not fact-checking" notice live in a
   Notices section at the bottom of /sources.
+
+## D-035: Catch-up after a quiet Latest, more Voices sources, jump-to-quote (owner, 2026-12-01)
+
+- The per-source daily enrichment cap went from 8 to 20: it had skipped ~150 screened stories in a week (74 from
+  Huxiu), which made Latest look stalled. The 149 capped stories from the last 7 days were re-queued from summarize.
+- Screening now skips anything published more than `[stages].enrich_max_age_days` (45) ago as `too_old`, so a new
+  source's first poll (whole feed, up to 184 posts) cannot spend the daily slots on old posts or fill Voices with
+  stale dates.
+- 13 personal AI/tech blogs added for Voices (researched by a pi worker, every feed curl-verified, robots allows `*`;
+  see docs/SOURCES.md). echovic.com stays off: its feed is 9.4 MB, over the 5 MB fetch cap.
+- Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.

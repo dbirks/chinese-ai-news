@@ -307,12 +307,13 @@ def test_screen_archival_essay_scores_without_freshness_signal():  # AC-05
 
 def test_screen_daily_cap_skips_but_enqueues_publish():
     art, rev = seed(load_fixture("benchmark-claim-lab"))
-    # Eight summaries already produced for this source today (synthetic filler rows).
+    # The cap's worth of summaries already produced for this source today (synthetic filler rows).
+    cap = int(pipeline_config()["stages"]["enrich_per_source_daily"])
     other_art, other_rev = seed(load_fixture("benchmark-claim-lab"), source_id=f"src-{art}")
     with db.conn() as c:
         c.execute("UPDATE articles SET source_id = %s WHERE id = %s",
                   (_row("articles", id=art)["source_id"], other_art))
-        for v in range(1, 9):
+        for v in range(1, cap + 1):
             run_id = new_id("run")
             c.execute(
                 "INSERT INTO processing_runs (id, stage, provider, requested_model, started_at, "
@@ -327,6 +328,24 @@ def test_screen_daily_cap_skips_but_enqueues_publish():
     assert out.get("skipped") == "daily_cap"
     assert _status(art) == ("skipped", "daily_cap")
     assert len(_jobs("publish")) == 1 and _jobs("summarize") == []
+
+
+
+def test_screen_skips_posts_older_than_the_enrichment_age_limit():
+    """A new source's first poll hands over its whole feed; old posts are scored but never enriched."""
+    limit = int(pipeline_config()["stages"]["enrich_max_age_days"])
+    old_art, old_rev = seed(load_fixture("benchmark-claim-lab"),
+                            published=datetime.now(UTC) - timedelta(days=limit + 5))
+    out = run_screen(old_art, old_rev)
+    assert out.get("skipped") == "too_old"
+    assert _status(old_art) == ("skipped", "too_old")
+    assert _row("article_scores", revision_id=old_rev)["score"] is not None  # still scored
+    assert _jobs("summarize") == []
+
+    new_art, new_rev = seed(load_fixture("benchmark-claim-lab"), source_id="src-age-recent",
+                            published=datetime.now(UTC) - timedelta(days=limit - 5))
+    assert run_screen(new_art, new_rev).get("skipped") is None
+    assert len(_jobs("summarize")) == 1
 
 
 # --------------------------------------------------------------------------- summarize

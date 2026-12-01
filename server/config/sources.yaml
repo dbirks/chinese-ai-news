@@ -535,3 +535,342 @@ sources:
     enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-26", full_content: false, robots: disallowed_ai}
+
+  # ── D-035 (2026-12-01): personal AI/tech blogs for Voices, researched by a pi worker; feeds curl-verified ──
+
+  - id: vonng
+    name: "Vonng Cloud Notes (老冯云数)"
+    name_zh: "老冯云数"
+    homepage: https://vonng.com
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools, open_source, business]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://vonng.com/ai/index.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 冯若航 (Vonng)"
+    license_url: null
+    terms_notes: "Personal blog by 冯若航 (Vonng). Prolific independent engineer/entrepreneur (Pigsty author) whose 'Agent 探路者' column covers real agent/SDD engineering plus cloud-and-chip economics from a Chinese builder's point of view; site-wide feed is https://vonng.com/index.xml if you also want his database and cloud-infrastructure essays. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 29 posts in last 90 days (feed holds 50, spanning 2026-09-19..2026-12-01), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  # echovic stays off: its full-text feed is 9.4 MB, over the fetcher's 5 MB response cap (2026-12-01).
+  - id: echovic
+    name: "Qingyun's Blog (青雲的工程笔记)"
+    name_zh: "青雲的博客"
+    homepage: https://www.echovic.com
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.echovic.com/feed.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 青雲"
+    license_url: null
+    terms_notes: "Personal blog by 青雲. A running '从 0 到 1 搭建自己的 Coding Agent' series that dissects Claude Code, Codex, pi and DeepSeek Harness internals in Chinese — the closest thing to a Chinese-language coding-agent textbook published weekly+. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 36 posts in last 90 days (feed holds 184 back to 2023-11), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: false
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: lukefan
+    name: "Old Fan's Stories (老范讲故事)"
+    name_zh: "老范讲故事"
+    homepage: https://lukefan.com
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [business, technology_culture, model_releases]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://lukefan.com/feed/
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 老范"
+    license_url: null
+    terms_notes: "Personal blog by 老范. Daily-ish Chinese commentary on the AI/LLM business: chip export controls, Nvidia financing, EV/platform fights, AI unemployment — useful for readers tracking how China's tech industry digests the AI shock. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in the last 8 days (feed capped at 10), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: wakaja
+    name: "WAKAJA long-form notes"
+    name_zh: "WAKAJA · 长文手记"
+    homepage: https://wakaja.top
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools, research]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://wakaja.top/rss.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© Tomorrowbye"
+    license_url: null
+    terms_notes: "Personal blog by Tomorrowbye. Careful, sceptical read-throughs of agent engineering claims (multi-agent PR review blind spots, harness adapters, agentic evals, tool retrieval) — a good antidote to hype posts. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 26 posts in last 90 days (feed holds 65 back to 2026-02), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  - id: ranchen
+    name: "Ran Chen"
+    name_zh: "陈然"
+    homepage: https://ranchen.org
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [technology_culture, business, agents]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://ranchen.org/rss.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 陈然 (Ran Chen)"
+    license_url: null
+    terms_notes: "Personal blog by 陈然 (Ran Chen). Independent writer/researcher on working *with* AI — one-person-company practice, AI-native organisations, token economics, and explicit pushback against romanticising 'AI transformation'; also runs a weekly newsletter. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 40 posts in last 90 days (feed holds 100 back to 2025-06), newest 2026-11-25. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  - id: charlestar
+    name: "Charlestar"
+    name_zh: "Charlestar"
+    homepage: https://charlestar.github.io
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [inference, training, developer_tools]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://charlestar.github.io/feed.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© Charlestar (GitHub: charlestar)"
+    license_url: null
+    terms_notes: "Personal blog by Charlestar (GitHub: charlestar). Deep LLM-inference systems writing in Chinese — Meta ad serving on borrowable GPUs, ByteDance TensorHub weight sync, AdamW/SwiGLU/KV-cache derivations — from someone who actually runs the clusters. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 38 days (feed capped at 10), newest 2026-11-27. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: futureaitw
+    name: "AI Observation Diary (AI 觀察日記 / AI 未來週報)"
+    name_zh: "AI觀察日記"
+    homepage: https://futureaitw.substack.com
+    languages: [zh-Hant]
+    region: null
+    source_type: independent_blog
+    topics: [business, technology_culture, model_releases]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://futureaitw.substack.com/feed
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© AI觀察家"
+    license_url: null
+    terms_notes: "Personal blog by AI觀察家. Traditional-Chinese weekly analysis of the AI industry ($200B infrastructure bets, Agent platform wars, enterprise OS angles) with a Taiwan/APAC vantage point that mainland outlets don't offer. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 20 posts in last 85 days (feed capped at 20), newest 2026-11-26. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: erishen
+    name: "Erishen"
+    name_zh: "Erishen"
+    homepage: https://erishen.cn
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools, open_source]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://erishen.cn/feed/
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© Erishen"
+    license_url: null
+    terms_notes: "Personal blog by Erishen. Senior full-stack engineer publishing his own agent runtime work in Chinese: Lume DSL, Resolve-Lume least-privilege agent architecture, A2A in practice, in-process ABAC — shipped code, not concept pieces. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 43 days (feed capped at 10), newest 2026-11-22. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  - id: innei
+    name: "Innei"
+    name_zh: "Innei"
+    homepage: https://innei.in
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [agents, developer_tools, technology_culture]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://innei.in/feed
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© Innei"
+    license_url: null
+    terms_notes: "Personal blog by Innei. Well-known Chinese indie hacker/full-stack dev writing on agent context assembly (DeepSeek 96.2% KV-cache hit-rate notes), skill A/B regression and the aesthetics of AI-era shipping. Note: the feed mixes long posts with short /notes entries, so item length varies a lot. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 54 days (feed capped at 10), newest 2026-11-29. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  - id: qiaomu
+    name: "Qiaomu (向阳乔木)"
+    name_zh: "向阳乔木"
+    homepage: https://www.qiaomu.ai
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [model_releases, agents, developer_tools]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://blog.qiaomu.ai/feed.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 向阳乔木 (ex-ByteDance commercialisation AI PM)"
+    license_url: null
+    terms_notes: "Personal blog by 向阳乔木 (ex-ByteDance commercialisation AI PM). A former ByteDance AI PM turning model releases, agent tools and foreign AI newsletters into hands-on Chinese tutorials and reviews; also runs the 'Next Token' podcast (not in this feed). robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 11 posts in last 90 days (feed holds 50 back to 2026-06), newest 2026-11-19. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: fankai
+    name: "Fan Kai on AI (范凯说AI)"
+    name_zh: "范凯说AI"
+    homepage: https://fankai.me
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [business, agents, technology_culture]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://fankai.me/feed
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 范凯"
+    license_url: null
+    terms_notes: "Personal blog by 范凯. Long-time Chinese developer-turned-entrepreneur writing a weekly letter on enterprise AI adoption, bots vs agents and building a personal AI practice; the site is a Substack custom domain. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 90 days, weekly (feed holds 20 back to 2025-12), newest 2026-11-24. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: raymondhouch
+    name: "Raymond Houch"
+    name_zh: "雷蒙"
+    homepage: https://raymondhouch.com
+    languages: [zh-Hant]
+    region: null
+    source_type: independent_blog
+    topics: [technology_culture, developer_tools, business]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://raymondhouch.com/feed/
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© 侯瑞龙 (Raymond Houch)"
+    license_url: null
+    terms_notes: "Personal blog by 侯瑞龙 (Raymond Houch). Taiwanese AI/marketing practitioner's weekly report: what he actually built with AI that week, how to delegate to agent CLIs, and Chinese-language profiles of AI operators — practical, non-hyped. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 82 days (feed capped at 10), newest 2026-11-29. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: true, robots: allowed}
+
+  - id: zoe_im
+    name: "Zoe"
+    name_zh: "Zoe"
+    homepage: https://zoe.im
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [training, inference, developer_tools]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://zoe.im/rss.xml
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© Zoe"
+    license_url: null
+    terms_notes: "Personal blog by Zoe. AI-infra engineer writing Chinese field notes on training and serving numbers (LLaMA 3 70B run cost, TPU vs GPU rooflines, exact FLOPs/KV-cache math) plus honest indie-product post-mortems. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days (feed capped at 20, spans 96 days), newest 2026-11-04. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
+
+  - id: xindoo
+    name: "XINDOO's Blog"
+    name_zh: "XINDOO的博客"
+    homepage: https://zxs.io
+    languages: [zh-Hans]
+    region: null
+    source_type: independent_blog
+    topics: [technology_culture, business, agents]
+    section_hint: voices
+    adapter: rss
+    adapter_config:
+      feed_url: https://zxs.io/feed
+    poll_interval_s: 14400
+    priority: 65
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© XINDOO (资深程序员)"
+    license_url: null
+    terms_notes: "Personal blog by XINDOO (资深程序员). A 10-year Chinese backend blogger now writing about how AI is changing software orgs ('AI 时代组织该怎么变？ 三家大厂刚给出三个答案', '程序员会消失吗？') — the working-engineer perspective on the Chinese industry. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days, 30 in last 365 (feed holds 100), newest 2026-11-30. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {full_content: false, robots: allowed}
