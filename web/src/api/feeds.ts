@@ -3,7 +3,7 @@
 // VITE_FIXTURES=1 every call answers from src/api/fixtures; in dev, a 404 or an
 // unreachable API also answers from the fixture so the frame stays browsable.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type {
+import type { PersonHit, PersonPhoto,
   EntityCard,
   GlossaryEntry,
   Mode,
@@ -49,10 +49,15 @@ export interface SearchHit extends StoryCard {
 
 export interface SearchResponse extends Page<SearchHit> {
   glossary: GlossaryEntry[]
+  /** D-033: the entry the query names exactly (not repeated in `glossary`), people by name, total story hits. */
+  exact?: GlossaryEntry | null
+  people?: PersonHit[]
+  story_count?: number
 }
 
 export interface PersonProfile extends EntityCard {
   articles: StoryCard[]
+  photo?: PersonPhoto | null
 }
 
 // --- fixture fallback ----------------------------------------------------

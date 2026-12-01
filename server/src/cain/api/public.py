@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict
 
 from cain import db
 from cain.api import feeds, ratelimit, schemas
@@ -15,10 +15,8 @@ from cain.ids import new_id
 router = APIRouter(prefix="/api", tags=["public"])
 
 
-class GlossaryDetail(schemas.GlossaryEntry):
+class GlossaryDetail(schemas.GlossaryDetail):
     model_config = ConfigDict(extra="ignore")
-
-    related_articles: list[schemas.StoryCard] = Field(default_factory=list)
 
 
 def _err(status: int, code: str, message: str) -> HTTPException:

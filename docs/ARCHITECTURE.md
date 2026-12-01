@@ -254,6 +254,28 @@ the owner took the "emerging signal" / "single source" badges out of the reader 
 
 Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSite=Strict session cookie; all other admin routes require it plus header `X-CSRF: 1` on writes. Routes: sources (list/create/update/enable/disable/poll-now/rights), articles (list by status, detail with revisions/segments/runs/reviews/translations, approve/hold/reject, reprocess, withdraw, pin/suppress, reclassify, **rollback** `{snapshot_id, reason}`), entity registry (**list/create/update/approve/retire** — `admin/entities.py`; approval requires a dated role with an https source), **retention/prune** (POST, applies `[retention]` windows), review queue, rights change, trends (merge/split/pin/rumor/recompute), glossary CRUD + feature word, corrections (list/resolve), jobs (stats/list/retry/cancel), budget (today/usage), submit-url, article annotations (`GET /articles/{id}/annotations`, `POST /annotations/{id}/suppress {reason}` → invalidates and republishes), and overview health (`stale_reviews`, `spend` anomaly, `content_mix`, publish `lag`). The admin article page is where a held-back story is diagnosed: status + `status_reason`, snapshots with `withdrawn_at` (plus the automatic `withdraw` row in the actions list, whose reason says "Still being translated and checked."), runs with exact model ids, and the rollback form.
 
+### 8.1 D-033 additions (Claude Design prototype)
+
+Storage: migration `0004_prototype_extras.sql` — `article_extras(revision_id, kind, data, run_id)` for
+`title_words` and `voice_quote`; `glossary_extras(entry_id, kind, data, run_id)` for `characters`;
+`glossary_entries.category_legacy`; `entity_photos` (licence-checked Commons photo bytes). Projection reads extras
+through `cain.publish.extras` and drops a stored value that no longer matches the published text (a title split
+that no longer spells the title, a quote that is no longer verbatim in the translation).
+
+| Endpoint / type | Addition |
+| --- | --- |
+| `StoryCard` | `pull_quote`, `author_role` (Voices cards; null until `voice_quote` ran) |
+| `ArticleView` | `title_gloss {words:[{zh,pinyin,en}], made_by}`, `author_profile` (EntityCard of the role-`author` entity) |
+| `GET /api/search` | `exact` (GlossaryEntry the query names exactly), `people: [{id,name_en,name_zh,role}]`, `story_count` |
+| `GET /api/latest/counts` | `FeedCounts {week_total, by_section, by_form}` over the last 7 days |
+| `GET /api/glossary` | each entry carries `seen_in`; `category` ∈ technical·industry·policy·culture after recategorisation |
+| `GET /api/glossary/{id}` | `seen_in`, `related_terms` (≤6), `characters {characters:[{char,pinyin,english,words}], note, made_by}` |
+| `GET /api/people/{id}` | `photo {url, license, credit, file_page_url}` or null; `GET /api/people/{id}/photo` serves the bytes |
+
+New stages (each a versioned prompt, `run_model`, flash role): `title_gloss` (after publish, per revision with a
+Chinese title), `voice_quote` (Voices-section articles), `glossary_chars` (per entry, cached), plus the
+`entity_profile` stage extended to role `author`, and `cain glossary recategorise` (one-off model pass).
+
 ## 9. Web
 - Routes: `/` home · `/latest` · `/top` (ranked, `getRanked`) · `/voices` · `/a/:id` article · `/trending` · `/glossary` · `/glossary/:id` · `/saved` · `/sources` · `/people/:id` · `/search` · `/admin/*` (incl. `/admin/entities`).
 - Styling: plain CSS. `src/styles/tokens.css` defines every colour/font/spacing token; components use CSS modules (`Component.module.css`) and tokens only — no raw hex outside tokens.css. Fonts: Source Serif 4 + IBM Plex Sans/Mono, self-hosted via @fontsource (owner decision 2026-11-28; the A/B switcher was removed).

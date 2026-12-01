@@ -25,7 +25,7 @@ import psycopg
 
 from cain.glossary import lookup
 from cain.pipeline.article_text import short_id
-from cain.publish import gate
+from cain.publish import extras, gate
 from cain.publish.gate import EXCERPT, FULL, LINK_ONLY, SUMMARY_ONLY
 
 __all__ = ["STORY_CARD_KEYS", "assert_no_forbidden", "build_public_doc", "story_card_view"]
@@ -34,7 +34,7 @@ __all__ = ["STORY_CARD_KEYS", "assert_no_forbidden", "build_public_doc", "story_
 STORY_CARD_KEYS: tuple[str, ...] = (
     "id", "title_en", "title_zh", "source", "author", "forms", "section", "topics",
     "published_at", "discovered_at", "is_archival", "teaser", "mode", "original_url",
-    "why_selected", "score", "dither_seed",
+    "why_selected", "score", "dither_seed", "pull_quote", "author_role",
 )
 
 MAX_TEASER = 3
@@ -656,6 +656,13 @@ def build_public_doc(
         "corrections": _corrections(c, article_id),
         "related": _related(c, article_id, fields["section"]),
     }
+    # D-033 extras (each null until its stage has run; see cain.publish.extras).
+    english = " ".join(str(seg.get("en") or "") for seg in segments)
+    doc.update(extras.voice_fields(c, ctx["revision_id"], english))
+    doc["title_gloss"] = extras.title_gloss(c, ctx["revision_id"], doc["title_zh"])
+    cards: dict[str, dict[str, Any] | None] = {}
+    doc["author_profile"] = extras.author_profile(
+        c, ctx["revision_id"], lambda entity_id, note: _card_from_entity(c, cards, entity_id, note))
 
     search_text = _search_text(doc, segments)
     doc = {key: doc[key] for key in _DOC_ORDER}
@@ -666,7 +673,7 @@ _DOC_ORDER: tuple[str, ...] = (
     "id", "title_en", "title_zh", "source", "author", "forms", "section", "topics", "published_at",
     "discovered_at", "is_archival", "teaser", "mode", "original_url", "why_selected", "score",
     "dither_seed", "tldr", "reading", "annotations", "entities", "provenance", "corrections",
-    "related",
+    "related", "pull_quote", "author_role", "title_gloss", "author_profile",
 )
 
 

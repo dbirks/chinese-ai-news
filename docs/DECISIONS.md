@@ -117,3 +117,22 @@ Implements the Claude Design handoff "masthead + home top" (frames 15d, 15f, 14b
   asks that the font not be used for education or other settings where character forms matter, because its glyphs
   are old-style letterpress forms. The glossary is a learning aid, so a standard face for glossary headwords is the
   fallback if that matters.
+
+## D-033: The Claude Design prototype for every page (owner, 2026-12-01)
+
+Implements `Prototype.dc.html` (desktop) and `Prototype Phone.dc.html` (390px), with "All Screens" round 2 as intent
+and the "1a watermark" Voices card. Supersedes D-032 where they differ.
+
+- Nav has five tabs: Top, Latest, Voices, Glossary, Saved. Trends live on the home page and expand in place;
+  `/trending` stays as an unlinked URL. Every page opens with a black title band; the footer is dark.
+- Search is a large panel over a blurred page: an exact glossary match in black, stories left, related terms and
+  people right; Enter opens the top result; `/search` stays as the full list. On phones it is a full-screen sheet
+  with Stories / Terms / People tabs.
+- The phone word-of-the-day box carries "Glossary entry →" again (the newer prototype wins over D-032's owner note).
+- New model-made data, each with provenance (`made_by`) and each dropped if it stops matching the published text:
+  the Chinese title split into words, a verbatim Voices pull quote and the author's role, author intros (the D-031
+  pipeline extended to authors), a character-by-character breakdown per glossary entry, and a one-off
+  recategorisation of glossary entries into technical / industry / policy / culture (old value kept).
+- People photos come only from Wikimedia Commons files with a reusable licence (CC0, public domain, CC BY,
+  CC BY-SA), are stored and served by us (no third-party request from readers), dithered, and credited with the
+  licence and a link to the file page. Otherwise the dithered placeholder shows.

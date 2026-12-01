@@ -4,7 +4,7 @@
 // every call answers from src/api/fixtures; in dev a missing/5xx API also answers from the fixture
 // so the frame stays browsable. A 404 for one glossary id is NOT swallowed: the saved list has to
 // be able to say "no longer in the glossary" honestly (SAVE-05).
-import type { GlossaryEntry, Page, StoryCard, TrendBlock } from './types'
+import type { GlossaryCharacters, GlossaryEntry, Page, StoryCard, TrendBlock } from './types'
 import { ApiError, fixturesEnabled, getJSON } from './client'
 import { parseISO } from '../lib/time'
 import glossaryJson from './fixtures/glossary.json'
@@ -18,6 +18,9 @@ export { getFeaturedWord } from './client'
 /** §8 GlossaryEntry + the `related_articles` the `/api/glossary/{id}` projection adds. */
 export interface GlossaryEntryDetail extends GlossaryEntry {
   related_articles: StoryCard[]
+  /** D-033 */
+  related_terms?: GlossaryEntry[]
+  characters?: GlossaryCharacters | null
 }
 
 export interface GlossaryParams {

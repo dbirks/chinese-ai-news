@@ -42,6 +42,10 @@ class StoryCard(BaseModel):
     why_selected: str | None = None
     score: float | None = None
     dither_seed: int = 0
+    # D-033 Voices cards: one sentence copied verbatim from the English translation (validated as a substring),
+    # and the author's role as the article states it. Both null until the voice_quote stage has run.
+    pull_quote: str | None = None
+    author_role: str | None = None
 
 
 class TrendArticle(BaseModel):
@@ -104,6 +108,51 @@ class GlossaryEntry(BaseModel):
     senses: list[Sense] = Field(default_factory=list)
     status: str = "approved"
     redirect_to: str | None = None
+    # D-033: how many current published articles annotate this entry (computed at request time on the glossary
+    # list and entry endpoints; null where it was not computed, e.g. inside an article's annotations).
+    seen_in: int | None = None
+
+
+class CharacterWord(BaseModel):
+    model_config = _ALLOW
+
+    zh: str
+    en: str
+
+
+class GlossaryCharacter(BaseModel):
+    model_config = _ALLOW
+
+    char: str
+    pinyin: str
+    english: str
+    words: list[CharacterWord] = Field(default_factory=list)
+
+
+class GlossaryCharacters(BaseModel):
+    """D-033: character-by-character breakdown of a multi-character entry, model-written and cached."""
+    model_config = _ALLOW
+
+    characters: list[GlossaryCharacter] = Field(default_factory=list)
+    note: str | None = None
+    made_by: str = ""
+
+
+class GlossaryDetail(GlossaryEntry):
+    model_config = _ALLOW
+
+    related_articles: list[StoryCard] = Field(default_factory=list)
+    related_terms: list[GlossaryEntry] = Field(default_factory=list)
+    characters: GlossaryCharacters | None = None
+
+
+class FeedCounts(BaseModel):
+    """D-033 Latest sidebar: published stories in the last 7 days, in total and per section / form."""
+    model_config = _ALLOW
+
+    week_total: int = 0
+    by_section: dict[str, int] = Field(default_factory=dict)
+    by_form: dict[str, int] = Field(default_factory=dict)
 
 
 class FeaturedArticle(BaseModel):
@@ -304,6 +353,22 @@ class CorrectionPublic(BaseModel):
     at: str
 
 
+class TitleWord(BaseModel):
+    model_config = _ALLOW
+
+    zh: str
+    pinyin: str | None = None  # null for tokens that are not Chinese words (Latin names, punctuation)
+    en: str | None = None
+
+
+class TitleGloss(BaseModel):
+    """D-033: the Chinese title split into words with pinyin and a short gloss (one model call, provenance)."""
+    model_config = _ALLOW
+
+    words: list[TitleWord] = Field(default_factory=list)
+    made_by: str = ""
+
+
 class ArticleView(StoryCard):
     model_config = _ALLOW
 
@@ -314,6 +379,9 @@ class ArticleView(StoryCard):
     provenance: Provenance
     corrections: list[CorrectionPublic] = Field(default_factory=list)
     related: list[StoryCard] = Field(default_factory=list)
+    title_gloss: TitleGloss | None = None
+    # D-033: the article's author, with the D-031 web-sourced intro when one passed the context check.
+    author_profile: EntityCard | None = None
 
 
 class SourceInfo(SourceRef):
@@ -334,10 +402,30 @@ class SourcesResponse(BaseModel):
     methodology_md: str = ""
 
 
+class PersonPhoto(BaseModel):
+    """D-033: a Wikimedia Commons photo with a reusable licence, served from our own /api (never hotlinked)."""
+    model_config = _ALLOW
+
+    url: str              # /api/people/{id}/photo
+    license: str
+    credit: str
+    file_page_url: str
+
+
 class PersonResponse(EntityCard):
     model_config = _ALLOW
 
     articles: list[StoryCard] = Field(default_factory=list)
+    photo: PersonPhoto | None = None
+
+
+class PersonHit(BaseModel):
+    model_config = _ALLOW
+
+    id: str
+    name_en: str | None = None
+    name_zh: str | None = None
+    role: str | None = None   # "Founder & CEO, Example Lab" from the newest role, else the context note
 
 
 class SearchHit(StoryCard):
@@ -352,6 +440,11 @@ class SearchResponse(BaseModel):
     items: list[SearchHit] = Field(default_factory=list)
     next_cursor: str | None = None
     glossary: list[GlossaryEntry] = Field(default_factory=list)
+    # D-033: the glossary entry the query names exactly (hanzi, toneless pinyin, or one English sense), if any;
+    # it is not repeated in ``glossary``. ``people`` are entities (approved, or auto with an intro) by name.
+    exact: GlossaryEntry | None = None
+    people: list[PersonHit] = Field(default_factory=list)
+    story_count: int = 0      # total story hits (first page shows up to limit)
 
 
 class CorrectionIn(BaseModel):
@@ -387,3 +480,5 @@ class Health(BaseModel):
     # True when nothing has been published for [schedule] stall_alert_hours while work waits in the queue.
     publishing_stalled: bool = False
     queue: dict[str, Any] = Field(default_factory=dict)
+
+

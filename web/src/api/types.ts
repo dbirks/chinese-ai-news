@@ -10,6 +10,9 @@ export interface StoryCard {
   teaser: string[]            // first 1–3 TL;DR bullets (empty for link_only)
   mode: Mode; original_url: string; why_selected: string | null; score: number | null
   dither_seed: number         // deterministic per article, for the dither art
+  /** D-033 Voices cards: a sentence copied verbatim from the translation, and the author's role as the article
+   *  states it. Absent/null until the pipeline has made them. */
+  pull_quote?: string | null; author_role?: string | null
 }
 export interface TrendItem { id: string; cluster_id: string | null; rank: number; kind: 'event'|'topic'|'discussion'; label: 'emerging'|'established'|'renewed_discussion'|'single_source'
   confirmation: string; title_en: string; title_zh: string | null; synthesis: string | null
@@ -23,7 +26,9 @@ export interface HomeResponse { generated_at: string; top_pick: StoryCard | null
 export interface Page<T> { items: T[]; next_cursor: string | null }
 export interface GlossaryEntry { id: string; simplified: string; traditional: string | null; pinyin: string; category: string
   senses: { id: string; english: string; note: string | null; example_zh: string | null; example_en: string | null; example_kind: string | null }[]
-  status: 'approved'|'retired'; redirect_to: string | null }
+  status: 'approved'|'retired'; redirect_to: string | null
+  /** D-033: current published articles that annotate this entry (glossary list/entry endpoints only). */
+  seen_in?: number | null }
 export interface Annotation { id: string; sense_id: string | null; segment_id: string; layer: 'en'|'zh'|'summary'; start: number; end: number; surface: string
   kind: 'term'|'vocab'|'cultural'|'person'|'organization'|'contested'; learning_only: boolean; uncertain: boolean
   note: string | null; glossary: GlossaryEntry | null; entity: EntityCard | null }
@@ -42,4 +47,17 @@ export interface ArticleView extends StoryCard {
   tldr: { input_scope: string; claims: { text: string; claim_type: string; speaker: string | null; segment_ids: string[] }[]; thesis: string | null; caveats: string[] } | null
   reading: { mode: Mode; reason: string; segments: { id: string; kind: string; zh: string | null; en: string | null }[] }
   annotations: Annotation[]; entities: EntityCard[]; provenance: Provenance
-  corrections: { public_note: string; at: string }[]; related: StoryCard[] }
+  corrections: { public_note: string; at: string }[]; related: StoryCard[]
+  /** D-033: the Chinese title split into words (pinyin/en null for Latin names and punctuation). */
+  title_gloss?: TitleGloss | null
+  /** D-033: the author, with a web-sourced intro (background) when one passed the context check. */
+  author_profile?: EntityCard | null }
+export interface TitleWord { zh: string; pinyin: string | null; en: string | null }
+export interface TitleGloss { words: TitleWord[]; made_by: string }
+/** D-033 glossary categories shown to readers (older entries may still carry a legacy value until recategorised). */
+export type GlossaryCategory = 'technical' | 'industry' | 'policy' | 'culture'
+export interface GlossaryCharacter { char: string; pinyin: string; english: string; words: { zh: string; en: string }[] }
+export interface GlossaryCharacters { characters: GlossaryCharacter[]; note: string | null; made_by: string }
+export interface PersonPhoto { url: string; license: string; credit: string; file_page_url: string }
+export interface PersonHit { id: string; name_en: string | null; name_zh: string | null; role: string | null }
+export interface FeedCounts { week_total: number; by_section: Record<string, number>; by_form: Record<string, number> }
