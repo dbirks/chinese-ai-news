@@ -1,6 +1,7 @@
 // The right rail (D-033): who wrote it, which glossary words the piece annotates, and — under the
 // body on phones — nothing else. Every block here is built from fields the record carries; an
 // absent author intro leaves the bio out rather than filling it in.
+import { bylineName } from '../../lib/byline'
 import { Link } from 'react-router'
 import type { Annotation, ArticleView, GlossaryEntry } from '../../api/types'
 import { isAvailable, VOCAB_UNAVAILABLE_MESSAGE } from '../../lib/vocab'
@@ -46,7 +47,7 @@ export interface AuthorBoxProps {
  */
 export function AuthorBox({ article }: AuthorBoxProps) {
   const profile = article.author_profile ?? null
-  const name = article.author ?? profile?.name_en ?? profile?.name_zh ?? null
+  const name = bylineName(article.author) ?? profile?.name_en ?? profile?.name_zh ?? null
   if (!name && !profile) return null
 
   const summary = profile?.background ?? null

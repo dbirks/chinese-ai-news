@@ -532,7 +532,7 @@ export function InlineSearch() {
             role="listbox"
             aria-label="Search suggestions"
             aria-busy={pending && !error}
-            className={`${styles.body} ${pending ? styles.stale : ''}`}
+            className={`${styles.body} ${terms.length === 0 && people.length === 0 ? styles.bodyOne : ''} ${pending ? styles.stale : ''}`}
           >
             {hasQuery && !error && (exact !== null || hasBody) ? (
               <>
@@ -575,6 +575,7 @@ export function InlineSearch() {
                   })}
                   {stories.length === 0 ? <p className={styles.noStories}>No stories match.</p> : null}
                 </div>
+                {terms.length > 0 || people.length > 0 ? (
                 <div role="group" aria-label="Related terms and people" className={styles.rightCol}>
                   {terms.length > 0 ? (
                     <div className={styles.rightGroup}>
@@ -624,6 +625,7 @@ export function InlineSearch() {
                     </div>
                   ) : null}
                 </div>
+                ) : null}
                   </>
                 ) : null}
               </>

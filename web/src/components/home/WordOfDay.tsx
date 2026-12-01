@@ -42,7 +42,7 @@ export function WordOfDay({
     >
       {variant === 'compact' ? (
         <>
-          <span className={styles.zh} lang="zh-Hans">
+          <span className={`${styles.zh} ${entry.simplified.length > 2 ? styles.zhLong : ''}`} lang="zh-Hans">
             {entry.simplified}
           </span>
           <span className={styles.right}>

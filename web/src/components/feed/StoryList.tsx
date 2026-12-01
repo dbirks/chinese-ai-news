@@ -1,3 +1,4 @@
+import { bylineName } from '../../lib/byline'
 import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router'
 import type { Mode, SectionKey, StoryCard } from '../../api/types'
@@ -64,7 +65,7 @@ export function StoryRow({
         </h2>
         {showAuthor ? (
           <p className={styles.author} data-testid="story-author">
-            {story.author ?? 'Author unattributed'} in {story.source?.name ?? 'Unknown source'}
+            {bylineName(story.author) ?? 'Author unattributed'} in {story.source?.name ?? 'Unknown source'}
           </p>
         ) : null}
         {story.teaser?.[0] ? <p className={styles.teaser}>{story.teaser[0]}</p> : null}

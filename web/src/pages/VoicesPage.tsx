@@ -3,6 +3,7 @@
 // Only a verbatim `pull_quote` may be drawn as a quote; without one the card shows the first summary bullet
 // in the same italic voice but with no quote mark and no watermark, because a summary is not a quotation.
 // Filters keep living in the URL exactly as on /latest and /top (UX-05); the card is one link to the article.
+import { bylineName } from '../lib/byline'
 import { Link, useSearchParams } from 'react-router'
 import type { StoryCard } from '../api/types'
 import { feedParams, filterQuery, getVoices, hasActiveFilters, useFeed } from '../api/feeds'
@@ -27,7 +28,7 @@ export function summaryText(story: StoryCard): string | null {
 
 /** Attribution line "— Name"; an unattributed piece is credited to the source that published it. */
 export function authorLine(story: StoryCard): string | null {
-  const author = trim(story.author) ?? trim(story.source?.name)
+  const author = bylineName(story.author) ?? trim(story.source?.name)
   return author ? `— ${author}` : null
 }
 
@@ -37,7 +38,7 @@ export function roleLine(story: StoryCard): string | null {
   if (role) return role
   // With no stated role the source name is the honest label; when the source *is* the byline
   // (author absent) a second copy of its name would be noise.
-  return trim(story.author) ? trim(story.source?.name) : null
+  return bylineName(story.author) ? trim(story.source?.name) : null
 }
 
 /** One 1a card. The title carries the real link; a stretched pseudo-element makes the whole card clickable. */

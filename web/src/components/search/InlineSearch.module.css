@@ -237,6 +237,11 @@
   grid-template-columns: minmax(0, 1fr) 280px;
 }
 
+/* No related terms and no people: the stories take the full width instead of leaving an empty white column. */
+.bodyOne {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .colHead {
   display: flex;
   align-items: baseline;

@@ -4,6 +4,7 @@
 // published time. Right column: the TL;DR claims as a list plus the author's own caveat, and one
 // mono line built only from real fields — reading mode, review result and word count.
 // No reading-mode badge, no invented bio, no invented translation of the headline.
+import { bylineName } from '../../lib/byline'
 import type { ArticleView, Mode } from '../../api/types'
 import { SECTION_NAMES } from '../../api/feeds'
 import { hhmm, isoTitle, shortDate } from '../../lib/time'
@@ -101,9 +102,9 @@ export function ArticleHeader({ article }: ArticleHeaderProps) {
           <TitleGloss gloss={article.title_gloss} titleZh={article.title_zh} />
 
           <p className={styles.meta} data-testid="article-meta">
-            {article.author ? (
+            {bylineName(article.author) ? (
               <>
-                <span>{article.author}</span>
+                <span>{bylineName(article.author)}</span>
                 <span aria-hidden="true">{' · '}</span>
               </>
             ) : null}

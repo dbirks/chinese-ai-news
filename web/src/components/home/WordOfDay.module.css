@@ -39,8 +39,9 @@
 
 .row1 {
   display: flex;
+  flex-wrap: wrap; /* a long pinyin goes under the tag instead of out of the box */
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 8px;
   min-width: 0;
 }
 
@@ -104,6 +105,12 @@
 
 .compact .zh {
   font-size: 40px;
+}
+
+/* Three or more characters (算法备案) would crowd the 340px column at 40px: step down so the tag, pinyin and
+   meaning keep their room. */
+.compact .zhLong {
+  font-size: 28px;
 }
 
 .tall .zh {

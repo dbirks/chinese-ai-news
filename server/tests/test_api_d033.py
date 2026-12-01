@@ -341,3 +341,12 @@ def test_auto_person_with_intro_is_public_with_background(client):
     assert res.json()["status"] == "auto"
     assert res.json()["background"]["text_en"].startswith("Sample Person C")
     assert client.get("/api/people/ent_auto_bare").status_code == 404
+
+
+def test_byline_drops_urls_and_emails():
+    from cain.publish.projection import byline
+
+    assert byline(" Sample Author ") == "Sample Author"
+    assert byline("https://example.test/p/author/sample") is None
+    assert byline("sample@example.test") is None
+    assert byline(None) is None

@@ -571,6 +571,14 @@ def _annotations(
 
 # ─────────────── the document ───────────────
 
+def byline(raw: str | None) -> str | None:
+    """The author field as a name, or None: some feeds put a profile URL or an email address there."""
+    name = (raw or "").strip()
+    if not name or re.match(r"https?://", name, re.IGNORECASE) or re.search(r"\S+@\S+\.\S+", name) or len(name) > 80:
+        return None
+    return name
+
+
 def build_public_doc(
     conn: psycopg.Connection, article_id: str, decision: gate.GateDecision
 ) -> dict[str, Any]:
@@ -631,7 +639,7 @@ def build_public_doc(
         "title_en": title_en,
         "title_zh": ctx["original_title"] if (ctx["language"] or "").startswith("zh") else None,
         "source": _source_ref(ctx),
-        "author": ctx["author_name"],
+        "author": byline(ctx["author_name"]),
         "forms": fields["forms"],
         "section": fields["section"],
         "topics": fields["topics"],
