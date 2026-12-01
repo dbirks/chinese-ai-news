@@ -63,7 +63,7 @@ export function Trends() {
 
 function TrendCluster({ item, onDone }: { item: TrendItem; onDone: () => void }) {
   // Trend items carry their event cluster id; the field stays editable for merge targets.
-  const [clusterId, setClusterId] = useState(item.cluster_id ?? item.id)
+  const [clusterId, setClusterId] = useState(item.cluster_id ?? '')
   const [into, setInto] = useState('')
   const [splitPicks, setSplitPicks] = useState<string[]>([])
   const [confirmation, setConfirmation] = useState('unconfirmed')

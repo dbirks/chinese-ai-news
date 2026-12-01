@@ -26,6 +26,7 @@ from cain.pipeline.schemas import (
     TitleGlossOutput,
     TranslationOutput,
     TrendSynthesisOutput,
+    TrendThemesOutput,
     VoiceQuoteOutput,
 )
 from cain.providers import router
@@ -263,6 +264,53 @@ def trend_output(user: str, rng: random.Random) -> dict[str, Any]:
     return {"title_en": "Sample trend", "title_zh": "示例话题", "synthesis": "Sample synthesis text."}
 
 
+#: D-034: one ``[aN] source: … | topics: … | title — bullet`` line of the theme-pass input
+_THEME_LINE = re.compile(r"^\[(a\d+)\] source: (?P<source>[^|]*?) \| topics: (?P<topics>[^|]*?) \|", re.MULTILINE)
+
+
+def trend_themes_output(user: str, rng: random.Random) -> dict[str, Any]:
+    """Deterministic theme finder for fixtures and the offline demo (never a real editorial answer).
+
+    Reads the ``[aN] … | topics: …`` lines it was given and returns ONE obviously synthetic theme for
+    the most common topic tag carried by at least three lines from at least two sources; anything
+    else returns ``{"themes": []}``, so a fixture corpus with no shared topic gets an empty rail —
+    the same honest answer the real model is asked for.
+    """
+    lines = [(m.group(1), m.group("source").strip(),
+              [t.strip() for t in m.group("topics").split(",") if t.strip() and t.strip() != "none"])
+             for m in _THEME_LINE.finditer(user)]
+    if len(lines) < 3:
+        return {"themes": []}
+    by_topic: dict[str, list[tuple[str, str]]] = {}
+    for ref, source, topics in lines:
+        for topic in topics:
+            by_topic.setdefault(topic, []).append((ref, source))
+    # most shared topic wins; ties break on the topic name so the output stays deterministic
+    best = max(by_topic.items(), key=lambda item: (len(item[1]), -_topic_rank(item[0]), item[0]), default=None)
+    if best is None:
+        return {"themes": []}
+    topic, hits = best
+    sources = sorted({source for _ref, source in hits})
+    if len(hits) < 3 or len(sources) < 2:
+        return {"themes": []}
+    refs = [ref for ref, _source in hits][:10]
+    label = topic.replace("_", " ")
+    return {"themes": [{
+        "title_en": f"Sample theme: {label}"[:120],
+        "title_zh": None,
+        "synthesis": (f"Sample theme (synthetic): {len(refs)} published articles from {len(sources)} "
+                      f"sources ({', '.join(sources)}) all carry the topic {label}. Fixture text for "
+                      "tests and the offline demo — not a real editorial judgement."),
+        "article_refs": refs,
+    }]}
+
+
+def _topic_rank(topic: str) -> int:
+    """Stable tie-break: earlier in ``_TOPIC_MAP`` wins, unknown topics sort last."""
+    order = list(_TOPIC_MAP)
+    return order.index(topic) if topic in order else len(order)
+
+
 _GENERATORS: dict[str, Any] = {
     ScreenOutput.__name__: screen_output,
     StructuredSummary.__name__: summary_output,
@@ -271,6 +319,7 @@ _GENERATORS: dict[str, Any] = {
     AnnotateOutput.__name__: annotate_output,
     EntityProfileOutput.__name__: entity_profile_output,
     TrendSynthesisOutput.__name__: trend_output,
+    TrendThemesOutput.__name__: trend_themes_output,
     # D-033 stages: deliberately empty/neutral; tests script real answers.
     TitleGlossOutput.__name__: lambda user, rng: {"words": [{"zh": "示例", "pinyin": "shìlì", "en": "sample"}]},
     VoiceQuoteOutput.__name__: lambda user, rng: {"quote": "", "author_role": None},

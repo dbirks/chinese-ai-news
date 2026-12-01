@@ -172,6 +172,9 @@ def publish_article(
                     "source": {"id": source, "name": source, "homepage": "https://example.test",
                                "name_zh": None, "source_type": "independent_blog"},
                     "published_at": published.isoformat().replace("+00:00", "Z"),
+                    # StoryCard.discovered_at is required: /api/home cannot project a card without it
+                    # (D-034 theme tests read the home trending block).
+                    "discovered_at": (discovered or datetime.now(UTC)).isoformat().replace("+00:00", "Z"),
                     "mode": mode}),
              title),
         )

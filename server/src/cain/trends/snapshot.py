@@ -19,6 +19,15 @@ several sources are dropped before synthesis (:func:`cain.trends.cluster.single_
 cluster the model answers ``is_trend: false`` to is dropped after it — ranks are numbered over what
 is left, and when nothing is left the snapshot is ``empty``, so the API serves an empty list rather
 than a padded rail.
+
+D-034 also added the **theme pass** (:mod:`cain.trends.themes`): clustering can only group articles
+that share one event or entity, which in production left ~190 single-article clusters and an empty
+rail. The theme pass asks the model, once per snapshot, for themes developing across *different*
+stories in a week of published articles. Rail order is themes first (in the model's own order), then
+the qualifying event clusters, skipping a cluster whose articles are all already shown under the
+themes (it is the same story told twice), capped at ``[trends].max_items``. A theme item carries
+``cluster_id`` NULL and kind ``'topic'``; the snapshot is ``empty`` only when *both* passes came up
+empty, and a theme-pass failure never fakes a theme — the cluster path still runs on its own.
 """
 from __future__ import annotations
 
@@ -35,6 +44,7 @@ from cain.prompts import load as load_prompt
 from cain.prompts import render, wrap_untrusted
 from cain.trends import cluster as clustering
 from cain.trends import score as scoring
+from cain.trends import themes
 
 logger = log.get("trends.snapshot")
 
@@ -194,7 +204,28 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
         and not clustering.single_release_only(item["cluster"]["mentions"])
     ]
     eligible.sort(key=lambda item: (-item["score"], -item["total_mentions"], item["cluster"]["id"]))
-    chosen = eligible[: max_items()]
+
+    # D-034: the theme pass runs **once** per compute, across different stories rather than inside one
+    # cluster. A model failure costs the rail its themes (logged), never a fabricated one; a token
+    # budget pause is systemic and re-raised by themes.compute.
+    theme_pass = themes.compute(now=now)
+    theme_rows = themes.item_rows(theme_pass["themes"], theme_pass["run_id"], now)
+    themed_ids = {article_id for row in theme_rows for article_id in row["article_ids"]}
+
+    # Themes hold the rail first (model order); an event cluster whose articles are all already under a
+    # theme (any of them — the reader has seen every one of them) tells the same story twice, so it is
+    # skipped, and the whole rail stays under max_items.
+    room = max(0, max_items() - len(theme_rows))
+    chosen: list[dict[str, Any]] = []
+    inside_theme: list[str] = []
+    for item in eligible:
+        members = set(_publishable_ids(item["cluster"]))
+        if members and members <= themed_ids:
+            inside_theme.append(item["cluster"]["id"])
+            logger.info("trend_cluster_inside_theme", extra={"cluster_id": item["cluster"]["id"]})
+            continue
+        if len(chosen) < room:
+            chosen.append(item)
 
     outputs: list[dict[str, Any]] = []
     rejected: list[str] = []
@@ -208,17 +239,34 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
             logger.info("trend_cluster_rejected", extra={"cluster_id": item["cluster"]["id"],
                                                         "reason": "is_trend=false"})
             continue
-        outputs.append(
-            {
-                "item": item,
-                "run_id": run_id,
-                "title_en": (synthesis["title_en"] or _heading(item["cluster"]))[:120],
+        state, result = item["cluster"], item
+        outputs.append({
+            "item": item,
+            "row": {
+                "id": ids.new_id("tri"),
+                "cluster_id": state["id"],
+                "kind": state["kind"],
+                "label": result["label"],
+                "title_en": (synthesis["title_en"] or _heading(state))[:120],
                 "title_zh": synthesis["title_zh"],
                 "synthesis": synthesis["synthesis"],
-            }
-        )
+                "synthesis_run_id": run_id,
+                "score": result["score"],
+                "components": result["components"],
+                "independent_sources": result["independent_sources"],
+                "total_mentions": result["total_mentions"],
+                "first_seen_at": result["first_seen_at"],
+                "last_seen_at": result["last_seen_at"],
+                "article_ids": _publishable_ids(state),
+            },
+        })
 
-    status = "published" if outputs else "empty"
+    # themes first (model order), then the surviving event clusters (already score-ordered)
+    rail: list[dict[str, Any]] = [
+        {"row": row, "cluster": None} for row in theme_rows
+    ] + [{"row": out["row"], "cluster": out["item"]["cluster"]} for out in outputs]
+
+    status = "published" if rail else "empty"
     snapshot_id = ids.new_id("trs")
     with db.conn() as c:
         c.execute(
@@ -228,8 +276,8 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
             """,
             (snapshot_id, now, window_hours, algorithm_version(), status),
         )
-        for rank, out in enumerate(outputs, start=1):
-            state, result = out["item"]["cluster"], out["item"]
+        for rank, entry in enumerate(rail, start=1):
+            row = entry["row"]
             c.execute(
                 """
                 INSERT INTO trend_items
@@ -239,11 +287,10 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
-                    ids.new_id("tri"), snapshot_id, state["id"], rank, state["kind"], result["label"],
-                    out["title_en"], out["title_zh"], out["synthesis"], out["run_id"],
-                    result["score"], Jsonb(result["components"]), result["independent_sources"],
-                    result["total_mentions"], result["first_seen_at"], result["last_seen_at"],
-                    _publishable_ids(state),
+                    row["id"], snapshot_id, row["cluster_id"], rank, row["kind"], row["label"],
+                    row["title_en"], row["title_zh"], row["synthesis"], row["synthesis_run_id"],
+                    row["score"], Jsonb(row["components"]), row["independent_sources"],
+                    row["total_mentions"], row["first_seen_at"], row["last_seen_at"], row["article_ids"],
                 ),
             )
     return {
@@ -255,25 +302,35 @@ def _compute(window_hours: int, now: datetime) -> dict[str, Any]:
         "clusters": len(states),
         "eligible": len(eligible),
         "rejected": len(rejected),
-        "items": [
-            {
-                "rank": rank,
-                "cluster_id": out["item"]["cluster"]["id"],
-                "kind": out["item"]["cluster"]["kind"],
-                "label": out["item"]["label"],
-                "confirmation": out["item"]["cluster"]["confirmation"],
-                "title_en": out["title_en"],
-                "synthesis": out["synthesis"],
-                "score": out["item"]["score"],
-                "components": out["item"]["components"],
-                "independent_sources": out["item"]["independent_sources"],
-                "total_mentions": out["item"]["total_mentions"],
-                "article_ids": _publishable_ids(out["item"]["cluster"]),
-            }
-            for rank, out in enumerate(outputs, start=1)
-        ],
+        "themes": len(theme_rows),
+        "theme_articles": theme_pass["articles"],
+        **({"theme_note": theme_pass["note"]} if theme_pass.get("note") else {}),
+        "inside_theme": len(inside_theme),
+        "items": _item_summary(rail),
         "evidence": len(detail["evidence"]),
     }
+
+
+def _item_summary(rail: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rail as the job result and the admin views read it (themes first, then clusters)."""
+    summary = []
+    for rank, entry in enumerate(rail, start=1):
+        row, cluster = entry["row"], entry["cluster"]
+        summary.append({
+            "rank": rank,
+            "cluster_id": row["cluster_id"],
+            "kind": row["kind"],
+            "label": row["label"],
+            "confirmation": cluster["confirmation"] if cluster else None,
+            "title_en": row["title_en"],
+            "synthesis": row["synthesis"],
+            "score": row["score"],
+            "components": row["components"],
+            "independent_sources": row["independent_sources"],
+            "total_mentions": row["total_mentions"],
+            "article_ids": row["article_ids"],
+        })
+    return summary
 
 
 def compute(window_hours: int | None = None, now: datetime | None = None) -> dict[str, Any]:

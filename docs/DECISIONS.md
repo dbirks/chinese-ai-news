@@ -170,6 +170,11 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   their columns. Section columns on the home page show titles only.
 - Trends are themes across at least two sources and three articles, titled and described by trend_synthesis v2,
   which can reject a cluster that has no real theme; with none, the rail is hidden. All trends start collapsed.
+  Event clustering alone left production with ~190 single-article clusters and no trends, so a theme pass
+  (`trend_themes` v1, one flash call per snapshot over a week of published titles + first TL;DR bullet) names
+  themes across different stories; code keeps a theme only when its refs clear the same two floors and its title
+  is not an article headline. Theme items rank first and have no event cluster (`trend_items.cluster_id` NULL,
+  migration 0006); rumour-only coverage is not themed.
 - Voices is personal writing only: sources with `source_type: independent_blog`. China Digital Times and Sspai move
   to Industry & society; opinion pieces from outlets stay in their own section.
 - Footer is one row (wordmark + Sources); About is gone (there was no About page). The font licence notice and the

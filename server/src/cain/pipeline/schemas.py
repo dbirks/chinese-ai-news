@@ -191,6 +191,50 @@ class TrendSynthesisOutput(BaseModel):
     is_trend: bool = True
 
 
+class TrendTheme(BaseModel):
+    """One theme the model found across *different* stories (D-034, trends/themes.py).
+
+    ``article_refs`` are the ``[aN]`` tags of the input lines; unknown tags are dropped in code and a
+    theme is kept only when the surviving refs still clear the two floors in ``[trends]``.
+    """
+
+    title_en: str = Field(min_length=1, max_length=120)
+    title_zh: str | None = Field(default=None, max_length=40)
+    # An empty overview is kept (title + articles only), never a validation failure that would cost
+    # the whole pass its themes; the prompt asks for 2–3 sentences.
+    synthesis: str = Field(default="", max_length=600)
+    article_refs: list[str] = Field(default_factory=list, max_length=12)
+
+
+class TrendThemesOutput(BaseModel):
+    """trend_themes (D-034): up to six themes, or ``{"themes": []}`` when nothing converges."""
+
+    themes: list[TrendTheme] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _lenient(cls, data):
+        """Clip near-miss output instead of losing every theme over one long field (see _repair_summary).
+
+        Only formatting is repaired — the number of themes and their refs are the model's answer, and
+        code validates the refs against the input list afterwards.
+        """
+        if not isinstance(data, dict):
+            return data
+        themes = []
+        for theme in (data.get("themes") or [])[:6]:
+            if not isinstance(theme, dict) or not str(theme.get("title_en") or "").strip():
+                continue
+            theme = dict(theme)
+            theme["title_en"] = _clip(str(theme["title_en"]).strip(), 120)
+            theme["synthesis"] = _clip(str(theme.get("synthesis") or ""), 600)
+            if theme.get("title_zh") is not None:
+                theme["title_zh"] = _clip(str(theme["title_zh"]), 40) or None
+            theme["article_refs"] = [str(r) for r in (theme.get("article_refs") or [])][:12]
+            themes.append(theme)
+        return {**data, "themes": themes}
+
+
 class EntityProfileOutput(BaseModel):
     same_entity: Literal["yes", "no", "unsure"]
     summary_en: str = Field(max_length=480)

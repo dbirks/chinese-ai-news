@@ -19,6 +19,8 @@ annotate = "flash"
 entity = "flash"
 entity_profile = "flash"
 trend_synthesis = "flash"
+# D-034: the theme pass that looks for a theme across DIFFERENT stories (one call per snapshot).
+trend_themes = "flash"
 # D-033 stages
 title_gloss = "flash"
 voice_quote = "flash"
@@ -153,6 +155,11 @@ min_independent_sources = 2
 min_articles = 3
 weights = { I = 0.30, B = 0.25, M = 0.20, F = 0.15, E = 0.10 }
 max_items = 8
+# D-034 trend themes: the `trend_themes` pass reads the published articles of this window (a week,
+# not the 72 h cluster window) and may name up to six themes across DIFFERENT stories. Articles are
+# sent newest first and the oldest are dropped when the input would pass [budget].stage_max_input_chars.
+theme_window_hours = 168
+theme_max_articles = 120
 
 [sections]
 # Home columns, in order. key → display name / colour token.

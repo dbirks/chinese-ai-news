@@ -253,7 +253,10 @@ the `renewed_discussion` chip plus the confirmation words, and the home `Trendin
 the owner took the "emerging signal" / "single source" badges out of the reader surfaces.
 D-034: a trend needs `[trends].min_independent_sources` (2) distinct sources and `min_articles` (3) articles, a
 cluster that is one product release and nothing else is dropped (`trends/cluster.py:single_release_only`), and
-`trend_synthesis` v2 may answer `is_trend: false`; with no qualifying cluster the home rail is hidden. The home top
+`trend_synthesis` v2 may answer `is_trend: false`. Before the clusters, `trends/themes.py` runs one `trend_themes`
+call over `[trends].theme_window_hours` (168) of published articles (≤ `theme_max_articles`); validated themes
+(same two floors, title not a headline) take the first ranks as `trend_items` with `cluster_id` NULL and kind
+`topic`, and a cluster wholly inside a theme is skipped. With neither, the home rail is hidden. The home top
 pick must carry a `[ranking].top_pick_topics` topic (or be untagged in a `top_pick_sections` column) and is never a
 Voice. Voices (`/api/voices`, the home column, `section=voices`) = personal writing from `independent_blog` sources.
 Annotations ship only when they have something to show (D-034): the projection drops uncertain rows, empty notes and
