@@ -412,6 +412,15 @@ def test_pinyin_helper_never_invents_a_reading():
     assert projection.name_pinyin(None) is None
 
 
+def test_a_latin_gloss_is_cut_from_the_chinese_name_and_the_pinyin_follows():
+    """Live case: "凯文·艾莫兹（Kévin Aymoz）" showed the gloss and no pinyin on the person card."""
+    assert projection.clean_name_zh("凯文·艾莫兹（Kévin Aymoz）") == "凯文·艾莫兹"
+    assert projection.clean_name_zh("示例实验室 (Sample Lab)") == "示例实验室"
+    assert projection.clean_name_zh("OpenAI") == "OpenAI"  # nothing Han left to keep: unchanged
+    assert projection.clean_name_zh("王双（示例）") == "王双（示例）"  # a Chinese aside is not a gloss
+    assert projection.name_pinyin("凯文·艾莫兹（Kévin Aymoz）", "person") == "Kǎiwén Àimòzī"
+
+
 # ─────────────────────────── section: Voices = personal blogs ───────────────────────────
 
 @pytest.mark.parametrize("source_type, hint, expected", [

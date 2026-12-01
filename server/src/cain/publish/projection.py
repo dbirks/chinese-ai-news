@@ -75,6 +75,19 @@ _COMPOUND_SURNAMES = frozenset((
 _PINYIN_SYLLABLE = re.compile(r"[A-Za-z\u00c0-\u024f]+")
 
 
+_LATIN_GLOSS = re.compile(r"\s*[（(][^（）()\u3400-\u9fff]*[）)]\s*$")
+
+
+def clean_name_zh(name_zh: str | None) -> str | None:
+    """The Chinese name as a reader should see it (D-034): a trailing parenthesised Latin gloss the
+    profile stage sometimes stores ("凯文·艾莫兹（Kévin Aymoz）") is dropped — the English name is
+    already the card's first line, and the gloss also kept the name from getting its pinyin."""
+    if name_zh is None:
+        return None
+    cleaned = _LATIN_GLOSS.sub("", name_zh).strip()
+    return cleaned if cleaned and _HAN_CHARS.search(cleaned) else name_zh.strip() or None
+
+
 def name_pinyin(name_zh: str | None, kind: str = "") -> str | None:
     """Tone-marked pinyin of a stored Chinese name (D-034), shown under it in the reader's card.
 
@@ -83,7 +96,7 @@ def name_pinyin(name_zh: str | None, kind: str = "") -> str | None:
     ``None`` when the name is absent or holds no Han characters: we never invent a romanisation for
     "OpenAI", and a rare character pypinyin cannot read stays unromanised rather than echoed.
     """
-    name = (name_zh or "").strip()
+    name = (clean_name_zh(name_zh) or "").strip()
     if not name or not _HAN_CHARS.search(name):
         return None
     from pypinyin import Style
@@ -95,8 +108,16 @@ def name_pinyin(name_zh: str | None, kind: str = "") -> str | None:
     if len(syllables) != len(name) or any(
             not _PINYIN_SYLLABLE.fullmatch(s) for s in syllables if s != "·"):
         return None
-    if "·" in name:  # a transliterated foreign name is written out syllable by syllable
-        return " ".join(s.capitalize() for s in syllables if s != "·")
+    if "·" in name:  # a transliterated foreign name: one word per ·-separated part ("Kǎiwén Àimòzī")
+        parts, word = [], ""
+        for s in syllables:
+            if s == "·":
+                parts.append(word)
+                word = ""
+            else:
+                word += s
+        parts.append(word)
+        return " ".join(p.capitalize() for p in parts if p)
     if kind == "person":
         first = 2 if name[:2] in _COMPOUND_SURNAMES else 1
         first = min(first, max(len(syllables) - 1, 1))
@@ -343,7 +364,7 @@ def _card_from_entity(
     return {
         "background": background,
         "id": entity["id"], "kind": entity["kind"],
-        "name_en": entity["name_en"], "name_zh": entity["name_zh"],
+        "name_en": entity["name_en"], "name_zh": clean_name_zh(entity["name_zh"]),
         # D-034: how to say the stored Chinese name, so the card teaches the pronunciation too.
         "name_pinyin": name_pinyin(entity["name_zh"], entity["kind"]),
         "context_note": context_note, "roles": roles, "status": entity["status"],
