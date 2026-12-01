@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["FilePage", "fetch_photo", "license_ok", "missing_ids", "parse_commons_page", "wiki_page_url"]
 
-MAX_SIDE = 400          # the site shows a ≤400px dithered square; no reason to fetch more
+MAX_SIDE = 330  # Wikimedia serves only standard thumb widths (…250, 330, 500…; 400 is refused); 2× the 150px box
 MAX_IMAGE_BYTES = 1_500_000
 MAX_CREDIT = 200
 MAX_HTML_BYTES = 3_000_000

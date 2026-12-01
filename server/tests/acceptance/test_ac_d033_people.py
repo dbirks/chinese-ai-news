@@ -7,7 +7,7 @@ Two contracts, with synthetic content only ("示例…", "Sample Founder", "Exam
   A name is still never attached by name alone.
 * ``cain.entities.photos`` stores a portrait only when the Wikipedia infobox image's Commons file page
   states a reusable licence (CC0, public domain, CC BY, CC BY-SA) in its machine-readable markup, robots.txt
-  permits each read, and the ≤ 400px image really is an image. ``/api/people/<id>/photo`` serves our bytes.
+  permits each read, and the ≤ 330px image really is an image. ``/api/people/<id>/photo`` serves our bytes.
 
 Wikipedia, Commons and the image host are all the local fixture server; the fake provider answers the model.
 """
@@ -34,7 +34,7 @@ AUTHOR_EN = "Sample Founder"
 FILE_NAME = "Sample_Founder.jpg"
 THUMB_DIR = "/upload/wikipedia/commons/thumb/a/ab"
 SHOWN = f"{THUMB_DIR}/{FILE_NAME}/640px-{FILE_NAME}"   # the size the file page displays
-STORED = f"{THUMB_DIR}/{FILE_NAME}/400px-{FILE_NAME}"  # the largest we are allowed to fetch
+STORED = f"{THUMB_DIR}/{FILE_NAME}/330px-{FILE_NAME}"  # the largest we are allowed to fetch
 FILE_PAGE = f"/commons/wiki/File:{FILE_NAME}"
 TITLE = "示例专栏：示例作者乙谈示例研究员丙的新模型"
 PARAS = [f"{SUBJECT}发布了示例模型，{AUTHOR}整理了这些数据并写下这篇示例文章，示例内容均为虚构。",
@@ -248,7 +248,7 @@ def test_a_free_commons_file_is_stored_and_served_by_our_own_api(people, pipe, c
     assert row["credit"] == CREDIT
     assert row["file_page_url"] == people.web.url(FILE_PAGE)
     assert (row["mime"], row["width"], row["height"]) == ("image/png", 400, 300)
-    assert people.web.hits(STORED) == 1, "fetched once, at ≤ 400px"
+    assert people.web.hits(STORED) == 1, "fetched once, at ≤ 330px"
     assert people.web.hits(SHOWN) == 0, "never the bigger image the file page displays"
 
     response = client.get(f"/api/people/{author['id']}/photo")
@@ -433,4 +433,4 @@ def test_current_commons_markup_parses():
     assert page is not None
     assert page.license == "CC BY 4.0"
     assert page.credit == "Example Office (sample)"
-    assert page.thumb_url == (f"https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/{enc}/400px-{enc}")
+    assert page.thumb_url == (f"https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/{enc}/330px-{enc}")
