@@ -374,7 +374,7 @@ def test_summarize_stores_pending_review_with_full_segment_ids():
 
     jobs = _jobs("review_summary")
     assert len(jobs) == 1 and jobs[0]["idempotency_key"].startswith(f"review_summary:{s['id']}:")
-    assert jobs[0]["resource"] == "model:inkling"
+    assert jobs[0]["resource"] == "model:" + pipeline_config()["roles"]["review_summary"]
 
 
 def test_summarize_title_only_never_calls_the_model_and_publishes():  # SUM-02
@@ -442,7 +442,7 @@ def test_review_full_pass_sets_passed_and_enqueues_annotate():
     review = _row("review_versions", target_id=s["id"])
     assert review["reviewer_kind"] == "model" and review["result"] == "passed"
     assert review["scope"] == "full" and review["independent"] is True
-    assert review["reviewer"] == f"fake/{pipeline_config()['models']['inkling']}"
+    assert review["reviewer"] == f"fake/{pipeline_config()['models'][pipeline_config()['roles']['review_summary']]}"
     seg_ids = {seg["id"] for seg in _rows("source_segments", revision_id=rev)}
     assert set(review["covered_segment_ids"]) == seg_ids
     assert latest_summary(rev)["status"] == "passed"

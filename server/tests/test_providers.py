@@ -311,8 +311,8 @@ def test_router_uses_fake_singleton_and_pipeline_models():
     assert isinstance(provider, FakeProvider) and provider is router.fake_provider()
     assert alias == pipeline_config()["roles"]["summarize"] == "flash"
     assert model_id == pipeline_config()["models"]["flash"]
-    assert router.resource_for("review_summary") == "model:inkling"
-    assert router.model_id_for("review_summary") == pipeline_config()["models"]["inkling"]
+    assert router.resource_for("review_summary") == "model:" + pipeline_config()["roles"]["review_summary"]
+    assert router.model_id_for("review_summary") == pipeline_config()["models"][pipeline_config()["roles"]["review_summary"]]
 
 
 def test_router_rejects_unknown_role():

@@ -27,10 +27,11 @@ app.add_typer(glossary_app, name="glossary")
 app.add_typer(jobs_app, name="jobs")
 app.add_typer(config_app, name="config")
 
-# Owner decision 2026-11-28: exactly these two model ids may serve roles.
+# Owner decisions: flash + inkling (2026-11-28); the 27B added as the reviewer (2026-12-01, D-035).
 ALLOWED_MODEL_IDS = frozenset({
     "david-birks/qwen3-8-flash-next",
     "david-birks/inkling-2-mini",
+    "david-birks/qwen3-8-27b",
 })
 
 

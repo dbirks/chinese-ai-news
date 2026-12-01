@@ -2,17 +2,19 @@
 # Agents/operators: change values here, then `uv run cain config check`. See docs/ARCHITECTURE.md §4.
 
 [models]
-# Aliases → exact Collective model ids. Only these two models are permitted (owner decision 2026-11-28).
+# Aliases → exact Collective model ids. Owner decisions: flash + inkling (2026-11-28); any david-birks model may
+# be used, and the 27B now does the reviews (2026-12-01, D-035: inkling's single slot was the throughput cap).
 flash = "david-birks/qwen3-8-flash-next"
 inkling = "david-birks/inkling-2-mini"
+qwen27 = "david-birks/qwen3-8-27b"
 
 [roles]
 # Which model alias each stage uses. Author/reviewer pairs should differ (independent review).
 classify = "flash"
 summarize = "flash"
-review_summary = "inkling"
+review_summary = "qwen27"  # D-035: was inkling (one call at a time, ~6 stories/hour)
 translate = "flash"
-review_translation = "inkling"
+review_translation = "qwen27"
 # Used for a chunk only after the primary reviewer returned nothing on an earlier attempt; disclosed as self-checked.
 review_translation_fallback = "flash"
 annotate = "flash"
@@ -31,6 +33,7 @@ glossary_category = "flash"
 # While a model is offline on the Collective ("not currently available"), its calls go to this alias instead of
 # waiting. Reviews done this way are same-model and disclosed as self-checked. Remove a line to wait instead.
 inkling = "flash"
+qwen27 = "flash"
 
 [entities]
 # Article pages only (/wiki/<title>): Wikipedia's robots.txt disallows /w/ and /api/ for bots. D-030.
@@ -54,6 +57,7 @@ negative_cache_days = 7
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
 "model:flash" = 2  # owner 2026-11-28: two flash-next calls at once
 "model:inkling" = 1
+"model:qwen27" = 2  # D-035: the reviewer; watch for 429/latency before raising
 # Max simultaneous fetches per host, and total fetch jobs.
 per_host = 1
 fetch_total = 4

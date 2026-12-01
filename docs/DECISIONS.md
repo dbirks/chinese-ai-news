@@ -193,4 +193,7 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Owner asked for the Chinese "Hacker News" sites: Solidot and V2EX's openai node added. Not added: Readhub (an
   aggregator of outlets we already read), 36Kr (anti-bot on the main feed; only 2-line newsflashes work), 机器之心
   (no feed), Jike and Zhihu (login/anti-bot), Juejin (short user posts). QbitAI and OSChina were already in.
+- Reviews move from inkling-2-mini (one call at a time, ~6 stories an hour) to `david-birks/qwen3-8-27b` with two
+  slots: still a different model from the flash author. The owner allowed any david-birks model and same-model review
+  (each review is a fresh call that sees only the source and the candidate); flash stays the outage fallback.
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.

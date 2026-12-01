@@ -9,6 +9,7 @@ const PROVIDER_WORDS = new Set(['llm_collective', 'llm-collective', 'llm collect
 const KNOWN: Record<string, string> = {
   'qwen3-8-flash-next': 'Qwen 3.8 Flash Next',
   'inkling-2-mini': 'Inkling 2 Mini',
+  'qwen3-8-27b': 'Qwen 3.8 27B',
 }
 
 function capitalize(word: string): string {

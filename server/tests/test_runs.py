@@ -251,7 +251,7 @@ def test_offline_model_falls_back_to_the_outage_alias(clean_db, _fresh_fake):
         rows = c.execute("SELECT requested_model, outcome FROM processing_runs WHERE stage = 'echo' "
                          "ORDER BY started_at").fetchall()
     assert [r["outcome"] for r in rows] == ["rate_limited", "ok"]
-    assert rows[0]["requested_model"] == pipeline_config()["models"]["inkling"]
+    assert rows[0]["requested_model"] == pipeline_config()["models"][pipeline_config()["roles"]["review_summary"]]
 
 
 def test_offline_model_without_a_fallback_waits(clean_db, _fresh_fake, monkeypatch):
