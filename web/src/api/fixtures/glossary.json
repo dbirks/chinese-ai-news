@@ -25,7 +25,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 11
     },
     {
       "id": "suan-li",
@@ -44,7 +45,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 7
     },
     {
       "id": "gl_damoxing",
@@ -63,14 +65,15 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 5
     },
     {
       "id": "gl_neijuan",
       "simplified": "内卷",
       "traditional": "內卷",
       "pinyin": "nèijuǎn",
-      "category": "cultural",
+      "category": "culture",
       "senses": [
         {
           "id": "gl_neijuan_s1",
@@ -90,14 +93,15 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 4
     },
     {
       "id": "gl_kaiyuan",
       "simplified": "开源",
       "traditional": "開源",
       "pinyin": "kāiyuán",
-      "category": "technical",
+      "category": "culture",
       "senses": [
         {
           "id": "gl_kaiyuan_s1",
@@ -117,14 +121,15 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 6
     },
     {
       "id": "gl_chuhai",
       "simplified": "出海",
       "traditional": null,
       "pinyin": "chūhǎi",
-      "category": "vocab",
+      "category": "industry",
       "senses": [
         {
           "id": "gl_chuhai_s1",
@@ -136,7 +141,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 3
     },
     {
       "id": "gl_mozhe",
@@ -155,7 +161,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": null
     },
     {
       "id": "gl_ji",
@@ -174,7 +181,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 1
     },
     {
       "id": "gl_damoxing_old",
@@ -193,14 +201,15 @@
         }
       ],
       "status": "retired",
-      "redirect_to": "gl_damoxing"
+      "redirect_to": "gl_damoxing",
+      "seen_in": 2
     },
     {
       "id": "gl_xunlian",
       "simplified": "训练",
       "traditional": "訓練",
       "pinyin": "xùnliàn",
-      "category": "vocab",
+      "category": "technical",
       "senses": [
         {
           "id": "gl_xunlian_s1",
@@ -212,7 +221,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 9
     },
     {
       "id": "gl_shuizhang",
@@ -231,7 +241,8 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": 2
     },
     {
       "id": "gl_zhuanshu",
@@ -250,7 +261,68 @@
         }
       ],
       "status": "approved",
-      "redirect_to": null
+      "redirect_to": null,
+      "seen_in": null
+    },
+    {
+      "id": "gl_dachang",
+      "simplified": "大厂",
+      "traditional": "大廠",
+      "pinyin": "dàchǎng",
+      "category": "industry",
+      "senses": [
+        {
+          "id": "gl_dachang_s1",
+          "english": "big tech firm (literally \"big factory\")",
+          "note": "sample gloss: used for the platform giants, half admiring, half resentful",
+          "example_zh": "示例：大厂裁员上了热搜。",
+          "example_en": "Sample: another big-tech layoff round is trending.",
+          "example_kind": "generated_example"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 6
+    },
+    {
+      "id": "gl_kaboz",
+      "simplified": "卡脖子",
+      "traditional": null,
+      "pinyin": "qiǎ bózi",
+      "category": "policy",
+      "senses": [
+        {
+          "id": "gl_kaboz_s1",
+          "english": "chokepoint (literally \"gripping the neck\")",
+          "note": "sample gloss: export controls and supply-chain pressure coverage",
+          "example_zh": "示例：先进制程仍被卡脖子。",
+          "example_en": "Sample: advanced process nodes remain a chokepoint.",
+          "example_kind": "generated_example"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 3
+    },
+    {
+      "id": "gl_beian",
+      "simplified": "备案",
+      "traditional": null,
+      "pinyin": "bèi’àn",
+      "category": "policy",
+      "senses": [
+        {
+          "id": "gl_beian_s1",
+          "english": "regulatory filing / registration",
+          "note": "sample gloss: generative-AI services need a state filing before public launch",
+          "example_zh": "示例：该生成式人工智能产品已完成备案。",
+          "example_en": "Sample: the generative-AI product has completed its filing.",
+          "example_kind": "sourced_quote"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 5
     }
   ],
   "next_cursor": "6"

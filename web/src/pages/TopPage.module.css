@@ -1,17 +1,222 @@
-/* /top — the ranked view. Only page-specific tweaks on top of feed.module.css.
-   Tokens only (docs/ARCHITECTURE.md §9). */
+/* /top (D-033 §Top, prototype lines 158–164 / phone 91–95): black title band, then a four-column wall of
+   tiles sized by importance — tile 1 spans 2×2 and is black, tiles 2–3 span two columns, tiles 4–7 are plain.
+   Tokens only; the tile white has no token, so it is a local custom property on .page. */
 
-.top {
-  /* the rail, header and filters all come from the shared feed styles */
+.page {
+  --card-white: #ffffff;
+  background: var(--paper);
+  padding-bottom: var(--s4);
 }
 
-/* "Latest" inside the description sentence must read as text, not as a button */
-.inlineLink {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.body {
+  padding: 24px 40px 64px;
 }
 
-.inlineLink:hover {
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(190px, auto);
+  gap: 14px;
+}
+
+/* --- one tile: label line, title, optional teaser, spacer, mono age --- */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  background: var(--card-white);
+  border: 1px solid var(--rule);
   color: var(--ink);
+}
+
+.tile:hover {
+  border-color: var(--ink);
+}
+
+.tileLead {
+  grid-column: 1 / 3;
+  grid-row: 1 / 3;
+  gap: 12px;
+  padding: 28px 30px;
+}
+
+.tileWide {
+  grid-column: 3 / 5;
+}
+
+/* Past the third tile there is no room for a teaser in the design: the row height stays a scan-line. */
+.tileCompact {
+  gap: 8px;
+}
+
+.tileBlack {
+  background: var(--bar);
+  border-color: var(--bar);
+  color: var(--on-bar);
+}
+
+.tileBlack:hover {
+  border-color: var(--on-bar);
+}
+
+.tileLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.labelText {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.tileTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.tileTitle a {
+  color: inherit;
+}
+
+.fsLead { font-size: 40px; }
+.fsWide { font-size: 23px; }
+.fsSmall { font-size: 18px; }
+
+.tileTease {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  opacity: 0.85;
+  text-wrap: pretty;
+}
+
+.tileSpacer {
+  flex: 1;
+  min-height: 0;
+}
+
+.tileAge {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  opacity: 0.6;
+}
+
+/* --- everything below the seven tiles, as an ordinary list --- */
+.more {
+  margin-top: 44px;
+}
+
+.moreHeading {
+  margin: 0 0 var(--s3);
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.pager {
+  margin-top: var(--s5);
+}
+
+.empty {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--muted);
+}
+
+/* --- tablet (700–1099px): two columns; the lead tile spans them, the rest are single cells --- */
+@media (max-width: 1099px) {
+  .body {
+    padding: 20px var(--gutter) 48px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(160px, auto);
+    gap: 12px;
+  }
+
+  .tileLead {
+    grid-column: 1 / 3;
+    grid-row: auto;
+    padding: 22px 24px;
+  }
+
+  .tileWide {
+    grid-column: auto;
+  }
+
+  .fsLead { font-size: 32px; }
+  .fsWide { font-size: 22px; }
+}
+
+/* --- phone (≤699px, ph-top.png): one column of cards, tile 1 black with a teaser --- */
+@media (max-width: 699px) {
+  .body {
+    padding: 16px 16px 28px;
+  }
+
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tile {
+    padding: 16px 18px;
+    gap: 8px;
+  }
+
+  .tileLead {
+    padding: 16px 18px;
+  }
+
+  /* ph-top.png: the phone cards carry no age line (the week's list is short by definition). */
+  .tileAge,
+  .tileSpacer {
+    display: none;
+  }
+
+  .fsLead { font-size: 28px; }
+  .fsWide { font-size: 21px; }
+  .fsSmall { font-size: 17.5px; }
+
+  .tileTitle {
+    line-height: 1.15;
+  }
+
+  .tileTease {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .labelText {
+    font-size: 10.5px;
+  }
+
+  .more {
+    margin-top: 28px;
+  }
 }

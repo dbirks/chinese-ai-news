@@ -29,17 +29,31 @@ export interface GlossaryParams {
   cursor?: string | null
 }
 
-/** Category chips (VOC-03): value = the API `category` filter, '' = All. */
+/** `GET /api/glossary` page; D-033 adds an optional `total` for the "{n} terms" band count. */
+export interface GlossaryPageResult extends Page<GlossaryEntry> {
+  /** Entries in this view, when the API reports one (never invented on the client). */
+  total?: number | null
+}
+
+/**
+ * D-033 reader-facing categories (one-off recategorisation; entries keep working with a legacy
+ * value until it lands). Chips offer All + these four; any other stored value stays browsable
+ * through the `category` param but is not offered as a chip.
+ */
 export const GLOSSARY_CATEGORIES: { value: string; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'technical', label: 'Technical' },
-  { value: 'vocab', label: 'Vocabulary' },
-  { value: 'cultural', label: 'Cultural' },
-  { value: 'idiom', label: 'Idioms' },
+  { value: 'industry', label: 'Industry' },
+  { value: 'policy', label: 'Policy' },
+  { value: 'culture', label: 'Culture' },
 ]
 
 const CATEGORY_LABELS: Record<string, string> = {
   technical: 'Technical',
+  industry: 'Industry',
+  policy: 'Policy',
+  culture: 'Culture',
+  // legacy values (kept until the one-off recategorisation reaches every entry)
   vocab: 'Vocabulary',
   cultural: 'Cultural',
   idiom: 'Idioms',
@@ -56,6 +70,21 @@ export function categoryLabel(category: string): string {
   if (known) return known
   const words = category.replace(/[_-]+/g, ' ').trim()
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Uncategorised'
+}
+
+/**
+ * D-033 swatch per category: the four section colours; a legacy value shows a neutral muted dot
+ * (it is humanised in the label but has no colour of its own).
+ */
+const CATEGORY_SWATCHES: Record<string, string> = {
+  technical: 'var(--sec-models_research)',
+  industry: 'var(--sec-industry_society)',
+  policy: 'var(--accent)',
+  culture: 'var(--sec-open_source)',
+}
+
+export function categorySwatch(category: string): string {
+  return CATEGORY_SWATCHES[category] ?? 'var(--muted)'
 }
 
 /** Why an example is not an article quote (VOC-02). Unknown kinds stay plain rather than guessing. */
@@ -149,7 +178,7 @@ function fixtureEntry(id: string): GlossaryEntryDetail {
   throw new ApiError(404, { code: 'not_found', message: `No glossary entry "${id}" in the sample data.` })
 }
 
-function fixtureGlossary(params: GlossaryParams): Page<GlossaryEntry> {
+function fixtureGlossary(params: GlossaryParams): GlossaryPageResult {
   const q = (params.q ?? '').trim()
   const category = (params.category ?? '').trim()
   const all = fixtureEntries().filter(
@@ -159,7 +188,7 @@ function fixtureGlossary(params: GlossaryParams): Page<GlossaryEntry> {
   const from = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0
   const items = all.slice(from, from + FIXTURE_PAGE_SIZE)
   const next = from + items.length < all.length ? String(from + items.length) : null
-  return { items, next_cursor: next }
+  return { items, next_cursor: next, total: all.length }
 }
 
 // --- endpoints -------------------------------------------------------------------------------
@@ -176,10 +205,10 @@ function querySuffix(params: GlossaryParams): string {
 }
 
 /** `GET /api/glossary?q&category&cursor` → Page<GlossaryEntry> (VOC-03). */
-export async function getGlossary(params: GlossaryParams = {}): Promise<Page<GlossaryEntry>> {
+export async function getGlossary(params: GlossaryParams = {}): Promise<GlossaryPageResult> {
   if (fixturesEnabled()) return Promise.resolve(fixtureGlossary(params))
   try {
-    return await getJSON<Page<GlossaryEntry>>(`/api/glossary${querySuffix(params)}`)
+    return await getJSON<GlossaryPageResult>(`/api/glossary${querySuffix(params)}`)
   } catch (err) {
     if (devFallback(err)) return fixtureGlossary(params)
     throw err

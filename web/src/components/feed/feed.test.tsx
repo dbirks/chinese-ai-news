@@ -1,6 +1,6 @@
-// Feed pages on synthetic fixture data (filters → URL, ranked view + selection
-// reasons, cursor pagination, honest empty/error states, voices attribution,
-// sources rights wording).
+// The shared feed parts on synthetic fixture data: the filter bar (URL round-trips, topic
+// options, clear), plus the voices / sources / search / people pages that read the same rows.
+// (Latest and Top have their own page tests in src/pages/latest.test.tsx and top.test.tsx.)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,9 +11,8 @@ import voicesJson from '../../api/fixtures/voices.json'
 import sourcesJson from '../../api/fixtures/sources.json'
 import searchJson from '../../api/fixtures/search.json'
 import personJson from '../../api/fixtures/person.json'
-import { ApiError } from '../../api/client'
-import { LatestPage } from '../../pages/LatestPage'
-import { TopPage } from '../../pages/TopPage'
+import type { SourceInfo } from '../../api/feeds'
+import { FeedFilters, observeTopics } from './FeedFilters'
 import { VoicesPage } from '../../pages/VoicesPage'
 import { SourcesPage } from '../../pages/SourcesPage'
 import { SearchPage } from '../../pages/SearchPage'
@@ -34,18 +33,6 @@ vi.mock('../../api/feeds', async (importOriginal) => ({
 }))
 
 const latestPage1 = latestJson as Page<StoryCard>
-const latestPage2: Page<StoryCard> = {
-  items: [(latestJson as Page<StoryCard>).items[0]],
-  next_cursor: null,
-}
-
-/** Latest with one snake_case topic added, so the topic label conversion is exercised. */
-function withTopic(page: Page<StoryCard>, topic: string): Page<StoryCard> {
-  const [first, ...rest] = page.items
-  return { ...page, items: [{ ...first, topics: [...first.topics, topic] }, ...rest] }
-}
-
-const topicPage = withTopic(latestPage1, 'open_weights')
 const voices = voicesJson as Page<StoryCard>
 const sources = sourcesJson as { sources: unknown[]; methodology_md: string }
 const searchRes = searchJson as { items: StoryCard[] & { snippet: string }[]; next_cursor: null; glossary: unknown[] }
@@ -76,172 +63,59 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  observeTopics([]) // the topic options are module state, not component state
   vi.clearAllMocks()
 })
 
-describe('/latest', () => {
-  it('writes the section filter to the URL and refetches', async () => {
-    api.getLatest.mockResolvedValue(latestPage1)
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
+describe('FeedFilters (the shared bar, UX-02/UX-05)', () => {
+  function renderBar(entry: string) {
+    return render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/f"
+            element={<><FeedFilters sources={sources.sources as SourceInfo[]} /><LocationProbe /></>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
 
+  it('writes the section, form and topic filters to the URL', async () => {
+    observeTopics(['open_weights', 'inference'])
+    renderBar('/f')
     await userEvent.click(screen.getByTestId('filter-section-voices'))
-    await waitFor(() =>
-      expect(screen.getByTestId('location').textContent).toBe('/latest?section=voices'),
-    )
-    expect(api.getLatest).toHaveBeenLastCalledWith(
-      expect.objectContaining({ section: 'voices' }),
-    )
-  })
+    expect(screen.getByTestId('location').textContent).toBe('/f?section=voices')
 
-  it('writes the form filter through the select', async () => {
-    api.getLatest.mockResolvedValue(latestPage1)
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
     await userEvent.selectOptions(screen.getByTestId('filter-form'), 'opinion')
-    expect(screen.getByTestId('location').textContent).toBe('/latest?form=opinion')
-  })
+    expect(screen.getByTestId('location').textContent).toBe('/f?section=voices&form=opinion')
 
-  it('clears filters back to a bare /latest', async () => {
-    api.getLatest.mockResolvedValue(latestPage1)
-    renderAt('/latest?section=voices', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
-    await userEvent.click(screen.getByTestId('clear-filters'))
-    expect(screen.getByTestId('location').textContent).toBe('/latest')
-  })
-
-  it('appends the next cursor page on Load more, then says the feed ended', async () => {
-    api.getLatest.mockResolvedValueOnce(latestPage1).mockResolvedValueOnce(latestPage2)
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
-    expect(screen.getByTestId('load-more')).toBeTruthy()
-    expect(screen.getAllByTestId('story-row').length).toBe(latestPage1.items.length)
-
-    await userEvent.click(screen.getByTestId('load-more'))
-    await waitFor(() =>
-      expect(screen.getAllByTestId('story-row').length).toBe(latestPage1.items.length + latestPage2.items.length),
-    )
-    expect(api.getLatest).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'Y3Vyc29yLXBhZ2UtMg' }))
-    expect(screen.queryByTestId('load-more')).toBeNull()
-    expect(screen.getByTestId('feed-end').textContent).toBe("That's everything.")
-  })
-
-  it('shows the quiet-day message when there are no stories and no filters', async () => {
-    api.getLatest.mockResolvedValue({ items: [], next_cursor: null })
-    renderAt('/latest', '/latest', <LatestPage />)
-    expect((await screen.findByTestId('feed-empty')).textContent).toBe(
-      'No new stories yet. Sources are checked about every hour.',
-    )
-  })
-
-  it('shows the filtered-empty message when filters are set', async () => {
-    api.getLatest.mockResolvedValue({ items: [], next_cursor: null })
-    renderAt('/latest?section=voices&form=opinion', '/latest', <LatestPage />)
-    expect((await screen.findByTestId('feed-empty')).textContent).toBe('Nothing matches these filters.')
-  })
-
-  it('shows an error with Retry and refetches', async () => {
-    api.getLatest.mockRejectedValue(new ApiError(500, {}))
-    renderAt('/latest', '/latest', <LatestPage />)
-    await waitFor(() => expect(api.getLatest).toHaveBeenCalled())
-    await screen.findByTestId('feed-error', {}, { timeout: 2000 })
-    api.getLatest.mockResolvedValue(latestPage1)
-    await userEvent.click(screen.getByTestId('feed-retry'))
-    await screen.findByTestId('story-list')
-    expect(screen.queryByTestId('feed-error')).toBeNull()
-  })
-
-  it('shows the mono time column, both ages and the mode chip on a row', async () => {
-    api.getLatest.mockResolvedValue(latestPage1)
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
-    const meta = screen.getAllByText(/published .* · found /)[0].textContent ?? ''
-    expect(meta).toContain('found')
-    expect(screen.getAllByTestId('mode-chip').length).toBeGreaterThan(0)
-    // the archival story carries no publish time → "—" in the time column + archive chip
-    expect(screen.getByTestId('archival-chip').textContent).toBe('archive')
-  })
-
-  it('does not claim a selection reason on the chronological list', async () => {
-    api.getLatest.mockResolvedValue(latestPage1) // one fixture row does carry why_selected
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
-    expect(screen.queryAllByTestId('story-why')).toEqual([])
-  })
-
-  it('links to the ranked view from the description', async () => {
-    api.getLatest.mockResolvedValue(latestPage1)
-    renderAt('/latest', '/latest', <LatestPage />)
-    const link = await screen.findByTestId('ranked-link')
-    expect(link.getAttribute('href')).toBe('/top')
-  })
-
-  it('offers the topics of the loaded stories and writes ?topic=', async () => {
-    api.getLatest.mockResolvedValue(topicPage)
-    renderAt('/latest', '/latest', <LatestPage />)
-    await screen.findByTestId('story-list')
+    // topic options come from the tags of the stories actually on the page (snake_case in the URL)
     const select = screen.getByTestId('filter-topic')
-    // snake_case tag in the URL, human words on screen
     await within(select).findByRole('option', { name: 'Open weights' })
     await userEvent.selectOptions(select, 'open_weights')
-    expect(screen.getByTestId('location').textContent).toBe('/latest?topic=open_weights')
-    expect(api.getLatest).toHaveBeenLastCalledWith(expect.objectContaining({ topic: 'open_weights' }))
+    expect(screen.getByTestId('location').textContent).toBe('/f?section=voices&form=opinion&topic=open_weights')
   })
 
-  it('keeps an active topic visible in the select while the filtered list is empty', async () => {
-    api.getLatest.mockResolvedValue({ items: [], next_cursor: null })
-    renderAt('/latest?topic=open_weights', '/latest', <LatestPage />)
-    await screen.findByTestId('feed-empty')
+  it('keeps the active topic as an option while the filtered list is empty', async () => {
+    renderBar('/f?topic=open_weights')
     const select = screen.getByTestId('filter-topic') as HTMLSelectElement
     expect(select.value).toBe('open_weights')
     expect(within(select).getByRole('option', { name: 'Open weights' })).toBeTruthy()
   })
-})
 
-describe('/top', () => {
-  it('states the ranking basis and shows each row\u2019s selection reason', async () => {
-    api.getRanked.mockResolvedValue(latestPage1)
-    renderAt('/top', '/top', <TopPage />)
-    await screen.findByTestId('story-list')
-
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Top stories')
-    expect(screen.getByTestId('top-page').textContent).toContain(
-      'Ranked by depth, originality and relevance over the last week — not by popularity.',
-    )
-
-    // only the sample lead story carries a reason, and it reads as a sentence
-    const whys = screen.getAllByTestId('story-why')
-    expect(whys.length).toBe(1)
-    expect(whys[0].textContent).toContain("Why it's here: Sample fixture:")
-    expect(api.getRanked).toHaveBeenCalledWith(expect.objectContaining({ topic: null, section: null }))
+  it('clears every filter back to a bare URL', async () => {
+    renderBar('/f?section=voices&form=opinion')
+    await userEvent.click(screen.getByTestId('clear-filters'))
+    expect(screen.getByTestId('location').textContent).toBe('/f')
   })
 
-  it('filters the ranked list with the same bar and URL params', async () => {
-    api.getRanked.mockResolvedValue(topicPage)
-    renderAt('/top', '/top', <TopPage />)
-    await screen.findByTestId('story-list')
-
-    await userEvent.click(screen.getByTestId('filter-section-voices'))
-    await waitFor(() =>
-      expect(screen.getByTestId('location').textContent).toBe('/top?section=voices'),
-    )
-    expect(api.getRanked).toHaveBeenLastCalledWith(expect.objectContaining({ section: 'voices' }))
-
-    const select = screen.getByTestId('filter-topic')
-    await within(select).findByRole('option', { name: 'Open weights' })
-    await userEvent.selectOptions(select, 'open_weights')
-    expect(screen.getByTestId('location').textContent).toBe('/top?section=voices&topic=open_weights')
-    expect(api.getRanked).toHaveBeenLastCalledWith(
-      expect.objectContaining({ section: 'voices', topic: 'open_weights' }),
-    )
-  })
-
-  it('says so when nothing is ranked yet, without inventing reasons', async () => {
-    api.getRanked.mockResolvedValue({ items: [], next_cursor: null })
-    renderAt('/top', '/top', <TopPage />)
-    expect((await screen.findByTestId('feed-empty')).textContent).toBe(
-      'Nothing has been ranked yet. Stories are scored as they are processed.',
-    )
+  it('lists the sources it was given', async () => {
+    renderBar('/f')
+    const select = screen.getByTestId('filter-source') as HTMLSelectElement
+    await within(select).findByRole('option', { name: 'Example Lab Blog' })
+    await userEvent.selectOptions(select, 'example-lab-blog')
+    expect(screen.getByTestId('location').textContent).toBe('/f?source=example-lab-blog')
   })
 })
 

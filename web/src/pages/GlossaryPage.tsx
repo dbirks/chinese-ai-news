@@ -1,89 +1,56 @@
-// /glossary — standalone glossary (VOC-03) with the featured word on top (VOC-04).
-// Search (Chinese / pinyin with or without tones / English) and the category chip live in the URL,
-// so any browse state is shareable and back/forward-safe. Pinyin visibility is the reader's
-// `prefs.pinyin` switch, shared with the article page (VOC-07).
+// /glossary — D-033 glossary browse (VOC-03/04): a black title band with the live term count and
+// the search field, then a category-chip row (All + technical/industry/policy/culture) and a
+// List/Cards switch. Cards (default) open the word of the day as a 2×2 black tile followed by
+// entry cards; List is a table with a Seen-in column. Search (Chinese / toneless pinyin / English)
+// and the category live in the URL, so any browse state is shareable and back/forward-safe.
+// The count is honest: the API's `total` when it reports one, else the loaded count with a "+"
+// while more pages exist — never an invented number.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { getFeaturedWord, getGlossary, GLOSSARY_CATEGORIES, exampleKindLabel } from '../api/glossary'
+import { getFeaturedWord, getGlossary, categoryLabel } from '../api/glossary'
 import type { FeaturedWord, GlossaryEntry } from '../api/types'
-import { useReadingPrefs } from '../lib/prefs'
-import { SaveWordButton } from '../components/annotations/SaveWordButton'
-import { TermRow, PinyinSwitch } from '../components/glossary/TermRow'
-import styles from '../components/glossary/glossary.module.css'
-import pageStyles from './GlossaryPage.module.css'
+import { useWordOfDay } from '../components/home/useWordOfDay'
+import { PageBand } from '../components/PageBand'
+import { ListHead, TermCard, TermListRow, WodCard, WodListStrip } from '../components/glossary/Cells'
+import { CategoryChips, ViewSwitch, type GlossaryView } from '../components/glossary/Filters'
+import styles from './GlossaryPage.module.css'
 
-/** Word of the day box (design 6b): a reused approved term says so instead of implying novelty. */
-export function FeaturedWordBox({ word }: { word: FeaturedWord }) {
-  const entry = word.entry
-  const sense = entry.senses[0] ?? null
-  const traditional = entry.traditional && entry.traditional !== entry.simplified ? entry.traditional : null
-  const reused = word.reason === 'fallback_reuse'
-  return (
-    <section className={styles.featured} data-testid="featured-word" aria-label="Featured word">
-      <div className={styles.featuredMain}>
-        <div className={styles.featuredHead}>
-          <span className={styles.featuredKicker}>Word of the day</span>
-          <Link to={`/glossary/${entry.id}`} className={styles.featuredZh} lang="zh-Hans" data-testid="featured-link">
-            {entry.simplified}
-          </Link>
-          {traditional ? (
-            <span className={styles.featuredTrad} lang="zh-Hant">
-              {traditional}
-            </span>
-          ) : null}
-          {entry.pinyin ? <span className={styles.featuredPinyin}>{entry.pinyin}</span> : null}
-        </div>
-        <p className={styles.featuredSense}>{sense?.english ?? 'No English sense recorded yet.'}</p>
-        {sense?.example_zh ? (
-          <p className={styles.featuredExample}>
-            <span className={styles.exampleKind}>{exampleKindLabel(sense.example_kind)}</span>
-            <span className={styles.featuredExampleZh} lang="zh-Hans">
-              {sense.example_zh}
-            </span>
-            {sense.example_en ? <span> — {sense.example_en}</span> : null}
-          </p>
-        ) : null}
-      </div>
-      <div className={styles.featuredAside}>
-        {word.article ? (
-          <Link to={`/a/${word.article.id}`} className={styles.featuredLink} data-testid="featured-article">
-            Read it in: {word.article.title_en}
-          </Link>
-        ) : (
-          <span className={styles.archive} data-testid="featured-no-article">
-            No related article for today&apos;s word
-          </span>
-        )}
-        {reused ? (
-          <span className={styles.archive} data-testid="featured-reused">
-            From the archive — not a new term
-          </span>
-        ) : null}
-        <SaveWordButton entry={entry} senseId={sense?.id ?? null} articleId={word.article?.id ?? null} />
-      </div>
-    </section>
-  )
+function plural(n: number): string {
+  return n === 1 ? 'term' : 'terms'
+}
+
+/** "{n} terms" — the API's total when present, else the loaded count with "+" while pages remain. */
+function countText(feed: Feed): string {
+  if (feed.total != null) return `${feed.total} ${plural(feed.total)}`
+  if (feed.cursor) return `${feed.items.length}+ terms`
+  return `${feed.items.length} ${plural(feed.items.length)}`
 }
 
 function GlossarySkeleton() {
   return (
     <div className={styles.skeleton} data-testid="glossary-loading" aria-busy="true">
       <span className="visually-hidden">Loading glossary…</span>
-      {[0, 1, 2, 3, 4].map((row) => (
-        <div className={styles.bar} key={row} style={{ width: `${72 + (row % 3) * 8}%` }} />
+      {[0, 1, 2, 3, 4, 5].map((row) => (
+        <div className={styles.skelCard} key={row} />
       ))}
     </div>
   )
 }
 
-type Feed = { key: string; items: GlossaryEntry[]; cursor: string | null; status: 'loading' | 'ready' | 'more' | 'error' }
+type Feed = {
+  key: string
+  items: GlossaryEntry[]
+  cursor: string | null
+  total: number | null
+  status: 'loading' | 'ready' | 'more' | 'error'
+}
 
 export function GlossaryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { pinyin } = useReadingPrefs()
   const urlQuery = searchParams.get('q') ?? ''
   const category = searchParams.get('category') ?? ''
   const [term, setTerm] = useState(urlQuery)
+  const [view, setView] = useState<GlossaryView>('cards')
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [feed, setFeed] = useState<Feed | null>(null)
   const [nonce, setNonce] = useState(0)
@@ -118,10 +85,11 @@ export function GlossaryPage() {
     let alive = true
     getGlossary({ q: urlQuery, category: category || null })
       .then((page) => {
-        if (alive) setFeed({ key: feedKey, items: page.items, cursor: page.next_cursor, status: 'ready' })
+        if (alive)
+          setFeed({ key: feedKey, items: page.items, cursor: page.next_cursor, total: page.total ?? null, status: 'ready' })
       })
       .catch(() => {
-        if (alive) setFeed({ key: feedKey, items: [], cursor: null, status: 'error' })
+        if (alive) setFeed({ key: feedKey, items: [], cursor: null, total: null, status: 'error' })
       })
     return () => {
       alive = false
@@ -139,13 +107,21 @@ export function GlossaryPage() {
         // Drop the response if a filter change or retry replaced this fetch.
         setFeed((prev) =>
           prev && prev.key === feedKey && prev.status === 'more'
-            ? { key: feedKey, items: [...base.items, ...page.items], cursor: page.next_cursor, status: 'ready' }
+            ? {
+                key: feedKey,
+                items: [...base.items, ...page.items],
+                cursor: page.next_cursor,
+                total: page.total ?? base.total,
+                status: 'ready',
+              }
             : prev,
         )
       })
       .catch(() => {
         setFeed((prev) =>
-          prev && prev.key === feedKey && prev.status === 'more' ? { key: feedKey, items: base.items, cursor: base.cursor, status: 'error' } : prev,
+          prev && prev.key === feedKey && prev.status === 'more'
+            ? { key: feedKey, items: base.items, cursor: base.cursor, total: base.total, status: 'error' }
+            : prev,
         )
       })
   }, [feed, feedKey, urlQuery, category])
@@ -174,93 +150,109 @@ export function GlossaryPage() {
       alive = false
     }
   }, [])
+  // The slot turns at the reader's local midnight, like on the home page (VOC-04).
+  const word = useWordOfDay(featured)
 
   const settled = feed !== null && feed.key === feedKey && feed.status !== 'error' ? feed : null
 
+  // The word of the day leads the unfiltered view and never appears twice (prototype `showWod`).
+  const showWod = word !== null && !urlQuery && !category
+  const items = settled ? (showWod ? settled.items.filter((entry) => entry.id !== word!.entry.id) : settled.items) : []
+
+  const count = settled ? countText(settled) : null
+
   return (
-    <div className={pageStyles.page} data-testid="glossary-page">
-      <header className={pageStyles.header}>
-        <h1 className={pageStyles.h1}>
-          Glossary <span className={pageStyles.h1Zh} lang="zh-Hans">词汇</span>
-        </h1>
-        <p className={pageStyles.description}>
-          Mandarin terms learned from the articles we publish, with pinyin, senses and an example each. Search in
-          Chinese, pinyin (with or without tones) or English.
-        </p>
-      </header>
+    <div className={styles.page} data-testid="glossary-page">
+      <PageBand
+        testId="glossary-band"
+        title={
+          <span className={styles.titleRow}>
+            Glossary{' '}
+            <span className={styles.count} data-testid="glossary-count">
+              {count ?? '…'}
+            </span>
+          </span>
+        }
+        aside={
+          <div className={styles.searchField}>
+            <svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <label className="visually-hidden" htmlFor="glossary-search">
+              Search the glossary
+            </label>
+            <input
+              id="glossary-search"
+              ref={inputRef}
+              type="search"
+              className={styles.searchInput}
+              value={term}
+              placeholder="Search: 算力 · suanli · compute"
+              onChange={(e) => setTerm(e.target.value)}
+              data-testid="glossary-search"
+            />
+          </div>
+        }
+      />
 
-      {featured ? <FeaturedWordBox word={featured} /> : null}
-
-      <div className={styles.filters}>
-        <div className={styles.search}>
-          <label className="visually-hidden" htmlFor="glossary-search">
-            Search the glossary
-          </label>
-          <input
-            id="glossary-search"
-            ref={inputRef}
-            type="search"
-            className={styles.searchInput}
-            value={term}
-            placeholder="算力 · suànlì · compute"
-            onChange={(e) => setTerm(e.target.value)}
-            data-testid="glossary-search"
-          />
+      <div className={styles.filterBar}>
+        <div className={styles.chipRow}>
+          <CategoryChips category={category} onPick={setCategory} />
+          <ViewSwitch view={view} onChange={setView} />
         </div>
-        <div className={styles.chips} role="group" aria-label="Category">
-          {GLOSSARY_CATEGORIES.map((chip) => (
-            <button
-              key={chip.value}
-              type="button"
-              className={category === chip.value ? styles.chipActive : styles.chipBtn}
-              aria-pressed={category === chip.value}
-              data-testid={`glossary-category-${chip.value || 'all'}`}
-              onClick={() => setCategory(chip.value)}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-        <PinyinSwitch />
       </div>
 
-      {!settled ? (
-        feed?.status === 'error' ? (
-          <div className={styles.state} data-testid="glossary-error" role="alert">
-            <h2 className={styles.stateTitle}>The glossary couldn&apos;t load</h2>
-            <p className={styles.stateBody}>
-              Try again in a minute — the entry list comes from the same database as the articles.
-            </p>
-            <p className={styles.stateBody}>
-              <button type="button" className={styles.more} data-testid="glossary-retry" onClick={() => setNonce((n) => n + 1)}>
-                Retry
-              </button>
-            </p>
-          </div>
-        ) : (
-          <GlossarySkeleton />
-        )
-      ) : (
-        <>
-          {settled.items.length === 0 ? (
-            <div className={styles.state} data-testid="glossary-empty">
-              <h2 className={styles.stateTitle}>Nothing matches that search</h2>
+      <div className={styles.content}>
+        {!settled ? (
+          feed?.status === 'error' ? (
+            <div className={styles.state} data-testid="glossary-error" role="alert">
+              <h2 className={styles.stateTitle}>The glossary couldn&apos;t load</h2>
               <p className={styles.stateBody}>
-                No approved entry matched {urlQuery ? <>“{urlQuery}”</> : 'these filters'}. Try fewer characters, pinyin
-                without tones, or the English meaning.{' '}
+                Try again in a minute — the entry list comes from the same database as the articles.
+              </p>
+              <p className={styles.stateBody}>
+                <button type="button" className={styles.more} data-testid="glossary-retry" onClick={() => setNonce((n) => n + 1)}>
+                  Retry
+                </button>
+              </p>
+            </div>
+          ) : (
+            <GlossarySkeleton />
+          )
+        ) : (
+          <>
+            {settled.items.length === 0 ? (
+              <p className={styles.empty} data-testid="glossary-empty">
+                {urlQuery ? (
+                  <>
+                    No term matches “{urlQuery}”. Try pinyin without tones or the English meaning.{' '}
+                  </>
+                ) : (
+                  <>No entries in the “{categoryLabel(category)}” category yet.{' '}</>
+                )}
                 <Link className={styles.stateLink} to="/search">
                   Search the articles instead
                 </Link>
                 .
               </p>
-            </div>
-          ) : (
-            <>
-              <ul className={styles.list} data-testid="glossary-list">
-                {settled.items.map((entry) => (
-                  <TermRow entry={entry} showPinyin={pinyin} key={entry.id} />
+            ) : view === 'cards' ? (
+              <div className={styles.cards} data-testid="glossary-cards">
+                {showWod ? <WodCard word={word!} /> : null}
+                {items.map((entry) => (
+                  <TermCard entry={entry} key={entry.id} />
                 ))}
-              </ul>
+              </div>
+            ) : (
+              <div className={styles.list} data-testid="glossary-list">
+                <ListHead />
+                {showWod ? <WodListStrip word={word!} /> : null}
+                {items.map((entry) => (
+                  <TermListRow entry={entry} key={entry.id} />
+                ))}
+              </div>
+            )}
+            {settled.items.length > 0 ? (
               <div className={styles.moreRow}>
                 {settled.cursor ? (
                   <button
@@ -279,10 +271,10 @@ export function GlossaryPage() {
                   </p>
                 )}
               </div>
-            </>
-          )}
-        </>
-      )}
+            ) : null}
+          </>
+        )}
+      </div>
     </div>
   )
 }

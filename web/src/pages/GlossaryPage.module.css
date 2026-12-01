@@ -1,41 +1,246 @@
-/* /glossary page frame (VOC-03): header above the shared glossary surfaces in
-   components/glossary/glossary.module.css. Tokens only — no raw hex. */
+/* D-033 glossary page: black band (title + mono count + search field), white filter row under the
+   band, and the cards/list content column. Prototype Glossary 174–191 (desktop) / 101–113 (phone).
+   Tokens only; the one prototype colour with no token is declared locally below. */
+
+.cards,
+.filterBar {
+  --card-white: #fff; /* the prototype's card/bar paper-white, brighter than --paper; local, not in tokens.css */
+}
 
 .page {
-  padding-bottom: var(--s7);
+  min-width: 0;
 }
 
-.header {
-  padding: var(--s6) var(--gutter) 0;
+/* ── band: title with the inline mono count, search field on the right ──── */
+.titleRow {
+  display: inline;
 }
 
-.h1 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--fs-h1);
-  line-height: 1.15;
-  color: var(--ink);
+.count {
+  margin-left: var(--s5);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--on-bar-muted);
 }
 
-.h1Zh {
-  font-family: var(--font-zh-serif);
-  font-weight: 400; /* KingHwa has one weight (D-032) */
-  font-size: 0.85em;
-  color: var(--ink-2);
+.searchField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 320px;
+  height: 42px;
+  padding: 0 14px;
+  color: var(--on-bar-2);
+  background: var(--bar-2);
+  border: 1px solid var(--bar-line);
 }
 
-.description {
-  margin: var(--s2) 0 0;
-  max-width: 62ch;
+.searchIcon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.55;
+  font-size: 14.5px;
+  color: var(--on-bar);
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--on-bar-muted);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ── filter row (chips + view switch) ────────────────────────────────────── */
+.filterBar {
+  background: var(--card-white, #fff);
+  border-bottom: 1px solid var(--rule);
+}
+
+.chipRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: var(--maxw);
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--s4) var(--gutter);
+}
+
+/* ── content ─────────────────────────────────────────────────────────────── */
+.content {
+  max-width: var(--maxw);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 20px var(--gutter) 64px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.empty {
+  margin: var(--s2) 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
   color: var(--muted);
 }
 
+.stateLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── paging + states ─────────────────────────────────────────────────────── */
+.moreRow {
+  display: flex;
+  justify-content: center;
+  padding: var(--s5) 0 0;
+}
+
+.more {
+  min-height: var(--tap);
+  padding: 0 var(--s5);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  cursor: pointer;
+}
+
+.more:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+
+.more:disabled {
+  color: var(--muted);
+  border-color: var(--rule);
+  cursor: wait;
+}
+
+.end {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  text-align: center;
+}
+
+.state {
+  padding: var(--s5) 0;
+}
+
+.stateTitle {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: var(--fs-h2);
+  color: var(--ink);
+}
+
+.stateBody {
+  margin: 0;
+  max-width: 60ch;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.skeleton {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.skelCard {
+  min-height: 150px;
+  background: var(--paper-2);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ── responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 1099px) {
+  .chipRow {
+    padding: var(--s3) var(--gutter);
+  }
+
+  .count {
+    margin-left: var(--s3);
+  }
+
+  .cards,
+  .skeleton {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 699px) {
-  .header {
-    padding-top: var(--s5);
+  .searchField {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 19px; /* phone: the pill from ph-glossary.png */
+  }
+
+  .searchInput {
+    font-size: 16px; /* keep iOS from zooming on focus */
+  }
+
+  .chipRow {
+    padding: 12px 16px;
+  }
+
+  .content {
+    padding: 14px 16px 28px;
+  }
+
+  .cards,
+  .skeleton {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .empty {
+    font-size: 15px;
+  }
+
+  .skelCard {
+    min-height: 130px;
   }
 }

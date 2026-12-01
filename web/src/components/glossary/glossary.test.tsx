@@ -1,6 +1,8 @@
-// Glossary, featured word, trends and the saved/review surfaces on synthetic fixture data.
-// Covers TREND-01/07/08(basic), VOC-01..04, SAVE-01/02/03/05 and AC-12/18/19 at component level.
-// Fixtures: src/api/fixtures/{glossary,entry,trends}.json + home.json's featured word.
+// Glossary, word of the day and trends on synthetic fixture data. The saved list and the review
+// deck live in src/pages/saved.test.tsx (D-033). Covers TREND-01/07/08(basic), VOC-01..04,
+// SAVE-01/05 and AC-12/19 at component level.
+// D-033: the card/list browse views and the entry band are tested here; fixtures are
+// src/api/fixtures/{glossary,entry,trends}.json + home.json's featured word.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,10 +15,9 @@ import entryJson from '../../api/fixtures/entry.json'
 import trendsJson from '../../api/fixtures/trends.json'
 import homeJson from '../../api/fixtures/home.json'
 import { PREFS_STORAGE_KEY } from '../../lib/prefs'
-import { isSaved, list, save, VOCAB_STORAGE_KEY } from '../../lib/vocab'
+import { isSaved } from '../../lib/vocab'
 import { GlossaryPage } from '../../pages/GlossaryPage'
 import { GlossaryEntryPage } from '../../pages/GlossaryEntryPage'
-import { SavedPage } from '../../pages/SavedPage'
 import { TrendingPage } from '../../pages/TrendingPage'
 
 // Keep the pure helpers (categoryLabel, exampleKindLabel, plainPinyin); mock the network-shaped fetchers.
@@ -29,6 +30,12 @@ const api = vi.hoisted(() => ({
 vi.mock('../../api/glossary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/glossary')>()),
   ...api,
+}))
+
+// The word-of-the-day slot turns at the reader's local midnight (a timer concern, tested in
+// home.test.tsx); here it passes the page's fetched featured word straight through.
+vi.mock('../../components/home/useWordOfDay', () => ({
+  useWordOfDay: (initial: FeaturedWord | null) => initial,
 }))
 
 const notFound = () => new ApiError(404, { code: 'not_found' })
@@ -55,6 +62,7 @@ function renderAt(entryPath: string, element: React.ReactElement, routePath?: st
   )
 }
 
+const cards = () => screen.getAllByTestId(/^term-card-/)
 const rows = () => screen.getAllByTestId(/^term-row-/)
 const location = () => screen.getByTestId('location').textContent ?? ''
 
@@ -72,12 +80,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('glossary page (VOC-03/04)', () => {
+describe('glossary page (VOC-03/04, D-033)', () => {
   it('puts the search term in the URL so the result set is shareable', async () => {
     const user = userEvent.setup()
     renderAt('/glossary', <GlossaryPage />)
-    await screen.findByTestId('glossary-list')
-
+    await screen.findByTestId('glossary-cards')
     await user.type(screen.getByTestId('glossary-search'), '内卷')
     await waitFor(() => expect(location()).toContain('q='))
     expect(decodeURIComponent(location())).toContain('q=内卷')
@@ -88,7 +95,7 @@ describe('glossary page (VOC-03/04)', () => {
   it('keeps the category chip in the URL and refetches for it', async () => {
     const user = userEvent.setup()
     renderAt('/glossary?category=technical', <GlossaryPage />)
-    await screen.findByTestId('glossary-list')
+    await screen.findByTestId('glossary-cards')
     expect(api.getGlossary).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'technical' }))
 
     await user.click(screen.getByTestId('glossary-category-all'))
@@ -96,37 +103,94 @@ describe('glossary page (VOC-03/04)', () => {
     await waitFor(() => expect(api.getGlossary).toHaveBeenLastCalledWith(expect.objectContaining({ category: null })))
   })
 
-  it('hides pinyin until the reader turns the pinyin pref on, and remembers it (VOC-07)', async () => {
+  it('offers the four D-033 categories as chips but never a legacy value', async () => {
+    renderAt('/glossary', <GlossaryPage />)
+    await screen.findByTestId('glossary-cards')
+    for (const value of ['all', 'technical', 'industry', 'policy', 'culture']) {
+      expect(screen.getByTestId(`glossary-category-${value}`)).toBeTruthy()
+    }
+    expect(screen.queryByTestId('glossary-category-vocab')).toBeNull()
+    expect(screen.queryByTestId('glossary-category-cultural')).toBeNull()
+  })
+
+  it('counts terms honestly: the API total when present, else the loaded count with "+"', async () => {
+    // default mock: 6 loaded items, a next cursor and no total → "6+ terms", never an invented 214.
+    const first = renderAt('/glossary', <GlossaryPage />)
+    expect((await screen.findByTestId('glossary-count')).textContent).toBe('6+ terms')
+    first.unmount()
+
+    api.getGlossary.mockResolvedValue({ items: glossaryItems.slice(0, 6), next_cursor: '6', total: 15 })
+    renderAt('/glossary?category=policy', <GlossaryPage />)
+    expect((await screen.findByTestId('glossary-count')).textContent).toBe('15 terms')
+  })
+
+  it('leads the unfiltered cards grid with the word of the day and never repeats it', async () => {
+    renderAt('/glossary', <GlossaryPage />)
+    const tile = await screen.findByTestId('word-of-day')
+    expect(tile.textContent).toContain(featured.entry.simplified)
+    expect(tile.textContent).toContain(featured.entry.pinyin)
+    expect(tile.textContent).toContain(featured.entry.senses[0].english)
+    expect(tile.textContent).toContain('Word of the day')
+    expect(tile.getAttribute('href')).toBe(`/glossary/${featured.entry.id}`)
+    // the featured word appears once: not again as a card
+    expect(screen.queryByTestId(`term-card-${featured.entry.id}`)).toBeNull()
+    expect(cards().length).toBeGreaterThan(0)
+    // cards show pinyin and the first sense (D-033 design)
+    const card = screen.getByTestId(`term-card-${glossaryItems[0].id}`)
+    expect(card.textContent).toContain(glossaryItems[0].pinyin)
+    expect(card.textContent).toContain(glossaryItems[0].senses[0].english)
+  })
+
+  it('hides the word-of-the-day tile once the reader filters (prototype showWod)', async () => {
+    renderAt('/glossary?category=technical', <GlossaryPage />)
+    await screen.findByTestId('glossary-cards')
+    expect(screen.queryByTestId('word-of-day')).toBeNull()
+  })
+
+  it('saves a word from its card through the vocab store', async () => {
     const user = userEvent.setup()
     renderAt('/glossary', <GlossaryPage />)
+    const card = await screen.findByTestId(`term-card-${neijuan.id}`)
+    await user.click(within(card).getByTestId('save-word'))
+    expect(isSaved(neijuan.id)).toBe(true)
+    expect((within(card).getByTestId('save-word') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('list view shows pinyin, category and the seen-in count (blank when null)', async () => {
+    const user = userEvent.setup()
+    const first = renderAt('/glossary', <GlossaryPage />)
+    await screen.findByTestId('glossary-cards')
+    await user.click(screen.getByTestId('glossary-view-list'))
     const row = await screen.findByTestId(`term-row-${neijuan.id}`)
-    expect(within(row).queryByText(neijuan.pinyin)).toBeNull()
+    expect(within(row).getByText(neijuan.pinyin)).toBeTruthy()
+    expect(within(row).getByText('4 articles')).toBeTruthy()
+    // the featured word becomes one black strip, still not a second row
+    expect(screen.getByTestId('word-of-day-strip')).toBeTruthy()
+    expect(screen.queryByTestId(`term-row-${featured.entry.id}`)).toBeNull()
+    first.unmount()
 
-    await user.click(screen.getByTestId('toggle-pinyin'))
-    expect(await within(row).findByText(neijuan.pinyin)).toBeTruthy()
-    expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}').pinyin).toBe(true)
-
-    await user.click(screen.getByTestId('toggle-pinyin'))
-    await waitFor(() => expect(within(row).queryByText(neijuan.pinyin)).toBeNull())
+    // a count of null stays blank
+    api.getGlossary.mockResolvedValue({ items: [glossaryItems.find((e) => e.id === 'gl_mozhe')!], next_cursor: null })
+    renderAt('/glossary', <GlossaryPage />)
+    await screen.findByTestId('glossary-cards')
+    await user.click(screen.getByTestId('glossary-view-list'))
+    const mozhe = await screen.findByTestId('term-row-gl_mozhe')
+    expect(within(mozhe).getByTestId('term-seen-gl_mozhe').textContent ?? '').toBe('')
   })
 
-  it('shows the featured word with its example kind label and related article (VOC-04)', async () => {
+  it('humanises legacy categories in list rows', async () => {
+    const user = userEvent.setup()
+    api.getGlossary.mockResolvedValue({
+      items: glossaryItems.filter((e) => ['gl_mozhe', 'gl_chuhai'].includes(e.id)),
+      next_cursor: null,
+    })
     renderAt('/glossary', <GlossaryPage />)
-    const box = await screen.findByTestId('featured-word')
-    expect(within(box).getByText(featured.entry.simplified)).toBeTruthy()
-    expect(within(box).getByText('Word of the day')).toBeTruthy()
-    expect(within(box).getByText(featured.entry.pinyin)).toBeTruthy()
-    expect(within(box).getByText(featured.entry.senses[0].english)).toBeTruthy()
-    expect(within(box).getByText('Example (generated)')).toBeTruthy()
-    expect(within(box).getByTestId('featured-article').getAttribute('href')).toBe(`/a/${featured.article!.id}`)
-    expect(within(box).queryByTestId('featured-reused')).toBeNull()
-    expect(within(box).getByTestId('save-word')).toBeTruthy()
-  })
-
-  it('labels a reused featured word as coming from the archive (VOC-04)', async () => {
-    api.getFeaturedWord.mockResolvedValue({ ...featured, reason: 'fallback_reuse' })
-    renderAt('/glossary', <GlossaryPage />)
-    expect((await screen.findByTestId('featured-reused')).textContent).toContain('From the archive')
+    await screen.findByTestId('glossary-cards')
+    await user.click(screen.getByTestId('glossary-view-list'))
+    await screen.findByTestId('term-row-gl_mozhe')
+    expect(rows()).toHaveLength(2)
+    expect(screen.getByTestId('term-row-gl_mozhe').textContent).toContain('Idioms')
+    expect(screen.getByTestId('term-row-gl_chuhai').textContent).toContain('Industry')
   })
 
   it('loads the next cursor page on demand', async () => {
@@ -137,31 +201,77 @@ describe('glossary page (VOC-03/04)', () => {
         : { items: glossaryItems.slice(0, 6), next_cursor: '6' },
     )
     renderAt('/glossary', <GlossaryPage />)
-    await screen.findByTestId('glossary-list')
-    expect(rows()).toHaveLength(6)
+    await screen.findByTestId('glossary-cards')
+    // 6 loaded, but the word of the day (also loaded) leads as its own tile, not as a card
+    expect(cards()).toHaveLength(5)
     await user.click(await screen.findByTestId('glossary-load-more'))
-    await waitFor(() => expect(rows()).toHaveLength(9))
+    await waitFor(() => expect(cards()).toHaveLength(8))
     expect(screen.getByTestId('glossary-end').textContent).toContain("That's every entry")
   })
 
   it('states honestly when nothing matches', async () => {
     api.getGlossary.mockResolvedValue({ items: [], next_cursor: null })
     renderAt('/glossary?q=zzz', <GlossaryPage />)
-    expect(await screen.findByTestId('glossary-empty')).toBeTruthy()
+    const empty = await screen.findByTestId('glossary-empty')
+    expect(empty.textContent).toContain('No term matches “zzz”.')
+    expect(empty.textContent).toContain('Try pinyin without tones or the English meaning.')
   })
 })
 
-describe('glossary entry page (VOC-01/02, SAVE-05)', () => {
+describe('glossary entry page (VOC-01/02, SAVE-05, D-033)', () => {
+  it('shows the band: headword, pinyin, first sense, category + seen-in, and the traditional form only when it differs', async () => {
+    renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
+    const page = await screen.findByTestId('glossary-entry')
+    expect(within(page).getByRole('heading', { level: 1 }).textContent).toContain(entry.simplified)
+    expect(within(page).getByTestId('entry-pinyin').textContent).toBe(entry.pinyin)
+    // the first sense shows twice: in the band and as meaning 1
+    expect(within(page).getAllByText(entry.senses[0].english).length).toBeGreaterThanOrEqual(2)
+    expect(within(page).getByTestId('entry-category').textContent).toBe('Technical · seen in 11 articles')
+    // entry.json's traditional equals the simplified form → not shown
+    expect(within(page).queryByText(/^Traditional:/)).toBeNull()
+    expect(within(page).getByTestId('entry-back')).toBeTruthy()
+  })
+
+  it('shows the traditional form and drops the seen-in part when the API has no count', async () => {
+    api.getEntry.mockResolvedValue({ ...entry, traditional: '內卷', seen_in: null })
+    renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
+    const page = await screen.findByTestId('glossary-entry')
+    expect(within(page).getByText('Traditional: 內卷')).toBeTruthy()
+    expect(within(page).getByTestId('entry-category').textContent).toBe('Technical')
+  })
+
   it('renders every sense, its note and the example origin label', async () => {
     renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
     const page = await screen.findByTestId('glossary-entry')
     expect(within(page).getAllByTestId(/^entry-sense-/)).toHaveLength(entry.senses.length)
-    expect(within(page).getByText(entry.senses[0].english)).toBeTruthy()
     expect(within(page).getByText(entry.senses[0].note!)).toBeTruthy()
     expect(within(page).getAllByText('Example (generated)').length).toBeGreaterThan(0)
     expect(within(page).getByText('Quoted from source')).toBeTruthy()
     expect(within(page).getByText(entry.senses[1].example_zh!)).toBeTruthy()
     expect(within(page).getByTestId('entry-related').textContent).toContain('Sample study')
+  })
+
+  it('shows the character-by-character block with its provenance and hides it when absent', async () => {
+    renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
+    const charsBox = await screen.findByTestId('entry-characters')
+    const chars = entry.characters!
+    expect(within(charsBox).getByTestId('entry-char-推').textContent).toContain('to push')
+    expect(within(charsBox).getByTestId('entry-char-理').textContent).toContain('管理')
+    expect(within(charsBox).getByText(chars.note!)).toBeTruthy()
+    expect(within(charsBox).getByTestId('entry-characters-made-by').textContent).toContain(chars.made_by)
+
+    const { characters: _omit, ...noChars } = entry
+    api.getEntry.mockResolvedValue(noChars)
+    const second = renderAt('/glossary/gl_xunlian', <GlossaryEntryPage />, '/glossary/:id')
+    await second.findByTestId('glossary-entry')
+    expect(within(second.container as HTMLElement).queryByTestId('entry-characters')).toBeNull()
+  })
+
+  it('links the related-word chips', async () => {
+    renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
+    const chip = await screen.findByTestId('entry-related-term-gl_xunlian')
+    expect(chip.getAttribute('href')).toBe('/glossary/gl_xunlian')
+    expect(chip.textContent).toContain('训练')
   })
 
   it('keeps a saved id working after the entry was merged elsewhere (AC-19)', async () => {
@@ -171,6 +281,7 @@ describe('glossary entry page (VOC-01/02, SAVE-05)', () => {
     expect(within(page).getByTestId('entry-merged').textContent).toContain('gl_old_id')
     await user.click(within(page).getByTestId('save-word'))
     expect(isSaved(entry.id)).toBe(true)
+    expect(within(page).getByTestId('save-word').textContent).toContain('Saved')
   })
 
   it('says so when an entry is retired and links the redirect target (SAVE-05)', async () => {
@@ -191,6 +302,11 @@ describe('glossary entry page (VOC-01/02, SAVE-05)', () => {
     api.getEntry.mockRejectedValue(notFound())
     renderAt('/glossary/nope', <GlossaryEntryPage />, '/glossary/:id')
     expect(await screen.findByTestId('entry-missing')).toBeTruthy()
+  })
+
+  it('offers the correction report', async () => {
+    renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
+    expect(await screen.findByTestId('entry-correction')).toBeTruthy()
   })
 })
 
@@ -258,126 +374,5 @@ describe('trending page (TREND-01/07, AC-12)', () => {
     renderAt('/trending', <TrendingPage />)
     expect((await screen.findByTestId('trend-status')).textContent).toBe('no trends yet')
     expect(screen.getByTestId('trending-never')).toBeTruthy()
-  })
-})
-
-describe('saved words + review mode (SAVE-01/02/03, AC-18)', () => {
-  const savedNeijuan = {
-    id: 'gl_neijuan',
-    surface: neijuan.simplified,
-    pinyin: neijuan.pinyin,
-    english: 'stale snapshot gloss',
-    sense_id: neijuan.senses[0].id,
-    article_id: 'sample-2002',
-  }
-  const savedKaiyuan = { id: 'gl_kaiyuan', surface: '开源', pinyin: 'kāiyuán', english: 'open source' }
-
-  const refreshed = (base: GlossaryEntry) => ({
-    ...base,
-    senses: base.senses.map((s, i) => (i === 0 ? { ...s, english: `live gloss for ${base.id}` } : s)),
-    related_articles: [],
-  })
-
-  it('shows a saved word, refreshes the gloss from the glossary and removes it', async () => {
-    const user = userEvent.setup()
-    save(savedNeijuan)
-    api.getEntry.mockImplementation(async () => refreshed(neijuan))
-    renderAt('/saved', <SavedPage />)
-    const row = await screen.findByTestId('saved-row-gl_neijuan')
-    expect(row.textContent).toContain('内卷')
-    expect(await within(row).findByText('live gloss for gl_neijuan')).toBeTruthy()
-    expect(screen.getByTestId('saved-disclosure').textContent).toBe(
-      'Saved in this browser only. Clearing site data removes them. Nothing is sent to our server.',
-    )
-    expect(screen.getByTestId('saved-article-gl_neijuan').getAttribute('href')).toBe('/a/sample-2002')
-
-    await user.click(within(row).getByTestId('saved-remove-gl_neijuan'))
-    await waitFor(() => expect(screen.queryByTestId('saved-row-gl_neijuan')).toBeNull())
-    expect(list()).toHaveLength(0)
-    expect(screen.getByTestId('saved-empty').textContent).toContain(
-      'No saved words yet. Tap a dotted word in any article and choose Save.',
-    )
-  })
-
-  it('filters locally and keeps the row removable when the entry disappeared (SAVE-05)', async () => {
-    const user = userEvent.setup()
-    save(savedNeijuan)
-    save(savedKaiyuan)
-    api.getEntry.mockImplementation(async (id: string) => {
-      if (id === 'gl_neijuan') return refreshed(neijuan)
-      throw notFound()
-    })
-    renderAt('/saved', <SavedPage />)
-    await screen.findByTestId('saved-row-gl_kaiyuan')
-    const gone = await screen.findByTestId('saved-gone-gl_kaiyuan')
-    expect(gone.textContent).toContain('No longer in the glossary')
-    expect(gone.textContent).toContain('open source') // the snapshot is not thrown away
-
-    await user.type(screen.getByTestId('saved-search'), '内卷')
-    await waitFor(() => expect(screen.queryByTestId('saved-row-gl_kaiyuan')).toBeNull())
-    expect(screen.getByTestId('saved-row-gl_neijuan')).toBeTruthy()
-
-    await user.clear(screen.getByTestId('saved-search'))
-    await user.click(screen.getByTestId('saved-remove-gl_kaiyuan'))
-    await waitFor(() => expect(screen.queryByTestId('saved-row-gl_kaiyuan')).toBeNull())
-    expect(isSaved('gl_kaiyuan')).toBe(false)
-  })
-
-  it('review mode reveals one meaning at a time, moves with the keyboard and exits on Escape', async () => {
-    const user = userEvent.setup()
-    save(savedNeijuan)
-    save(savedKaiyuan)
-    api.getEntry.mockImplementation(async (id: string) => {
-      const found = glossaryItems.find((e) => e.id === id)
-      return found ? refreshed(found) : entry
-    })
-    renderAt('/saved', <SavedPage />)
-    await screen.findByTestId('saved-row-gl_neijuan')
-    await user.click(screen.getByTestId('saved-review'))
-
-    const deck = screen.getByTestId('review-deck')
-    expect(within(deck).getByRole('dialog').getAttribute('aria-modal')).toBe('true')
-    expect(within(deck).getByTestId('review-progress').textContent).toBe('1 of 2')
-    expect(within(deck).getByTestId('review-hidden')).toBeTruthy()
-
-    await user.keyboard('{Space}')
-    expect(await within(deck).findByTestId('review-meaning')).toBeTruthy()
-    expect(within(deck).queryByTestId('review-hidden')).toBeNull()
-    expect(within(deck).getByText(/^live gloss for gl_/)).toBeTruthy()
-
-    await user.keyboard('{ArrowRight}')
-    expect(within(deck).getByTestId('review-progress').textContent).toBe('2 of 2')
-    expect(within(deck).getByTestId('review-hidden')).toBeTruthy() // the next card starts hidden
-    expect((screen.getByTestId('review-next') as HTMLButtonElement).disabled).toBe(true)
-
-    await user.keyboard('{ArrowLeft}')
-    expect(within(deck).getByTestId('review-progress').textContent).toBe('1 of 2')
-
-    await user.click(screen.getByTestId('review-reveal'))
-    expect(within(deck).getByTestId('review-meaning')).toBeTruthy()
-
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByTestId('review-deck')).toBeNull())
-    expect(screen.getByTestId('saved-page')).toBeTruthy()
-  })
-
-  it('says when browser storage is blocked instead of faking the list (SAVE-03/AC-18)', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('quota exceeded')
-    })
-    renderAt('/saved', <SavedPage />)
-    const notice = screen.getByTestId('saved-unavailable')
-    expect(notice.textContent).toContain("This browser won't keep saved words.")
-    expect(screen.queryByTestId('saved-list')).toBeNull()
-    expect(screen.queryByTestId('saved-empty')).toBeNull()
-    expect(localStorage.getItem(VOCAB_STORAGE_KEY)).toBeNull()
-  })
-
-  it('saving twice leaves one row (SAVE-01)', () => {
-    save(savedNeijuan)
-    save({ ...savedNeijuan, english: 'a corrected gloss' })
-    renderAt('/saved', <SavedPage />)
-    expect(screen.getAllByTestId('saved-row-gl_neijuan')).toHaveLength(1)
-    expect(list()).toHaveLength(1)
   })
 })

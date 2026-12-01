@@ -159,3 +159,15 @@ test.describe('phone width (390x844)', () => {
     expect(Math.abs(after - before), `scrollY moved by ${after - before}px`).toBeLessThanOrEqual(200)
   })
 })
+
+test('opening a related story starts the new page at the top', async ({ page }) => {
+  const labs = await demoLabArticles(page.request)
+  await page.goto(`/a/${labs[0].id}`)
+  const related = page.getByTestId('related').getByRole('link').first()
+  await related.scrollIntoViewIfNeeded()
+  expect(await page.evaluate(() => window.scrollY), 'the related list sits below the fold').toBeGreaterThan(200)
+  await related.click()
+  await expect(page).not.toHaveURL(new RegExp(`/a/${labs[0].id}$`))
+  await expect(page.getByTestId('article-page')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})

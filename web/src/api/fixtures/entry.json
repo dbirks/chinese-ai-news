@@ -45,13 +45,21 @@
         "homepage": "https://example.org/lab-blog"
       },
       "author": "Sample Author",
-      "forms": ["analysis", "research"],
+      "forms": [
+        "analysis",
+        "research"
+      ],
       "section": "models_research",
-      "topics": ["inference", "attention"],
+      "topics": [
+        "inference",
+        "attention"
+      ],
       "published_at": "2026-11-28T17:45:00Z",
       "discovered_at": "2026-11-28T18:02:00Z",
       "is_archival": false,
-      "teaser": ["The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs."],
+      "teaser": [
+        "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs."
+      ],
       "mode": "summary_only",
       "original_url": "https://example.org/lab-blog/sparse-attention-sample",
       "why_selected": null,
@@ -70,18 +78,131 @@
         "homepage": "https://example.org/lab-blog"
       },
       "author": "Sample Columnist",
-      "forms": ["opinion"],
+      "forms": [
+        "opinion"
+      ],
       "section": "voices",
-      "topics": ["inference"],
+      "topics": [
+        "inference"
+      ],
       "published_at": "2026-11-28T09:30:00Z",
       "discovered_at": "2026-11-28T10:00:00Z",
       "is_archival": false,
-      "teaser": ["A sample engineer explains the cache budget behind the rewrite."],
+      "teaser": [
+        "A sample engineer explains the cache budget behind the rewrite."
+      ],
       "mode": "full",
       "original_url": "https://example.org/lab-blog/sparse-attention-column-sample",
       "why_selected": null,
       "score": 0.66,
       "dither_seed": 12
+    }
+  ],
+  "seen_in": 11,
+  "characters": {
+    "characters": [
+      {
+        "char": "推",
+        "pinyin": "tuī",
+        "english": "to push; to move something forward",
+        "words": [
+          {
+            "zh": "推荐",
+            "en": "to recommend"
+          },
+          {
+            "zh": "推广",
+            "en": "to roll out"
+          }
+        ]
+      },
+      {
+        "char": "理",
+        "pinyin": "lǐ",
+        "english": "reason; order; to manage",
+        "words": [
+          {
+            "zh": "管理",
+            "en": "to manage"
+          },
+          {
+            "zh": "理想",
+            "en": "an ideal"
+          }
+        ]
+      }
+    ],
+    "note": "Sample note: 推 supplies the push, 理 the ordering — pushing a case forward, hence inference.",
+    "made_by": "sample-character-breakdown@1"
+  },
+  "related_terms": [
+    {
+      "id": "gl_xunlian",
+      "simplified": "训练",
+      "traditional": "訓練",
+      "pinyin": "xùnliàn",
+      "category": "technical",
+      "senses": [
+        {
+          "id": "gl_xunlian_s1",
+          "english": "training (a model); to train",
+          "note": "训练数据 = training data; 训练成本 is compute spent before serving",
+          "example_zh": "示例集群的训练中断了六个小时。",
+          "example_en": "The sample cluster's training run stopped for six hours.",
+          "example_kind": "generated_example"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 9
+    },
+    {
+      "id": "gl_damoxing",
+      "simplified": "大模型",
+      "traditional": "大模型",
+      "pinyin": "dà móxíng",
+      "category": "technical",
+      "senses": [
+        {
+          "id": "gl_damoxing_s1",
+          "english": "large model; foundation model",
+          "note": "shorthand in Chinese tech media for large language or multimodal models",
+          "example_zh": "这家实验室发布了一个新的开源大模型（示例）。",
+          "example_en": "This lab released a new open-source large model (sample).",
+          "example_kind": "generated_example"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 5
+    },
+    {
+      "id": "gl_kaiyuan",
+      "simplified": "开源",
+      "traditional": "開源",
+      "pinyin": "kāiyuán",
+      "category": "culture",
+      "senses": [
+        {
+          "id": "gl_kaiyuan_s1",
+          "english": "open source: the licence and development model",
+          "note": null,
+          "example_zh": "示例项目把推理内核放在开源许可下发布。",
+          "example_en": "The sample project released the inference kernel under an open-source licence.",
+          "example_kind": "generated_example"
+        },
+        {
+          "id": "gl_kaiyuan_s2",
+          "english": "in Chinese AI press, often only \"weights are downloadable\"",
+          "note": "contested: vendors may publish weights without an OSI licence",
+          "example_zh": "示例厂商说模型已经开源，但不给商用许可。",
+          "example_en": "The sample vendor said the model was already \"open source\", but offered no commercial licence.",
+          "example_kind": "sourced_quote"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null,
+      "seen_in": 6
     }
   ]
 }

@@ -2,6 +2,7 @@ import { Outlet } from 'react-router'
 import { Masthead } from './Masthead'
 import { Footer } from './Footer'
 import styles from './Layout.module.css'
+import { useScrollReset } from '../lib/useScrollReset'
 
 /**
  * Public site frame (D-032 §1, D-033 §2): the dark masthead and the dark footer are full-bleed — page-level
@@ -9,6 +10,7 @@ import styles from './Layout.module.css'
  * content, while page content stays on the paper column between them.
  */
 export function Layout() {
+  useScrollReset()
   return (
     <>
       <a className={styles.skip} href="#main">Skip to content</a>

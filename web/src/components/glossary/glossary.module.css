@@ -1,162 +1,319 @@
-/* Glossary surfaces: the featured word box, search/category bar, term rows and the review deck.
-   Design source: design/6b-two-speeds.html (TRENDING + WORD OF THE DAY box). Tokens only. */
+/* Glossary surfaces shared by the /glossary cells, the word-of-the-day tile, the category
+   filter chips, the pinyin switch and the review deck.
+   Design source: D-033 prototype (design/prototype-d033), Glossary lines 174–191 desktop /
+   101–113 phone. Tokens only — the two prototype colours with no token are declared locally below
+   (the orchestrator merges tokens.css; do not copy them elsewhere). */
 
-/* ── featured word / word of the day (VOC-04) ───────────────────────────── */
-.featured {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4);
-  align-items: flex-start;
-  margin: var(--s5) var(--gutter) 0;
-  padding: var(--s4);
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
+.card {
+  --card-white: #fff;
 }
 
-.featuredMain {
+/* ── category swatch (D-033 colour per category, neutral for legacy values) ─ */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+/* ── word of the day: 2×2 black tile (cards) / full-width strip (list) ───── */
+.wod {
   display: flex;
-  flex: 1 1 320px;
+  grid-column: span 2;
+  grid-row: span 2;
   flex-direction: column;
   gap: var(--s2);
-  min-width: 0;
+  padding: var(--s5);
+  background: var(--bar);
+  color: var(--on-bar);
+  cursor: pointer;
 }
 
-.featuredHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s3);
+.wod:hover {
+  background: var(--bar-2);
 }
 
-.featuredZh {
+.wodTag {
+  align-self: flex-start;
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--card-white, #fff);
+  background: var(--accent);
+}
+
+.wodZh {
+  padding-top: 6px;
   font-family: var(--font-zh-serif);
   font-weight: 400; /* KingHwa has one weight (D-032) */
-  font-size: 34px;
+  font-size: 110px;
+  line-height: 1.05;
+  color: var(--on-bar);
+}
+
+.wodPinyin {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--on-bar-muted);
+}
+
+.wodSense {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--on-bar-2);
+}
+
+.wodOpen {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: auto;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--accent-on-dark);
+}
+
+.wodReused {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-bar-faint);
+}
+
+/* list view: the word of the day as one black strip across the table */
+.wodStrip {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 130px 190px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s2);
+  padding: 12px 0;
+  margin: var(--s1) 0;
+  background: var(--bar);
+  color: var(--on-bar);
+  cursor: pointer;
+}
+
+.wodStrip:hover {
+  background: var(--bar-2);
+}
+
+.stripZh {
+  padding-left: 14px;
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--on-bar);
+}
+
+.stripPinyin {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  color: var(--on-bar-muted);
+}
+
+.stripSense {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--on-bar-2);
+}
+
+.stripTagCell {
+  padding: 0 14px;
+  text-align: right;
+}
+
+.stripTag {
+  display: inline-block;
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--card-white, #fff);
+  background: var(--accent);
+}
+
+/* ── entry card (cards view) ─────────────────────────────────────────────── */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 150px;
+  padding: var(--s4);
+  background: var(--card-white, #fff);
+  border: 1px solid var(--rule);
+}
+
+.card:hover {
+  border-color: var(--ink);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* the bookmark sits above the card's stretched link (see .cardLink::after) */
+.saveWrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+}
+
+.cardLink {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.cardZh {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 38px;
   line-height: 1.2;
   color: var(--ink);
 }
 
-.featuredTrad {
-  font-family: var(--font-zh-serif);
-  font-size: 18px;
+.cardPinyin {
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--muted);
 }
 
-.featuredKicker {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.featuredPinyin {
-  font-family: var(--font-mono);
-  font-size: var(--fs-teaser);
-  color: var(--muted);
-}
-
-.featuredSense {
-  margin: 0;
+.cardSense {
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
 }
 
-.featuredExample {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-
-.featuredExampleZh {
-  font-family: var(--font-zh-serif);
-  font-size: var(--fs-body);
-  color: var(--ink-2);
-}
-
-.exampleKind {
+.retiredTag {
   display: inline-block;
-  margin-right: var(--s1);
-  padding: 0 4px;
+  margin-left: var(--s2);
+  padding: 1px 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-}
-
-.featuredAside {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s2);
-}
-
-.featuredLink,
-.archive {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--muted);
-}
-
-.featuredLink {
-  color: var(--focus);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.archive {
+  font-weight: 400;
+  font-size: 10.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  vertical-align: 6px;
 }
 
-/* ── search + category + pinyin bar (VOC-03) ────────────────────────────── */
-.filters {
-  display: flex;
-  flex-wrap: wrap;
+/* ── entry row (list view) ───────────────────────────────────────────────── */
+.listHead,
+.listRow {
+  display: grid;
+  grid-template-columns: 130px 190px minmax(0, 1fr) 130px 120px 40px;
+  gap: 0 var(--s2);
   align-items: center;
-  gap: var(--s3);
-  margin: var(--s5) var(--gutter) 0;
-  padding: var(--s3) 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule-strong);
 }
 
-.search {
-  flex: 1 1 260px;
-  min-width: 0;
-  max-width: 100%;
+.listHead {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ink);
 }
 
-.searchInput {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--s3);
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 0;
-}
-
-.searchInput::placeholder {
+.listHead span {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
+.headSeen {
+  display: inline;
+}
+
+.listRow {
+  position: relative;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  min-height: 46px;
+}
+
+.listRow:hover {
+  background: var(--paper-2);
+}
+
+.listZh {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.listZh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.listPinyin {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.listSense {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.listCategory {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listSeen {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ── category chips + view switch (row under the band; the page wraps them) ── */
 .chips {
   display: flex;
+  align-items: center;
   gap: var(--s2);
+  flex: 1;
   min-width: 0;
-  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -165,40 +322,81 @@
   display: none;
 }
 
-.chipBtn,
-.chipActive {
+.chip,
+.chipOn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex: none;
-  min-height: var(--tap);
-  padding: 0 12px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.06em;
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 0;
+  min-height: 32px;
+  padding: 5px 12px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.chipBtn {
-  color: var(--ink-2);
+.chip {
+  color: var(--ink);
+  background: var(--card-white, #fff);
+  border: 1px solid var(--rule);
 }
 
-.chipBtn:hover {
-  border-color: var(--ink-2);
-}
-
-.chipActive {
-  color: var(--paper);
-  background: var(--ink);
+.chip:hover {
   border-color: var(--ink);
 }
 
+.chipOn {
+  color: var(--on-bar);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+}
+
+.view {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--ink);
+}
+
+.viewBtn,
+.viewBtnOn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.viewBtn {
+  color: var(--ink);
+  background: transparent;
+}
+
+.viewBtnOn {
+  color: var(--card-white, #fff);
+  background: var(--ink);
+}
+
+.viewIcon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* ── pinyin switch (VOC-07, kept for the saved/review surfaces) ──────────── */
 .pinyinToggle {
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
   min-height: var(--tap);
-  margin-left: auto;
   padding: 0 var(--s1);
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
@@ -236,197 +434,27 @@
   background: var(--accent);
 }
 
-/* ── term list ──────────────────────────────────────────────────────────── */
-.list {
-  display: flex;
-  flex-direction: column;
-  padding: 0 var(--gutter);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s2) var(--s4);
-  align-items: center;
-  padding: var(--s3) 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.termMain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px var(--s3);
-  min-width: 0;
-}
-
-.zh {
-  font-family: var(--font-zh-serif);
-  font-weight: 400; /* KingHwa has one weight (D-032) */
-  font-size: 22px;
-  line-height: 1.25;
-  color: var(--ink);
-}
-
-.trad {
-  font-family: var(--font-zh-serif);
-  font-size: 16px;
-  color: var(--muted);
-}
-
-.pinyin {
+/* example origin label (VOC-02) — shared with the review deck */
+.exampleKind {
+  display: inline-block;
+  margin-right: var(--s1);
+  padding: 0 4px;
   font-family: var(--font-mono);
-  font-size: var(--fs-teaser);
-  color: var(--muted);
-}
-
-.english {
-  flex: 1 1 220px;
-  min-width: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-
-.category {
-  padding: 1px 6px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ink-3);
   background: var(--paper-2);
   border: 1px solid var(--rule);
-  white-space: nowrap;
 }
 
-.termAside {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-.retired {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--warn);
-  white-space: nowrap;
-}
-
-.save,
-.saveOn {
-  min-height: 36px;
-  padding: 0 var(--s3);
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.saveOn {
-  color: var(--ok);
-  border-color: var(--ok);
-}
-
-.saveRow {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s1);
-}
-
-.saveError {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-meta);
-  color: var(--bad);
-}
-
-/* ── load more / states ─────────────────────────────────────────────────── */
-.moreRow {
-  display: flex;
-  justify-content: center;
-  padding: var(--s5) var(--gutter) 0;
-}
-
-.more {
-  min-height: var(--tap);
-  padding: 0 var(--s5);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  cursor: pointer;
-}
-
-.end {
-  padding: var(--s5) var(--gutter) 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--muted);
-  text-align: center;
-}
-
-.state {
-  padding: var(--s6) var(--gutter);
-}
-
-.stateTitle {
-  margin: 0 0 var(--s2);
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: var(--fs-h2);
-  color: var(--ink);
-}
-
-.stateBody {
-  margin: 0;
-  max-width: 60ch;
-  font-family: var(--font-sans);
+.featuredExampleZh {
+  font-family: var(--font-zh-serif);
   font-size: var(--fs-body);
-  line-height: 1.55;
   color: var(--ink-2);
 }
 
-.stateLink {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  padding: var(--s5) var(--gutter);
-}
-
-.bar {
-  height: 14px;
-  border-radius: 2px;
-  background: var(--paper-2);
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
-}
-
-/* ── review deck (SAVE-02) ──────────────────────────────────────────────── */
+/* ── review deck (SAVE-02) — unchanged ───────────────────────────────────── */
 .deckScrim {
   position: fixed;
   inset: 0;
@@ -575,44 +603,145 @@
   text-align: center;
 }
 
+/* ── responsive (tablet is a blend; phone per ph-glossary.png) ──────────── */
+@media (max-width: 1099px) {
+  .listHead,
+  .listRow {
+    grid-template-columns: 110px 160px minmax(0, 1fr) 120px 36px;
+  }
+
+  .listSeen,
+  .headSeen {
+    display: none;
+  }
+
+  .wodZh {
+    font-size: 84px;
+  }
+
+  .wodStrip {
+    grid-template-columns: 110px 160px minmax(0, 1fr) auto;
+  }
+}
+
 @media (max-width: 699px) {
-  .featured {
-    margin-top: var(--s4);
-    flex-direction: column;
+  .viewBtn,
+  .viewBtnOn {
+    min-width: 36px;
+    min-height: var(--tap);
+    padding: 6px;
   }
 
-  /* the row flex-basis would become the block axis in a column: drop it */
-  .featuredMain {
-    flex: 0 0 auto;
+  .viewLabel {
+    display: none; /* phone: icon-only switch (prototype) */
   }
 
-  .featuredAside {
-    width: 100%;
+  /* word of the day: full-width black strip inside the 2-column card grid */
+  .wod {
+    grid-column: span 2;
+    grid-row: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    gap: 5px var(--s3);
+    padding: var(--s4);
   }
 
-  .filters {
-    align-items: stretch;
-    flex-direction: column;
+  .wodTag {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    font-size: 9.5px;
   }
 
-  .search {
-    flex: 0 0 auto;
+  .wodZh {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: center;
+    padding-top: 0;
+    font-size: 56px;
+  }
+
+  .wodPinyin {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 13.5px;
+  }
+
+  .wodSense {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 14.5px;
+    line-height: 1.35;
+  }
+
+  .wodOpen,
+  .wodReused {
+    display: none;
+  }
+
+  /* list rows: 中文 | pinyin + meaning stacked | save (prototype phone) */
+  .listHead {
+    display: none;
+  }
+
+  .listRow {
+    grid-template-columns: 92px minmax(0, 1fr) 40px;
+    grid-template-rows: auto auto;
+    gap: 1px var(--s2);
+    min-height: var(--tap);
+  }
+
+  .listZh {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .listPinyin {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 12.5px;
+  }
+
+  .listSense {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 14.5px;
+  }
+
+  .listCategory,
+  .listSeen {
+    display: none;
+  }
+
+  .listRow .saveWrap {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    justify-self: center;
+  }
+
+  .wodStrip {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: var(--s2);
+    padding: var(--s3);
+  }
+
+  .stripZh {
+    padding-left: 0;
+  }
+
+  .stripPinyin,
+  .stripSense {
+    grid-column: 2;
+  }
+
+  .stripTagCell {
+    display: none;
   }
 
   .pinyinToggle {
     margin-left: 0;
-  }
-
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s2);
-  }
-
-  .termAside {
-    justify-content: flex-start;
-  }
-
-  .deckZh {
-    font-size: 34px;
   }
 }

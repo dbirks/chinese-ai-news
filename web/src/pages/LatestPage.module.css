@@ -1,15 +1,457 @@
-/* /latest — page-specific tweaks on top of the shared feed styles. */
-.latest {
-  /* header spacing handled in feed.module.css; no overrides yet */
+/* /latest (D-033 §Latest, prototype lines 138–156 / phone 79–90): black title band (PageBand), then a
+   240px sidebar (section toggles + form chips) beside the day-grouped list. Tokens only; the one colour
+   with no token (the pure white chip/pill background) is a local custom property on .page. */
+
+.page {
+  --card-white: #ffffff;
+  background: var(--paper);
+  padding-bottom: var(--s4);
 }
 
-/* "See the ranked list" inside the description sentence: reads as text, not a button */
-.rankedLink {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+/* --- band aside: "{n} stories this week" (mono, muted on the dark band) --- */
+.weekTotal {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--on-bar-muted);
+  white-space: nowrap;
 }
 
-.rankedLink:hover {
+/* --- two-column body: sidebar + list --- */
+.body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 48px;
+  padding: 28px 40px 64px;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-self: start;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.secList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* --- section toggle rows --- */
+.secRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 20px);
+  padding: 8px 10px;
+  margin: 0 -10px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.secRow:hover {
+  background: var(--paper-2);
+}
+
+.secModelsResearch { --sec: var(--sec-models_research); }
+.secVoices { --sec: var(--sec-voices); }
+.secOpenSource { --sec: var(--sec-open_source); }
+.secIndustrySociety { --sec: var(--sec-industry_society); }
+
+.swatch {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background-color: var(--sec, var(--muted));
+  background-size: 4px 4px;
+}
+
+.secName {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14.5px;
   color: var(--ink);
+}
+
+.secCount {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Hidden section: dither swatch, faded row, struck-through name. */
+.secOff {
+  opacity: 0.45;
+}
+
+.secOff .swatch {
+  background-color: var(--paper);
+  background-image: repeating-conic-gradient(var(--sec, var(--muted)) 0 25%, transparent 0 50%);
+}
+
+.secOff .secName {
+  text-decoration: line-through;
+}
+
+/* --- form chips --- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card-white);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--ink-3);
+}
+
+.chipActive,
+.chipActive:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--card-white);
+}
+
+/* --- the day-grouped list --- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.dayGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.dayLabel {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: 24px;
+  align-items: start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.row:hover {
+  background: var(--paper-2);
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.labelText {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Phone moves the form word out of the label line and into the mono source line. */
+.srcForm {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.title a {
+  color: inherit;
+}
+
+.title a:hover {
+  text-decoration: none;
+  color: var(--accent);
+}
+
+.tease {
+  margin: 0;
+  max-width: 84ch;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.src {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* "summary" / "excerpt" / "archive" after the source name (UX-01: marked, not hidden). */
+.modeWord {
+  color: var(--muted);
+}
+
+.rowTime {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.empty {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--muted);
+}
+
+/* --- tablet (700–1099px): same shape, narrower sidebar and gutters --- */
+@media (max-width: 1099px) {
+  .body {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: var(--gap-col);
+    padding: 24px var(--gutter) 48px;
+  }
+
+  .weekTotal {
+    font-size: 12.5px;
+  }
+
+  .secName {
+    font-size: 13.5px;
+  }
+
+  .title {
+    font-size: 19px;
+  }
+}
+
+/* --- phone (≤699px, ph-latest.png): the sidebar becomes two horizontal chip rows;
+   the time moves up beside the section label, the teaser clamps to two lines --- */
+@media (max-width: 699px) {
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  .sidebar {
+    gap: 0;
+    min-width: 0;
+    /* the desktop column pins it to the top; here it must stretch to the viewport width */
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .group {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .groupLabel {
+    display: none;
+  }
+
+  /* Both filter rows scroll sideways on their own, so the page never scrolls sideways. */
+  .secList {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 16px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .secList::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding: 6px 16px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .secRow {
+    flex: none;
+    width: auto;
+    gap: 7px;
+    padding: 6px 12px;
+    margin: 0;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--card-white);
+    white-space: nowrap;
+  }
+
+  .secRow:hover {
+    background: var(--card-white);
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+  }
+
+  .secName {
+    font-size: 13px;
+  }
+
+  .secCount {
+    display: none;
+  }
+
+  .secOff {
+    opacity: 0.45;
+  }
+
+  .chip {
+    flex: none;
+    white-space: nowrap;
+    padding: 6px 12px;
+  }
+
+  .list {
+    gap: 0;
+    min-width: 0;
+    padding: 8px 16px 28px;
+  }
+
+  .dayGroup + .dayGroup {
+    margin-top: 22px;
+  }
+
+  .dayLabel {
+    padding: 8px 0;
+    font-size: 10.5px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 10px;
+    padding: 14px 0;
+  }
+
+  /* Lift the row's children into the grid so the time sits on the label line. */
+  .rowMain {
+    display: contents;
+  }
+
+  .rowLabel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rowTime {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 12px;
+  }
+
+  .labelForm {
+    display: none;
+  }
+
+  .srcForm {
+    display: inline;
+  }
+
+  .title {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    font-size: 18px;
+  }
+
+  .tease {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .src {
+    grid-column: 1 / 3;
+    grid-row: 4;
+    font-size: 12px;
+  }
 }
