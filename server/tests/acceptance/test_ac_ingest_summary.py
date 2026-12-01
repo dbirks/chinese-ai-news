@@ -473,7 +473,7 @@ def test_ac04_interview_keeps_arguments_attributed_and_shows_in_voices(pipe, fak
     assert len(attributed) == 2 and all(c["speaker"] for c in attributed)
     assert {c["speaker"] for c in attributed} == {"陈默", "李然"}, "each argument keeps its own speaker (OPN-02)"
     assert all("王青" != c["speaker"] for c in claims), "the interviewer is never quoted as endorsing (OPN-03)"
-    assert doc["tldr"]["caveats"], "stated caveats survive into the API"
+    assert doc["tldr"]["caveats"] == [], "D-034: caveats are never shown, so the public doc drops them"
     assert doc["provenance"]["summary"]["review"]["independent"] is True
     segs = {r["id"] for r in rows("SELECT id FROM source_segments WHERE revision_id = ("
                                  "SELECT current_revision_id FROM articles WHERE id = %s)", art)}
@@ -599,7 +599,7 @@ def test_ac09_lab_record_claim_stays_a_claim_and_is_only_reviewed_not_fact_check
     assert [c["claim_type"] for c in claims] == ["research_claim", "announcement", "attributed_opinion"], \
         "the API must preserve claim types rather than flattening them to fact"
     assert {c["speaker"] for c in claims[:2]} == {"示例实验室"}, "the lab stays the source of its own claim"
-    assert doc["tldr"]["caveats"]
+    assert doc["tldr"]["caveats"] == []  # D-034: kept in summary_versions, not in the public doc
 
     blob = json.dumps(doc, ensure_ascii=False).lower()
     overclaims = ("fact-check", "fact check", "factchecked", "verified as accurate",

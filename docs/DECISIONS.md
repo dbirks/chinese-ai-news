@@ -157,7 +157,7 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Profiles are written only for people and organizations that help a reader understand the Chinese AI and tech
   world (entity_profile v4 `notable`). Pseudonymous or anonymous interviewees, people named without a surname and
   private individuals get no profile and no underline.
-- The TL;DR no longer shows caveats; summarize v4 records one only when the author states a limitation that changes
+- The TL;DR no longer shows caveats and the public document no longer carries them (kept in summary_versions); summarize v4 records one only when the author states a limitation that changes
   how the main claim reads.
 - The person card reads English name / Chinese name / pinyin, keeps its sources in a collapsed "Sources" disclosure
   and links "Full profile" on the right. An automatic profile carries no "not yet reviewed" notice (supersedes the

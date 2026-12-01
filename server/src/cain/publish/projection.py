@@ -200,10 +200,11 @@ def _tldr(summary: dict[str, Any] | None, claims: list[dict[str, Any]]) -> dict[
         return None
     data = summary["data"] or {}
     thesis = data.get("thesis")
-    caveats = [c for c in (data.get("caveats") or []) if isinstance(c, str)]
+    # D-034: readers never see the summary's caveats (most were reflexive boilerplate), so the public
+    # document does not carry them either; they stay in summary_versions for the admin and review.
     return {"input_scope": summary["input_scope"], "claims": claims,
             "thesis": thesis if isinstance(thesis, str) and thesis.strip() else None,
-            "caveats": caveats}
+            "caveats": []}
 
 
 def _translation_map(translation: dict[str, Any] | None) -> dict[str, str]:
