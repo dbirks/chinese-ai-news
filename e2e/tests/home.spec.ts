@@ -77,7 +77,14 @@ test('the home top pairs the lead story with a side column carrying the trending
   const home = await homeApi(page.request)
   const expected = Math.min(4, home.trending?.items.length ?? 0)
   await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
+  await expect(rail.getByRole('heading', { name: 'Trends' })).toBeVisible()
   if (expected > 0) {
+    await expect(rail.getByTestId('trending-item').first().getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+    if (expected > 1) {
+      await rail.getByTestId('trending-item').nth(1).getByRole('button').click()
+      await expect(rail.getByRole('button', { expanded: true })).toHaveCount(1)
+      await expect(rail.getByTestId('trending-item').nth(1).getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+    }
     await expect(rail.getByTestId('trending-item').first()).toContainText(/\d+ sources? · \w+/)
   }
 })
@@ -105,6 +112,8 @@ test('the top pick prints its teaser bullets in full and no Summary label', asyn
     expect(text, `bullet ${i + 1} is truncated`).toBe(bullets[i].replace(/\s+/g, ' ').trim())
   }
 
+  await expect(pick.getByRole('link', { name: /More top stories this week/ })).toHaveAttribute('href', '/top')
+  await expect(page.locator('a[href="/trending"]')).toHaveCount(0)
   await expect(pick.getByText('Summary', { exact: true })).toHaveCount(0)
   await expect(pick).not.toContainText(/generated summary|tl;?dr/i)
 })
@@ -166,9 +175,9 @@ test.describe('phone width (390x844)', () => {
     expect(order.rail).toBeGreaterThan(order.pick)
     expect(order.tall).toBeGreaterThan(order.rail)
 
-    // Three rail items on a phone; the fourth would push the word box too far down.
+    // The phone shows the same four trends as desktop.
     const home = await homeApi(page.request)
-    const expected = Math.min(3, home.trending?.items.length ?? 0)
+    const expected = Math.min(4, home.trending?.items.length ?? 0)
     await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
 
     // The whole box is the link: tapping it opens the entry.

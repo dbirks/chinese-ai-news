@@ -1,6 +1,7 @@
-// Reader controls: "Mandarin highlights" and "Pinyin" (VOC-05/07, AC-17).
-// Toggling must not move the reader's place, so we capture the first visible segment before the
-// state change and restore it after the re-render (useLayoutEffect, i.e. before paint).
+// Reader controls above the text (VOC-05/07, AC-17; D-033 toolbar): the "Original Chinese" switch
+// plus "Mandarin highlights" and "Pinyin". Toggling must not move the reader's place, so we
+// capture the first visible segment before the state change and restore it after the re-render
+// (useLayoutEffect, i.e. before paint).
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useReadingPrefs } from '../../lib/prefs'
 import styles from './annotations.module.css'
@@ -26,17 +27,57 @@ export function restoreAnchor(anchor: Anchor | null): void {
   if (delta !== 0) window.scrollTo(0, anchor.scrollY + delta)
 }
 
+/** One switch: a track, a knob and a label; `role="switch"` carries the state. */
+function Switch({
+  checked,
+  onClick,
+  label,
+  testId,
+}: {
+  checked: boolean
+  onClick: () => void
+  label: string
+  testId: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className={styles.toggle}
+      onClick={onClick}
+      data-testid={testId}
+    >
+      <span className={styles.track} aria-hidden="true">
+        <span className={styles.knob} />
+      </span>
+      <span className={styles.toggleLabel}>{label}</span>
+    </button>
+  )
+}
+
 /**
- * The two reader switches. A host that knows what is on screen (the reading view) passes
- * `showLearning` / `showPinyin`; both default to true so a plain `<ReadingToggles />` still shows
- * the pair. With neither to show, the control renders nothing instead of a dead switch.
+ * The reader switches, in one row. A host that knows what is on screen (the reading view) passes
+ * `showZh` / `showLearning` / `showPinyin`; the first two pairs default to true so a plain
+ * `<ReadingToggles />` still shows something sensible. With nothing to show, the control renders
+ * nothing instead of a dead switch.
+ *
+ * `zh` / `onZhChange` is the D-033 "Original Chinese" switch: the reading view owns that state
+ * because it decides what the switch reveals (the original under each paragraph).
  */
 export function ReadingToggles({
   className,
+  showZh = false,
+  zh = false,
+  onZhChange,
   showLearning = true,
   showPinyin = true,
 }: {
   className?: string
+  /** Show the "Original Chinese" switch (only when the reading really has Chinese segments). */
+  showZh?: boolean
+  zh?: boolean
+  onZhChange?: (next: boolean) => void
   showLearning?: boolean
   showPinyin?: boolean
 }) {
@@ -51,50 +92,29 @@ export function ReadingToggles({
 
   // Scroll restore runs after every render but only acts when a click on this control asked for it.
 
-  const onLearning = useCallback(() => {
+  const flip = (apply: () => void) => {
     anchor.current = captureAnchor()
-    setLearning(!learning)
-  }, [learning, setLearning])
+    apply()
+  }
 
-  const onPinyin = useCallback(() => {
-    anchor.current = captureAnchor()
-    setPinyin(!pinyin)
-  }, [pinyin, setPinyin])
+  const onLearning = useCallback(() => flip(() => setLearning(!learning)), [learning, setLearning])
+  const onPinyin = useCallback(() => flip(() => setPinyin(!pinyin)), [pinyin, setPinyin])
+  const onOriginal = useCallback(
+    () => flip(() => onZhChange?.(!zh)),
+    [zh, onZhChange],
+  )
 
-  if (!showLearning && !showPinyin) return null
+  if (!showZh && !showLearning && !showPinyin) return null
 
   return (
     <div className={`${styles.toggles} ${className ?? ''}`} data-testid="reading-toggles">
+      {showZh && onZhChange ? (
+        <Switch checked={zh} onClick={onOriginal} label="Original Chinese" testId="toggle-zh" />
+      ) : null}
       {showLearning ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={learning}
-          className={styles.toggle}
-          onClick={onLearning}
-          data-testid="toggle-learning"
-        >
-          <span className={styles.track} aria-hidden="true">
-            <span className={styles.knob} />
-          </span>
-          <span className={styles.toggleLabel}>Mandarin highlights</span>
-        </button>
+        <Switch checked={learning} onClick={onLearning} label="Mandarin highlights" testId="toggle-learning" />
       ) : null}
-      {showPinyin ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={pinyin}
-          className={styles.toggle}
-          onClick={onPinyin}
-          data-testid="toggle-pinyin"
-        >
-          <span className={styles.track} aria-hidden="true">
-            <span className={styles.knob} />
-          </span>
-          <span className={styles.toggleLabel}>Pinyin</span>
-        </button>
-      ) : null}
+      {showPinyin ? <Switch checked={pinyin} onClick={onPinyin} label="Pinyin" testId="toggle-pinyin" /> : null}
     </div>
   )
 }

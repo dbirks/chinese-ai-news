@@ -185,27 +185,15 @@ export function compact(text: string): string {
   return text.replace(/\s+/g, '')
 }
 
-/**
- * Put the reader into Chinese with vocabulary highlights on (VOC-05).
- *
- * The demo term annotations all sit on the 中文 layer and are learning-only, so the page shows the
- * reading toggles only after the 中文 tab is picked — that is the "controls appear when they can do
- * something" rule the UI is built around, so this helper follows it rather than fighting it.
- */
+/** Enable highlights and show the original Chinese so seeded annotations are reachable. */
 export async function showChineseHighlights(page: Page): Promise<Locator> {
   await expect(page.getByTestId('reading-view')).toBeVisible()
-  const zhTab = page.getByTestId('lang-tab-zh')
-  await expect(zhTab, 'every published demo story is bilingual, so the 中文 tab must be there').toBeVisible()
-  await zhTab.click()
+  const zh = page.getByTestId('toggle-zh')
+  if ((await zh.getAttribute('aria-checked')) !== 'true') await zh.click()
   const learning = page.getByTestId('toggle-learning')
-  await expect(learning, 'the 中文 layer carries learning-only terms, so its toggle appears with it').toBeVisible()
   if ((await learning.getAttribute('aria-checked')) !== 'true') await learning.click()
-  const firstTrigger = page
-    .getByTestId('reading-view')
-    .locator('[data-segment-id] button[aria-haspopup="dialog"]')
-    .first()
+  const firstTrigger = page.getByTestId('reading-view')
+    .locator('[data-segment-id] button[aria-haspopup="dialog"]').first()
   await firstTrigger.waitFor({ state: 'visible' })
   return firstTrigger
 }
-
-

@@ -1,7 +1,12 @@
-// Context card that opens from an annotation trigger (ANN-03/04/06, AC-13).
-// The card is always a small anchored popover, on desktop and on phones (NFR-02): never modal,
-// no backdrop, no focus trap — the article stays readable and scrollable behind it.
+// Context card that opens from an annotation trigger (ANN-03/04/06, AC-13) in the D-033 card frame.
+// One frame for both shapes: a white card with a 1px ink rule and an arrow that points down at the
+// word it came from — the compact glossary term card (290px) and the D-031 person/organization
+// name card (340px, intro + sources + "Written by").
+// The card is always a small anchored popover, on desktop and on phones (NFR-02): never modal, no
+// backdrop, no focus trap — the article stays readable and scrollable behind it.
 // Exactly one card may be open at a time — `AnnotationCardProvider` holds the open id and trigger.
+// Desktop hover opens a preview card (ANN-03 "optional hover preview"); click, Enter and tap still
+// work, so hover is never the only way in.
 import {
   createContext,
   useCallback,
@@ -14,11 +19,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
+  type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Annotation, EntityCard, GlossaryEntry } from '../../api/types'
-import { SaveWordButton } from './SaveWordButton'
+import { SaveWordButton, SaveWordLimitation } from './SaveWordButton'
 import styles from './annotations.module.css'
 import { modelName } from '../../lib/models'
 
@@ -29,25 +35,41 @@ import { modelName } from '../../lib/models'
  */
 export type AnnotationWithSense = Annotation & { sense_id?: string | null }
 
+/** How a card was opened: only hover-opened cards close when the pointer leaves. */
+export type OpenSource = 'click' | 'hover'
+
 export const IS_PHONE_QUERY = '(max-width: 699.98px)'
 
-function subscribePhone(fn: () => void): () => void {
+function subscribeMedia(query: string, fn: () => void): () => void {
   if (typeof window.matchMedia !== 'function') return () => {}
-  const mq = window.matchMedia(IS_PHONE_QUERY)
+  const mq = window.matchMedia(query)
   mq.addEventListener('change', fn)
   return () => mq.removeEventListener('change', fn)
 }
 
-function readPhone(): boolean {
-  return typeof window.matchMedia === 'function'
-    ? window.matchMedia(IS_PHONE_QUERY).matches
-    : window.innerWidth < 700
+function readMedia(query: string, fallback: boolean): boolean {
+  return typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : fallback
 }
 
 /** <700px: the card keeps the popover shape but is sized and spaced for a narrow viewport (NFR-02). */
 export function useIsPhone(): boolean {
-  return useSyncExternalStore(subscribePhone, readPhone, () => false)
+  return useSyncExternalStore(
+    (fn) => subscribeMedia(IS_PHONE_QUERY, fn),
+    () => readMedia(IS_PHONE_QUERY, window.innerWidth < 700),
+    () => false,
+  )
 }
+
+/** A mouse-driven viewport, where a hover preview is meaningful (ANN-03). */
+export function useCanHover(): boolean {
+  return useSyncExternalStore(
+    (fn) => subscribeMedia(HOVER_QUERY, fn),
+    () => readMedia(HOVER_QUERY, false),
+    () => false,
+  )
+}
+
+const HOVER_QUERY = '(hover: hover) and (pointer: fine)'
 
 // ── one-card-at-a-time provider ────────────────────────────────────────────
 
@@ -55,16 +77,65 @@ interface OpenState {
   openId: string | null
   /** Trigger that opened the card; focus returns to it on close (ANN-06). */
   triggerEl: HTMLElement | null
+  source: OpenSource | null
 }
 
-const IDLE: OpenState = { openId: null, triggerEl: null }
+const IDLE: OpenState = { openId: null, triggerEl: null, source: null }
 
 interface CardsApi extends OpenState {
-  /** `id` null closes. `el` is the trigger that opened it. */
-  setOpen: (id: string | null, el?: HTMLElement | null) => void
+  /** `id` null closes. `el` is the trigger that opened it, `source` how it was opened. */
+  setOpen: (id: string | null, el?: HTMLElement | null, source?: OpenSource | null) => void
+  /** Close this card shortly — used by the hover path so the pointer can cross into the card. */
+  scheduleClose: (id: string) => void
+  /** Cancel a scheduled close (the pointer entered the card). */
+  cancelClose: () => void
 }
 
 const CardsContext = createContext<CardsApi | null>(null)
+
+/** Delay that lets a pointer travel from the word into the card it opened. */
+const HOVER_CLOSE_MS = 180
+
+/** Close timer shared by the provider and the fallback store (one card at a time either way). */
+let closeTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearCloseTimer(): void {
+  if (closeTimer !== null) {
+    clearTimeout(closeTimer)
+    closeTimer = null
+  }
+}
+
+function hoverApi(setState: (id: string | null) => void): Pick<CardsApi, 'scheduleClose' | 'cancelClose'> {
+  return {
+    scheduleClose: (id) => {
+      clearCloseTimer()
+      closeTimer = setTimeout(() => {
+        closeTimer = null
+        setState(id)
+      }, HOVER_CLOSE_MS)
+    },
+    cancelClose: () => clearCloseTimer(),
+  }
+}
+
+export function AnnotationCardProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<OpenState>(IDLE)
+  const setOpen = useCallback((id: string | null, el?: HTMLElement | null, source: OpenSource | null = 'click') => {
+    clearCloseTimer()
+    setState(id ? { openId: id, triggerEl: el ?? null, source } : IDLE)
+  }, [])
+  const api = useMemo<CardsApi>(
+    () => ({
+      ...state,
+      setOpen,
+      ...hoverApi((id) => setState((prev) => (prev.openId === id && prev.source === 'hover' ? IDLE : prev))),
+    }),
+    [state, setOpen],
+  )
+  useEffect(() => clearCloseTimer, [])
+  return <CardsContext.Provider value={api}>{children}</CardsContext.Provider>
+}
 
 // Fallback store: used when a component tree forgot to mount the provider, so several
 // AnnotatedText instances still share one open card instead of each opening their own.
@@ -82,23 +153,30 @@ function readFallback(): OpenState {
   return fallbackState
 }
 
-export function AnnotationCardProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<OpenState>(IDLE)
-  const setOpen = useCallback((id: string | null, el?: HTMLElement | null) => {
-    setState(id ? { openId: id, triggerEl: el ?? null } : IDLE)
-  }, [])
-  const value = useMemo<CardsApi>(() => ({ ...state, setOpen }), [state, setOpen])
-  return <CardsContext.Provider value={value}>{children}</CardsContext.Provider>
-}
-
 export function useAnnotationCards(): CardsApi {
   const ctx = useContext(CardsContext)
   const state = useSyncExternalStore(subscribeFallback, readFallback, readFallback)
-  const openFallback = useCallback((id: string | null, el?: HTMLElement | null) => {
-    fallbackState = id ? { openId: id, triggerEl: el ?? null } : IDLE
-    fallbackListeners.forEach((fn) => fn())
-  }, [])
-  const fallbackApi = useMemo<CardsApi>(() => ({ ...state, setOpen: openFallback }), [state, openFallback])
+  const openFallback = useCallback(
+    (id: string | null, el?: HTMLElement | null, source: OpenSource | null = 'click') => {
+      clearCloseTimer()
+      fallbackState = id ? { openId: id, triggerEl: el ?? null, source } : IDLE
+      fallbackListeners.forEach((fn) => fn())
+    },
+    [],
+  )
+  const fallbackApi = useMemo<CardsApi>(
+    () => ({
+      ...state,
+      setOpen: openFallback,
+      ...hoverApi((id) => {
+        if (fallbackState.openId === id && fallbackState.source === 'hover') {
+          fallbackState = IDLE
+          fallbackListeners.forEach((fn) => fn())
+        }
+      }),
+    }),
+    [state, openFallback],
+  )
   return ctx ?? fallbackApi
 }
 
@@ -106,24 +184,34 @@ export function useAnnotationCards(): CardsApi {
 
 export interface ContextCardProps {
   annotation: AnnotationWithSense
-  /** Element that opened the card: the popover anchors to it and focus returns to it. */
+  /** Element that opened the card: the popover anchors above it and focus returns to it. */
   triggerEl: HTMLElement | null
   articleId?: string
   onClose: () => void
+  /** Hover-opened cards close when the pointer leaves them (ANN-03: preview, not a dialog). */
+  hoverClosable: boolean
+  /** A card that only appeared under the mouse must not move the reader's focus. */
+  takeFocus: boolean
+  onPointerEnterCard: () => void
+  onPointerLeaveCard: () => void
 }
-
+/** Card widths (D-033): the glossary term card is 290px, the name card keeps D-031's 340px. */
+const TERM_WIDTH = 290
 const CARD_WIDTH = 340
-const GAP = 6
+const GAP = 10
 const EDGE = 8
+/** The card sits this far left of the word's own left edge (prototype `left:-18px`). */
+const TRIGGER_OFFSET = 18
 
-// Phone: same popover, sized down — width min(320px, 100vw - 24px), kept 12px from the viewport edges.
+// Phone: width min(320px, 100vw - 24px), kept 12px from the viewport edges.
 const PHONE_WIDTH = 320
 const PHONE_GAP = 8
 const PHONE_EDGE = 12
 
 /** Popover width for the current viewport class; also used for the horizontal clamp. */
-function popoverWidth(isPhone: boolean): number {
-  return isPhone ? Math.min(PHONE_WIDTH, window.innerWidth - PHONE_EDGE * 2) : CARD_WIDTH
+function popoverWidth(isPhone: boolean, entity: boolean): number {
+  if (isPhone) return Math.min(PHONE_WIDTH, window.innerWidth - PHONE_EDGE * 2)
+  return entity ? CARD_WIDTH : TERM_WIDTH
 }
 
 export function cardIdFor(annotationId: string): string {
@@ -134,23 +222,42 @@ export function headingIdFor(annotationId: string): string {
   return `cain-card-heading-${annotationId}`
 }
 
-export function ContextCard({ annotation, triggerEl, articleId, onClose }: ContextCardProps) {
+interface Place {
+  top: number
+  left: number
+  /** Which side of the word the card ended up on (D-033 prefers above, as the prototype draws it). */
+  side: 'above' | 'below'
+  /** Left offset of the arrow inside the card, pointing at the word. */
+  arrow: number
+}
+
+export function ContextCard({
+  annotation,
+  triggerEl,
+  articleId,
+  onClose,
+  hoverClosable,
+  takeFocus,
+  onPointerEnterCard,
+  onPointerLeaveCard,
+}: ContextCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isPhone = useIsPhone()
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const entity = isEntityCard(annotation)
+  const [pos, setPos] = useState<Place | null>(null)
   // Latest onClose for the scroll handler, without re-running the placement effect on every parent render.
   const closeRef = useRef(onClose)
   useEffect(() => {
     closeRef.current = onClose
   }, [onClose])
 
-  // Anchor below the trigger, flip above when the viewport is too short, clamp horizontally (NFR-02).
+  // Anchor above the word, flip below when there is no room, clamp horizontally (NFR-02).
   useLayoutEffect(() => {
     if (!triggerEl) return
     const gap = isPhone ? PHONE_GAP : GAP
     const edge = isPhone ? PHONE_EDGE : EDGE
-    const width = popoverWidth(isPhone)
+    const width = popoverWidth(isPhone, entity)
     const place = () => {
       const rect = triggerEl.getBoundingClientRect()
       const vh = window.innerHeight
@@ -161,15 +268,19 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
         return
       }
       const h = cardRef.current?.offsetHeight || 240
-      const fitsBelow = rect.bottom + gap + h <= vh
-      const fitsAbove = rect.top - gap - h >= 0
-      // Neither side fits (a tall card on a short phone screen): keep the whole card on screen, even if it
-      // then covers the word.
-      const y = fitsBelow ? Math.max(gap, rect.bottom + gap)
-        : fitsAbove ? rect.top - gap - h
-          : Math.max(gap, vh - h - gap)
-      const x = Math.min(Math.max(rect.left, edge), Math.max(edge, vw - width - edge))
-      setPos({ top: y + window.scrollY, left: x + window.scrollX })
+      const above = rect.top - gap - h
+      const below = rect.bottom + gap
+      const fitsAbove = above >= edge
+      const fitsBelow = below + h <= vh - edge
+      // Neither side fits (a tall card on a short phone screen): keep the whole card on screen.
+      const y = fitsAbove || !fitsBelow ? Math.max(edge, above) : below
+      const x = Math.min(Math.max(rect.left - TRIGGER_OFFSET, edge), Math.max(edge, vw - width - edge))
+      setPos({
+        top: y + window.scrollY,
+        left: x + window.scrollX,
+        side: y < rect.top ? 'above' : 'below',
+        arrow: Math.min(Math.max(rect.left + rect.width / 2 - x - 5, 14), width - 24),
+      })
     }
     place()
     window.addEventListener('scroll', place, true)
@@ -178,17 +289,19 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [isPhone, triggerEl, annotation.id])
+  }, [isPhone, entity, triggerEl, annotation.id])
 
-  // Focus the heading on open and hand focus back to the trigger on close — without scrolling (ANN-06).
+  // Focus the heading on open and hand focus back to the trigger on close — without scrolling
+  // (ANN-06). A card that only appeared under the mouse must not steal the reader's focus.
   useEffect(() => {
+    if (!takeFocus) return
     const openedFrom = document.activeElement as HTMLElement | null
     headingRef.current?.focus({ preventScroll: true })
     return () => {
       const target = triggerEl?.isConnected ? triggerEl : openedFrom?.isConnected ? openedFrom : null
       target?.focus?.({ preventScroll: true })
     }
-  }, [triggerEl])
+  }, [triggerEl, takeFocus])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -212,7 +325,9 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
   }, [onClose, triggerEl])
 
   const headingId = headingIdFor(annotation.id)
-  const className = [styles.card, isPhone ? styles.cardPhone : ''].filter(Boolean).join(' ')
+  const className = [styles.card, isPhone ? styles.cardPhone : '', entity ? styles.cardEntity : styles.cardTerm]
+    .filter(Boolean)
+    .join(' ')
   return createPortal(
     <div
       ref={cardRef}
@@ -224,25 +339,82 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
       data-kind={annotation.kind}
       data-layer={annotation.layer}
       data-phone={isPhone ? 'true' : 'false'}
+      data-side={pos?.side ?? 'above'}
       className={className}
-      style={pos ? { top: pos.top, left: pos.left, width: popoverWidth(isPhone) } : { width: popoverWidth(isPhone) }}
+      style={
+        {
+          ...(pos ? { top: pos.top, left: pos.left } : {}),
+          width: popoverWidth(isPhone, entity),
+          [ARROW_VAR]: `${pos?.arrow ?? 24}px`,
+        } as CSSProperties
+      }
+      onPointerEnter={hoverClosable ? onPointerEnterCard : undefined}
+      onPointerLeave={hoverClosable ? onPointerLeaveCard : undefined}
     >
-      <div className={styles.header}>
-        <CardHeading annotation={annotation} headingRef={headingRef} headingId={headingId} />
-        <button
-          type="button"
-          className={styles.close}
-          onClick={onClose}
-          aria-label="Close"
-          data-testid="card-close"
-        >
-          ×
-        </button>
+      <span className={styles.arrow} aria-hidden="true" />
+      <div className={styles.cardInner}>
+        <div className={styles.header}>
+          <span className={styles.headline}>
+            <CardHeading annotation={annotation} headingRef={headingRef} headingId={headingId} />
+            {cardPinyin(annotation)}
+          </span>
+          {entryOf(annotation) && !isEntityCard(annotation) ? (
+            <SaveWordButton
+              entry={annotation.glossary!}
+              senseId={pickUsedSenseId(annotation.glossary!, annotation.sense_id)}
+              articleId={articleId}
+              surface={annotation.surface}
+              english={usedMeaning(annotation)}
+              variant="icon"
+            />
+          ) : null}
+          {/* Phones have no Escape key: the close control stays (ANN-06). On desktop the card closes on
+              Escape, on the outside, or when the pointer leaves it — no × cluttering the D-033 frame. */}
+          {isPhone ? (
+            <button
+              type="button"
+              className={styles.close}
+              onClick={onClose}
+              aria-label="Close"
+              data-testid="card-close"
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
+        <CardBody annotation={annotation} />
       </div>
-      <CardBody annotation={annotation} articleId={articleId} />
     </div>,
     document.body,
   )
+}
+
+/** Custom property that puts the card's arrow under the word it came from. */
+const ARROW_VAR = '--card-arrow-left'
+
+/** Person / organization annotations read as name cards; everything else as a term card. */
+function isEntityCard(annotation: AnnotationWithSense): boolean {
+  if (annotation.glossary) return false
+  const kind = annotation.kind
+  return (kind === 'person' || kind === 'organization') && annotation.entity !== null && annotation.entity !== undefined
+}
+
+function entryOf(annotation: AnnotationWithSense): GlossaryEntry | null {
+  return annotation.glossary ?? null
+}
+
+function usedMeaning(annotation: AnnotationWithSense): string {
+  const entry = annotation.glossary
+  if (!entry) return ''
+  const used = entry.senses.find((s) => s.id === pickUsedSenseId(entry, annotation.sense_id))
+  return used?.english ?? entry.senses[0]?.english ?? ''
+}
+
+/** Pinyin beside the hanzi in the card's title row (omitted when the entry has none). */
+function cardPinyin(annotation: AnnotationWithSense): ReactNode {
+  const entry = annotation.glossary
+  if (!entry || !entry.pinyin) return null
+  return <span className={styles.headPinyin}>{entry.pinyin}</span>
 }
 
 function CardHeading({
@@ -259,14 +431,14 @@ function CardHeading({
   // Entities lead with the English name and show the Chinese name beside it (ANN-04).
   const text = entry?.simplified ?? entity?.name_en ?? entity?.name_zh ?? annotation.surface
   const lang = entry || (entity && !entity.name_en) ? 'zh-Hans' : undefined
+  // A term card shows the one form the reader looked up; the traditional form belongs on the entry
+  // page, where a second spelling does not read as the same word typed twice.
   const alt = entry
-    ? entry.traditional && entry.traditional !== entry.simplified
-      ? entry.traditional
-      : null
+    ? null
     : entity?.name_en && entity.name_zh && entity.name_zh.trim() !== entity.name_en.trim()
       ? entity.name_zh
       : null
-  const altLang = entry?.traditional ? 'zh-Hant' : 'zh-Hans'
+  const altLang = entity?.name_zh ? 'zh-Hans' : 'zh-Hant'
   return (
     <h2 ref={headingRef} id={headingId} tabIndex={-1} className={styles.headword} lang={lang}>
       {text}
@@ -280,9 +452,9 @@ function CardHeading({
   )
 }
 
-function CardBody({ annotation, articleId }: { annotation: AnnotationWithSense; articleId?: string }) {
-  if (annotation.entity) return <EntityBody entity={annotation.entity} annotation={annotation} />
-  if (annotation.glossary) return <GlossaryBody entry={annotation.glossary} annotation={annotation} articleId={articleId} />
+function CardBody({ annotation }: { annotation: AnnotationWithSense }) {
+  if (annotation.entity && !annotation.glossary) return <EntityBody entity={annotation.entity} annotation={annotation} />
+  if (annotation.glossary) return <GlossaryBody entry={annotation.glossary} annotation={annotation} />
   return (
     <div className={styles.body}>
       {annotation.note ? (
@@ -300,71 +472,44 @@ function CardBody({ annotation, articleId }: { annotation: AnnotationWithSense; 
   )
 }
 
-function GlossaryBody({
-  entry,
-  annotation,
-  articleId,
-}: {
-  entry: GlossaryEntry
-  annotation: AnnotationWithSense
-  articleId?: string
-}) {
+/**
+ * The D-033 term card: the sense used in this passage, the article-specific note, the other
+ * readings this entry also has (ANN-05 keeps contextual use apart from them), and the link to the
+ * fuller entry. The hanzi, pinyin and bookmark live in the card head.
+ */
+function GlossaryBody({ entry, annotation }: { entry: GlossaryEntry; annotation: AnnotationWithSense }) {
   const usedId = pickUsedSenseId(entry, annotation.sense_id)
-  const senses = useMemo(() => orderSenses(entry.senses, usedId), [entry.senses, usedId])
   const used = entry.senses.find((s) => s.id === usedId) ?? null
-  const example = used?.example_zh ? used : entry.senses.find((s) => s.example_zh) ?? null
   const meaning = used?.english ?? entry.senses[0]?.english ?? ''
+  const others = entry.senses.filter((s) => s.id !== usedId).map((s) => s.english.trim())
+  const note = annotation.note ?? used?.note ?? null
 
   return (
-    <div className={styles.body}>
-      {entry.pinyin && <p className={styles.pinyin}>{entry.pinyin}</p>}
+    <div className={styles.termBody}>
+      {meaning ? <p className={styles.termMeaning}>{meaning}</p> : null}
 
-      {annotation.note && (
-        <section className={styles.block}>
-          <p className={styles.label}>
-            In this article <span className={styles.tag}>generated note</span>
-          </p>
-          <p className={styles.note}>{annotation.note}</p>
-        </section>
-      )}
+      {note ? (
+        <p className={styles.termNote}>
+          {note} <span className={styles.tag}>generated note</span>
+        </p>
+      ) : null}
+
       {annotation.uncertain && <p className={styles.uncertain}>Sense uncertain in this context.</p>}
 
-      <section className={styles.block}>
-        <p className={styles.label}>Senses</p>
-        <ul className={styles.senses}>
-          {senses.map((sense) => (
-            <li key={sense.id} className={sense.id === usedId ? styles.senseUsed : undefined}>
-              <span>{sense.english}</span>
-              {sense.id === usedId && <span className={styles.usedTag}>used here</span>}
-              {sense.note && <span className={styles.senseNote}> — {sense.note}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {example?.example_zh && (
-        <section className={styles.block}>
-          <p className={styles.label}>
-            {example.example_kind === 'sourced_quote' ? 'Quoted from source' : 'Example (generated)'}
-          </p>
-          <p className={styles.exampleZh} lang="zh-Hans">
-            {example.example_zh}
-          </p>
-          {example.example_en && <p className={styles.exampleEn}>{example.example_en}</p>}
-        </section>
+      {others.length > 0 && (
+        <p className={styles.termOther} data-testid="term-other">
+          <span className={styles.label}>Also</span>
+          {others.join('; ')}
+        </p>
       )}
 
-      <SaveWordButton
-        entry={entry}
-        senseId={usedId}
-        articleId={articleId}
-        surface={annotation.surface}
-        english={meaning}
-      />
+      <SaveWordLimitation entryId={entry.id} />
 
-      <Link to={`/glossary/${entry.id}`} className={styles.more} data-testid="card-glossary-link">
-        Open in glossary →
-      </Link>
+      <div className={styles.termFoot}>
+        <Link to={`/glossary/${entry.id}`} className={styles.termLink} data-testid="card-glossary-link">
+          Glossary entry <span aria-hidden="true">→</span>
+        </Link>
+      </div>
     </div>
   )
 }

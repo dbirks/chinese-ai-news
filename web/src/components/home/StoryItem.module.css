@@ -1,7 +1,10 @@
+/* One line of a home section column (D-033 home 100): headline, the first story's tease under a
+   three-line clamp, then the mono source/age line. */
+
 .item {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -9,22 +12,46 @@
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: var(--fs-story);
+  font-weight: 700;
+  font-size: 18px;
   line-height: 1.25;
   color: var(--ink);
   text-wrap: pretty;
 }
 
+.title a {
+  color: inherit;
+}
+
+.title a:hover {
+  text-decoration: underline;
+}
+
 .teaser {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
+  font-size: 14.5px;
   line-height: 1.45;
-  color: var(--ink-3);
+  color: var(--ink-2);
+  text-wrap: pretty;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
+}
+
+@media (max-width: 699px) {
+  .item {
+    gap: 5px;
+    padding-bottom: 11px;
+  }
+
+  .title {
+    font-size: 17.5px;
+  }
+
+  .teaser {
+    font-size: 14px;
+  }
 }

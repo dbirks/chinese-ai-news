@@ -8,7 +8,7 @@
   color: var(--ink-2);
 }
 
-/* --- home top (handoff D-032 §3): lead story beside a 340px side column --- */
+/* --- home top (D-032 §3, D-033 home): lead story beside a 340px side column --- */
 .top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -34,7 +34,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gap-col);
   align-items: start;
-  padding: 22px var(--gutter) 44px;
+  padding: 24px var(--gutter) 48px;
 }
 
 .error {
@@ -188,7 +188,7 @@
   }
 }
 
-/* Phone: one column — top pick, trending, then the tall word box. */
+/* Phone: one column — top pick, trends, then the tall word box (ph-home.png). */
 @media (max-width: 699px) {
   .top {
     display: flex;

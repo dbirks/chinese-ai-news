@@ -4,7 +4,7 @@ End-to-end coverage for the acceptance criteria that only show up when the API, 
 browser are in the same room: **AC-13** (annotation cards by keyboard/tap), **AC-17** (vocabulary
 toggle keeps your place), **AC-18** (save/review/unsave + blocked storage), **AC-20** (a source whose
 rights stop below `full` never appears in public at all — ADR 0005), **AC-29** (axe at phone and
-desktop width), the D-032 masthead / inline search / home-top geometry, plus the screenshot record for
+desktop width), the D-033 masthead / search panel / home-top geometry, plus the screenshot record for
 design review.
 
 ## Run it
@@ -57,43 +57,22 @@ Ordering notes worth knowing before you edit this:
 
 | File | Covers |
 | --- | --- |
-| `tests/home.spec.ts` | D-032 home top: `home-top` = the top pick beside a side column (`<aside>`) that carries the compact word of the day and the trending rail (the rail is *not* inside the top pick, and there is no `trending-strip` band); the top pick prints its kicker, headline and every `teaser` bullet in full with no "Summary" label; word of the day: `word-of-day-compact` on desktop/tablet, `word-of-day-tall` on the phone column, both showing the meaning and linking to `/glossary/<id>`; four section columns; only `full` cards on the front page; no sideways scroll at 390; three rail items at 390 |
-| `tests/masthead.spec.ts` | D-032 masthead: 48px bar (±1) over the 3px `masthead-stripe`, `--bar` colour, six tabs and no word of the day in the bar; desktop — title, nav and the search pill share the bar's centre line (box centres and optical cap-height centres within 2px), active tab carries `aria-current="page"`, the field is a closed `role="combobox"`; phone — row 1 is 48px with the title and the 32px search pill on one line (pill right-aligned, 44px hit pad via `::before`), the 40px nav row below is one line that really scrolls at 320px, tapping the search button opens the field over the title |
-| `tests/search.spec.ts` | D-032 inline search at 1280 and 390: `/` opens the field (aria-expanded, aria-controls → the listbox) with the empty-query chips; a seeded term (`算力`) shows the Glossary group above the Stories group with the same rows `/api/search` returns (≤3 + ≤4); toneless pinyin (`suanli`) reaches the term; ↑/↓ + Enter opens a row; Enter alone goes to `/search?q=…`; Esc closes and reopening starts empty; a nonsense query says "No matches for"; a click outside closes; field/dropdown geometry (112→440px pill, 520px right-aligned dropdown; phone 32px icon → full row-1 field with a field-wide dropdown) |
-| `tests/article.spec.ts` | AC-13/AC-17: Enter opens the card, Escape restores focus, no `VRAM` trigger, phone sheet inside the viewport, toggle keeps reading position; Summary heading with no "Generated summary" label and no `¶` citations; no zh subtitle under the headline and no mode badge; "How this was made" with friendly model names ("Qwen 3.8 Flash Next", "Inkling 2 Mini"), the not-a-fact-check caveat and a collapsed Details trail; English tab by default with the reading toggles only where they can do something |
+| `tests/home.spec.ts` | D-033 home: four sections, top pick and its complete teaser, word of the day, expandable trends (up to four at both widths), the top stories link and responsive overflow checks |
+| `tests/masthead.spec.ts` | Masthead geometry, navigation and responsive search controls |
+| `tests/search.spec.ts` | D-033 search panel and search results on desktop and phone |
+| `tests/article.spec.ts` | AC-13/AC-17: keyboard and touch cards, reading position, original Chinese and highlights switches, In short and provenance |
 | `tests/vocab.spec.ts` | AC-18: save → `/saved` after reload → review reveal → remove; blocked storage says saving isn't available |
 | `tests/rights.spec.ts` | AC-20 (ADR 0005 form): the `demo_limited` articles are missing from `/api/latest`, `/api/ranked`, `/api/voices`, `/api/home` and `/api/search`, `/api/articles/{id}` is a 404, the SPA says "we couldn't find that article", and no body text read from the admin API appears in any page HTML or any `/api` response the browser fetches |
-| `tests/a11y.spec.ts` | AC-29: axe (zero serious/critical, the rest as annotations) on home, latest, **top**, voices, article, trending, glossary, saved, sources and the **search results** page; the dark masthead on its own (`include('[data-testid=masthead]')`, clean at both widths); six labelled tabs + the combobox; one `h1`; Tab reaches the main nav from the first tab stop — at 1280 and 390 |
-| `tests/screens.spec.ts` | full-page screenshots at 390 / 768 / 1280 → `../screenshots/e2e/<page>-<width>.png` (including `/top`, `/search?q=算力` and `search-open`: the masthead field with its empty-query dropdown, which is the D-032 search frame) |
+| `tests/a11y.spec.ts` | AC-29: axe (zero serious/critical, the rest as annotations) on home, latest, **top**, voices, article, trending, glossary, saved, sources and the **search results** page; the dark masthead on its own (`include('[data-testid=masthead]')`, clean at both widths); five labelled tabs and search; one `h1`; Tab reaches the main nav from the first tab stop — at 1280 and 390 |
+| `tests/screens.spec.ts` | full-page screenshots at 390 / 768 / 1280 → `../screenshots/e2e/<page>-<width>.png` (including `/top`, `/search?q=算力` and `search-open`: the D-033 search panel in its empty-query state) |
 
 ## Reading-mode state the specs rely on
 
-The demo pipeline annotates Chinese vocabulary only (all `learning_only`, all on the 中文 layer), so
-on the default English tab there is **nothing to toggle** and the reading toggles are not rendered at
-all — that is the "controls appear only when they can do something" rule (VOC-05/07), and
-`article.spec.ts` asserts it. `showChineseHighlights()` in `global-setup.ts` therefore switches to
-the 中文 tab *first* and only then turns Mandarin highlights on; every spec that needs a term trigger
-goes through it. The default view is still exercised by the a11y and screenshot specs.
+The seeded vocabulary annotations are on the Chinese text. `showChineseHighlights()` enables the
+Original Chinese switch and highlights to reach those annotations. English remains visible.
 
 ## Known gaps and the open bugs
 
-* `tests/article.spec.ts › phone width › a tap opens the card as a sheet inside the viewport` is red on
-  the current tree: the annotation popover (`role="dialog"`) measures `y+height` = 885.03 against a 844
-  viewport, i.e. 41px past the bottom. `ContextCard.tsx` flips above the trigger when the space below is
-  too short but falls back to "below, at `rect.bottom + gap`" when neither side fits (card height 440px,
-  `annotations.module.css` `max-height: min(60vh, 440px)`), so a trigger in the middle of the screen on a
-  phone strands the card off-screen. Fix belongs in `web/src/components/annotations/`.
-* Four D-032 findings are `test.fixme`d in the specs that found them (each comment names the file and the
-  one-line fix): the phone masthead slot swallows the tap on the title
-  (`Masthead.module.css`, `.searchSlot` needs `pointer-events: none`); a pointer-down on a suggestion row
-  closes the dropdown before the click lands, so results can only be chosen by keyboard
-  (`search/InlineSearch.tsx`, `onBlurRoot` fires when the mousedown blurs the input — `preventDefault` the
-  row's `onPointerDown` or ignore blur caused by a press inside the root); the same component's
-  `role="listbox"` popup also owns the chips, the group headings and the footer link, which axe reports as
-  `aria-required-children [critical]` in all three dropdown states; and the axe run over the open dropdown.
-* The tablet (768px) feed overflow this README used to document is **fixed** — the filter chips scroll
-  inside their own row, `latest-768.png` / `top-768.png` / `voices-768.png` are 768 wide, and
-  `home.spec.ts` now asserts it as a normal (not fixme'd) regression guard.
 * The held `demo_limited` summaries are generated and reviewed, then dropped: `translate` never runs
   for a `summary_only` source, so those articles hold at `enriching` rather than publishing a summary
   card. That is ADR 0005 working as designed, not a seed failure — `rights.spec.ts` asserts the

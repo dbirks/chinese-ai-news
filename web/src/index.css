@@ -6,6 +6,12 @@ html {
   /* Never draw a fake bold: KingHwa (all Chinese, D-032) has only weight 400, and every Latin weight we use is a
      real file. Italic synthesis stays allowed. */
   font-synthesis: style;
+  /* The masthead is sticky (D-033): in-page jumps (#seg- links, scrollIntoView) land below it, not under it. */
+  scroll-padding-top: 60px;
+}
+
+@media (max-width: 699px) {
+  html { scroll-padding-top: 100px; } /* two masthead rows + stripe */
 }
 body {
   margin: 0;

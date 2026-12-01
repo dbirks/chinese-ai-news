@@ -1,14 +1,16 @@
-// "How this was made" (PROV-02/03, VER-05): one compact, plain-text box at the end of the article
-// column — who translated, who checked, and the standing caveat that a fidelity check is not a
-// fact-check. Friendly model names only (web/src/lib/models.ts); the audit trail stays collapsed.
-import type { Provenance, ReviewInfo, RunInfo } from '../../api/types'
+// "How this was made" (PROV-02/03, VER-05, D-033 rail): one compact block in the right rail — who
+// translated, who checked, when the source published, and the standing caveat that a fidelity check
+// is not a fact-check. Friendly model names only (web/src/lib/models.ts); the audit trail stays
+// collapsed; the link out to the original lives here, next to the provenance it belongs to.
+import type { ArticleView, Provenance, ReviewInfo, RunInfo } from '../../api/types'
 import { modelName, runModelName } from '../../lib/models'
-import { isoTitle, parseISO } from '../../lib/time'
+import { hhmm, isoTitle, parseISO, shortDate } from '../../lib/time'
+import { articleDomain } from './ArticleHeader'
 import styles from './article.module.css'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "Nov 28, 2026" — dates only, never times (owner copy decision). */
+/** "Nov 28, 2026" — dates only, never times (owner copy decision for the audit trail). */
 export function longDate(iso: string | null): string | null {
   const d = parseISO(iso)
   if (!d) return null
@@ -73,9 +75,25 @@ function sentence(line: MadeLine): string {
   return `${maker} · ${checked}${date ? ` on ${date}` : ''}.`
 }
 
-export function HowThisWasMade({ provenance }: { provenance: Provenance }) {
+/** "Published Nov 28 · 17:45" — the source's own clock, or "found …" when it never told us. */
+export function publishedLine(provenance: Provenance): { text: string; stamp: string | null } | null {
+  const stamp = provenance.source_published_at
+  if (!stamp) return { text: `Found ${shortDate(provenance.discovered_at)}`, stamp: provenance.discovered_at }
+  const time = hhmm(stamp)
+  return { text: `Published ${shortDate(stamp)}${time ? ` · ${time}` : ''}`, stamp }
+}
+
+export interface HowThisWasMadeProps {
+  provenance: Provenance
+  /** Only the link out is needed here: `original_url` (+ the source, for the hover host). */
+  originalUrl: string
+}
+
+export function HowThisWasMade({ provenance, originalUrl }: HowThisWasMadeProps) {
   const lines = madeLines(provenance)
   const checked = lines.some((line) => line.checker && line.checker !== 'not checked')
+  const published = publishedLine(provenance)
+  const domain = articleDomain(originalUrl)
 
   const times: { key: string; label: string; at: string | null }[] = [
     { key: 'published', label: 'Source published', at: provenance.source_published_at },
@@ -92,7 +110,7 @@ export function HowThisWasMade({ provenance }: { provenance: Provenance }) {
 
   return (
     <section className={styles.made} data-testid="how-made" aria-labelledby="how-made-heading">
-      <h2 className={styles.madeHeading} id="how-made-heading">
+      <h2 className={styles.railLabel} id="how-made-heading">
         How this was made
       </h2>
       {lines.length === 0 ? (
@@ -106,11 +124,27 @@ export function HowThisWasMade({ provenance }: { provenance: Provenance }) {
           </p>
         ))
       )}
+      {published ? (
+        <p className={styles.madeLine} title={isoTitle(published.stamp)} data-testid="how-made-published">
+          {published.text}
+        </p>
+      ) : null}
       {checked ? (
         <p className={styles.madeCaveat} data-testid="how-made-caveat">
           The check compares the English with the Chinese original; it does not fact-check the article.
         </p>
       ) : null}
+
+      <a
+        className={styles.madeOriginal}
+        href={originalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="original-link"
+      >
+        Original article <span aria-hidden="true">↗</span>
+        {domain ? <span className={styles.madeHost}>{domain}</span> : null}
+      </a>
 
       {lines.length > 0 ? (
         <details className={styles.madeDetails} data-testid="how-made-details">
@@ -130,3 +164,6 @@ export function HowThisWasMade({ provenance }: { provenance: Provenance }) {
     </section>
   )
 }
+
+/** Convenience for the page: the two fields this block reads off the article. */
+export type MadeArticle = Pick<ArticleView, 'provenance' | 'original_url'>

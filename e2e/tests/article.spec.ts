@@ -1,8 +1,4 @@
-// AC-13 / AC-17 on the article page as the owner redrew it (D-022/D-023, ADR 0005): keyboard and tap
-// reach the context card, Escape restores focus, the summary is headed "Summary" with no paragraph
-// citations, provenance is one "How this was made" box with friendly model names (no exact ids, no
-// badges, no Chinese subtitle, no report-a-problem form), and toggling the vocabulary layer must not
-// throw the reader out of their place in the text.
+// AC-13 / AC-17: annotation cards, article provenance and reading position under D-033.
 import { expect, test, type Page } from '@playwright/test'
 import { demoLabArticles, showChineseHighlights } from '../global-setup'
 
@@ -59,11 +55,11 @@ test('no annotation trigger is a bare Latin acronym such as VRAM', async ({ page
   }
 })
 
-test('the summary is headed "Summary" with no generated label and no paragraph citations', async ({ page }) => {
+test('the summary is headed "In short" with no generated label and no paragraph citations', async ({ page }) => {
   const { article } = await openDemoLabArticle(page)
   const tldr = page.getByTestId('tldr')
   await expect(tldr).toBeVisible()
-  await expect(tldr.getByRole('heading', { name: 'Summary' })).toBeVisible()
+  await expect(tldr.getByRole('heading', { name: 'In short' })).toBeVisible()
 
   const text = (await tldr.innerText())
   expect(text).not.toMatch(/generated summary|tl;?dr/i)
@@ -74,13 +70,12 @@ test('the summary is headed "Summary" with no generated label and no paragraph c
   await expect(page.getByTestId('article-title')).toContainText(article.title_en)
 })
 
-test('the headline has no Chinese subtitle and the page shows no mode badge', async ({ page }) => {
+test('the headline includes its Chinese title and the page shows no mode badge', async ({ page }) => {
   const { article } = await openDemoLabArticle(page)
   const header = page.getByTestId('article-header')
 
   await expect(header.getByTestId('article-title')).toHaveText(article.title_en)
-  // Nothing under the h1 except the byline row: no zh repeat, no "Summary only"/"Full text" chip.
-  await expect(header.locator('[lang="zh-Hans"]')).toHaveCount(0)
+  await expect(header.locator('[lang="zh-Hans"]').first()).toBeVisible()
   await expect(page.getByTestId('mode-badge')).toHaveCount(0)
   await expect(page.getByTestId('mode-line')).toHaveCount(0)
   // The owner took the reader correction form out of the page (ADM-03 renegotiated).
@@ -115,31 +110,22 @@ test('"How this was made" names the models in friendly words and hides the audit
   expect(await details.innerText()).not.toMatch(/\d{2}:\d{2}/)
 })
 
-test('the reading column starts in English and only shows the controls that can do something', async ({ page }) => {
+test('the reading column starts in English and can show the original Chinese', async ({ page }) => {
   const labs = await demoLabArticles(page.request)
   await page.goto(`/a/${labs[0].id}`)
-  await expect(page.getByTestId('article-page')).toBeVisible()
-
   const view = page.getByTestId('reading-view')
-  await expect(view).toBeVisible()
-  await expect(view.locator('> [role="tabpanel"]')).toHaveAttribute('data-lang', 'en')
-  await expect(page.getByTestId('lang-tab-en')).toHaveAttribute('aria-selected', 'true')
-
-  // Vocabulary terms live on the 中文 layer only, so on the English default there is nothing to
-  // toggle yet (VOC-05/07): no toggle row, no pinyin switch.
-  await expect(page.getByTestId('reading-toggles-row')).toHaveCount(0)
-  await expect(page.getByTestId('toggle-pinyin')).toHaveCount(0)
-
-  // Switching to 中文 makes both controls meaningful, so they appear.
-  await page.getByTestId('lang-tab-zh').click()
-  await expect(page.getByTestId('toggle-learning')).toBeVisible()
-  await expect(page.getByTestId('toggle-pinyin')).toBeVisible()
+  const toggle = page.getByTestId('toggle-zh')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(view.locator('[data-testid^="original-"]')).toHaveCount(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(view.locator('[data-testid^="original-"]').first()).toBeVisible()
 })
 
 test.describe('phone width (390x844)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('a tap opens the card as a sheet inside the viewport', async ({ page }) => {
+  test('a tap opens the card inside the viewport', async ({ page }) => {
     const { trigger } = await openDemoLabArticle(page)
     await trigger.tap()
 
@@ -156,14 +142,18 @@ test.describe('phone width (390x844)', () => {
   })
 
   test('toggling Mandarin highlights keeps the reader in place (AC-17)', async ({ page }) => {
-    const { trigger } = await openDemoLabArticle(page)
-    await trigger.scrollIntoViewIfNeeded()
+    await openDemoLabArticle(page)
+    await page.getByTestId('reading-toggles-row').evaluate((el) => el.scrollIntoView({ block: 'start' }))
 
     const before = await page.evaluate(() => window.scrollY)
     expect(before, 'the article must be scrollable for this check to mean anything').toBeGreaterThan(0)
 
     await page.getByTestId('toggle-learning').click()
     await expect(page.getByTestId('toggle-learning')).toHaveAttribute('aria-checked', 'false')
+    const afterHighlights = await page.evaluate(() => window.scrollY)
+    expect(Math.abs(afterHighlights - before)).toBeLessThanOrEqual(200)
+    await page.getByTestId('toggle-zh').click()
+    await expect(page.getByTestId('toggle-zh')).toHaveAttribute('aria-checked', 'false')
     const after = await page.evaluate(() => window.scrollY)
 
     expect(Math.abs(after - before), `scrollY moved by ${after - before}px`).toBeLessThanOrEqual(200)

@@ -70,6 +70,26 @@
     }
   ],
   "next_cursor": null,
+  "story_count": 2,
+  "exact": {
+    "id": "suan-li",
+    "simplified": "算力",
+    "traditional": "算力",
+    "pinyin": "suànlì",
+    "category": "industry",
+    "senses": [
+      {
+        "id": "suan-li-1",
+        "english": "compute; computing power",
+        "note": "Sample fixture sense: the computing capacity a model needs, treated as a strategic resource.",
+        "example_zh": "示例：算力决定了一个模型能有多大。",
+        "example_en": "Sample: compute decides how large a model can be.",
+        "example_kind": "constructed"
+      }
+    ],
+    "status": "approved",
+    "redirect_to": null
+  },
   "glossary": [
     {
       "id": "tui-li",
@@ -89,6 +109,52 @@
       ],
       "status": "approved",
       "redirect_to": null
+    },
+    {
+      "id": "da-moxing",
+      "simplified": "大模型",
+      "traditional": "大模型",
+      "pinyin": "dà móxíng",
+      "category": "models",
+      "senses": [
+        {
+          "id": "da-moxing-1",
+          "english": "large model",
+          "note": "Sample fixture sense: shorthand for a large language model.",
+          "example_zh": "示例：训练大模型需要巨额算力。",
+          "example_en": "Sample: training a large model needs enormous compute.",
+          "example_kind": "constructed"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null
+    },
+    {
+      "id": "zhineng-ti",
+      "simplified": "智能体",
+      "traditional": "智能体",
+      "pinyin": "zhìnéngtǐ",
+      "category": "technical",
+      "senses": [
+        {
+          "id": "zhineng-ti-1",
+          "english": "agent",
+          "note": "Sample fixture sense: an autonomous software agent built on a model.",
+          "example_zh": "示例：智能体可以自己调用工具。",
+          "example_en": "Sample: an agent can call tools on its own.",
+          "example_kind": "constructed"
+        }
+      ],
+      "status": "approved",
+      "redirect_to": null
+    }
+  ],
+  "people": [
+    {
+      "id": "sample-person-1",
+      "name_en": "Sample Person",
+      "name_zh": "样例人物",
+      "role": "Founder & CEO, Example Lab · as of Jun 2026"
     }
   ]
 }

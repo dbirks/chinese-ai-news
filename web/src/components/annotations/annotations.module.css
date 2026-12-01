@@ -1,5 +1,16 @@
-/* Annotation reading layer: triggers, context card (anchored popover, desktop + phone), save control, reader toggles.
-   Colour, font and spacing come from web/src/styles/tokens.css only — no raw hex here. */
+/* Annotation reading layer: triggers, the D-033 context card (anchored popover above the word,
+   desktop + phone), the bookmark save toggle, reader switches.
+   Colour, font and spacing come from web/src/styles/tokens.css — the three colours the prototype
+   uses that have no token yet are declared locally below (the orchestrator merges tokens.css). */
+
+/* D-033 additions, local to this module (see the D-033 common rules): card paper-white and the
+   bookmark gold. Not in tokens.css — do not copy these elsewhere. */
+.card,
+.saveIcon {
+  --card-white: #fff;
+  --bm-fill: #f2c230;
+  --bm-stroke: #a67c00;
+}
 
 .text {
   white-space: pre-wrap;
@@ -11,7 +22,7 @@
   color: inherit;
   background: none;
   border: 0;
-  border-bottom: 1.5px dotted var(--ink-3);
+  border-bottom: 1.5px dotted var(--muted);
   padding: 0;
   margin: 0;
   cursor: pointer;
@@ -19,18 +30,28 @@
   border-radius: 2px;
 }
 
-.trigger:hover {
+/* Glossary words in the English layer carry the accent rule (D-033); names stay quieter. */
+.triggerTerm {
+  border-bottom: 1.5px dotted var(--accent);
+}
+
+.triggerPerson {
+  border-bottom-color: var(--muted);
+}
+
+.trigger:hover,
+.triggerOpen {
+  background: var(--accent-soft);
+}
+
+.triggerPerson:hover,
+.triggerPerson.triggerOpen {
   background: var(--paper-2);
 }
 
 .trigger:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-/* Person / organization: same affordance, lighter rule (spec §7.1 profile cards). */
-.triggerPerson {
-  border-bottom-color: var(--muted);
 }
 
 /* Learning vocabulary: different rule shape *and* a filled background, so the distinction
@@ -51,7 +72,7 @@
 
 /* Pinyin over Chinese (D-032 metrics audit, Chromium): the rt box is sized from the font's own
    metrics (~14px at 0.62em), so leading on the Chinese paragraph — not line-height on rt — is what
-   keeps a mid-line gloss clear of the descenders above; .pZh/.quote use 1.8 for that. */
+   keeps a mid-line gloss clear of the descenders above; .pZh uses 1.9 for that. */
 .trigger rt {
   font-family: var(--font-mono);
   font-size: 0.62em;
@@ -59,40 +80,68 @@
   color: var(--muted);
 }
 
-/* ── context card shell (ANN-04/06) ────────────────────────────────────── */
+/* ── context card shell (ANN-04/06, D-033 frame) ───────────────────────── */
 .card {
   position: absolute;
   z-index: 51;
   box-sizing: border-box;
-  background: var(--paper);
+  background: var(--card-white);
   color: var(--ink);
-  border: 1px solid var(--rule-strong);
-  border-radius: 4px;
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 20%, transparent);
-  padding: var(--s4);
+  border: 1px solid var(--ink);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--ink) 18%, transparent);
+  padding: 14px 16px 12px;
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: 1.45;
   text-align: left;
-  max-height: 60vh;
+}
+
+/* A tall card scrolls inside its frame; the overflow lives here so the arrow can stick out. */
+.cardInner {
+  display: block;
+  max-height: calc(60vh - 26px);
   overflow: auto;
+}
+
+/* The arrow that ties the card to its word. `--card-arrow-left` comes from the placement code. */
+.arrow {
+  position: absolute;
+  left: var(--card-arrow-left, 24px);
+  width: 10px;
+  height: 10px;
+  background: var(--card-white);
+  transform: rotate(45deg);
+}
+
+/* Card above the word (the prototype's shape): the arrow hangs off the bottom edge. */
+.card[data-side='above'] .arrow {
+  bottom: -6px;
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+/* Not enough room above: the card sits under the word and the arrow points up. */
+.card[data-side='below'] .arrow {
+  top: -6px;
+  border-left: 1px solid var(--ink);
+  border-top: 1px solid var(--ink);
 }
 
 /* Phone (NFR-02): the same anchored popover, sized down — never a modal sheet, no backdrop,
    the article stays scrollable behind it. Width/clamp also computed in JS for placement. */
 .card.cardPhone {
-  width: min(320px, calc(100vw - 24px));
-  max-height: min(60vh, 440px);
   padding: var(--s3);
   font-size: 15px;
 }
 
-/* A name heading at article-headline size crowded the intro out of the small phone card. */
-.card.cardPhone .headword {
-  font-size: 1.4rem;
+.card.cardPhone .cardInner {
+  max-height: min(60vh, 440px);
 }
 
-/* Same reason for the Chinese example line: 17px is desktop body size, the phone card is tighter. */
+.card.cardPhone .headword {
+  font-size: 24px;
+}
+
 .card.cardPhone .exampleZh {
   font-size: 16px;
 }
@@ -105,23 +154,44 @@
 
 .header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
+  gap: var(--s2);
 }
 
+.headline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The headword doubles as the term card's 28px hanzi and the name card's English title. */
 .headword {
   margin: 0;
   font-family: var(--font-zh-serif);
   font-size: 28px;
-  line-height: 1.3; /* KingHwa sits lower in its em box than Noto: 1.15 crowded the rule above (D-032) */
+  line-height: 1.15; /* KingHwa sits lower in its em box than Noto (D-032) */
   font-weight: 400; /* KingHwa has one weight (D-032) */
   color: var(--ink);
+}
+
+.cardEntity .headword {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.25;
 }
 
 .headword:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+
+.headPinyin {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
 }
 
 .headAlt {
@@ -158,6 +228,71 @@
   outline-offset: 2px;
 }
 
+/* ── term card body (D-033) ────────────────────────────────────────────── */
+.termBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.termMeaning {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.termNote {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.termOther {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.termOther .label {
+  margin: 0 6px 0 0;
+  display: inline-block;
+}
+
+.termFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.termLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: var(--fs-body);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.termLink:hover {
+  text-decoration: underline;
+}
+
+.termLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── name card body (D-031 content, D-033 frame) ───────────────────────── */
 .body {
   display: block;
 }
@@ -200,9 +335,10 @@
 }
 
 .uncertain {
-  margin: var(--s3) 0 0;
+  margin: 0;
   color: var(--warn);
   font-style: italic;
+  font-size: var(--fs-teaser);
 }
 
 .senses {
@@ -298,6 +434,11 @@
   outline-offset: 2px;
 }
 
+.more {
+  display: inline-block;
+  margin-top: var(--s4);
+}
+
 .warn {
   margin: var(--s3) 0 0;
   padding: var(--s2);
@@ -305,11 +446,6 @@
   background: var(--paper-2);
   color: var(--ink-2);
   font-size: var(--fs-teaser);
-}
-
-.more {
-  display: inline-block;
-  margin-top: var(--s4);
 }
 
 /* ── save control (SAVE-01/03) ─────────────────────────────────────────── */
@@ -360,12 +496,54 @@
   color: var(--bad);
 }
 
-/* ── reader toggles (VOC-05/07) ────────────────────────────────────────── */
+.saveIconBlock {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The D-033 bookmark toggle: a 30px icon button in the card head and in the rail's word rows. */
+.saveIcon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.saveIcon:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+
+.saveIcon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.saveIcon:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.bookmark {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+}
+
+/* ── reader toggles (VOC-05/07, AC-17) ────────────────────────────────── */
 .toggles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s4);
+  gap: var(--s5);
 }
 
 .toggle {
@@ -374,11 +552,10 @@
   gap: var(--s2);
   min-height: 32px;
   padding: 0 var(--s1);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--ink);
   background: none;
   border: 0;
   cursor: pointer;
@@ -394,9 +571,9 @@
   flex: none;
   width: 30px;
   height: 16px;
-  border: 1px solid var(--ink-3);
-  border-radius: 9px;
-  background: var(--paper);
+  border: 0;
+  border-radius: 8px;
+  background: var(--rule);
 }
 
 .knob {
@@ -406,18 +583,16 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--ink-3);
+  background: var(--paper);
   transition: transform 120ms ease, background 120ms ease;
 }
 
 .toggle[aria-checked='true'] .track {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--accent);
 }
 
 .toggle[aria-checked='true'] .knob {
   transform: translateX(14px);
-  background: var(--accent);
 }
 
 .toggleLabel {
@@ -431,6 +606,12 @@
 
   .save {
     min-height: var(--tap);
+  }
+
+  /* Phones reach the icon with a thumb, not a hover cursor. */
+  .saveIcon {
+    width: var(--tap);
+    height: var(--tap);
   }
 
   .card {

@@ -1,7 +1,10 @@
-/* Trending rail in the home page's 340px right column (handoff D-032 §3): mono header with the
-   status on the same line over a 2px rule, then a plain single-column list. Tokens only. */
+/* Trends in the home page's 340px right column (D-033 home): mono header over a 2px rule, then an
+   accordion — closed rows on paper, exactly one open item as a black box that bleeds a little past
+   the column. Colours come from tokens; `--art-white` is the one D-033 colour with no token yet. */
 
 .rail {
+  --art-white: #fff; /* the open trend's article headlines, per the prototype */
+
   min-width: 0;
 }
 
@@ -45,14 +48,34 @@
 }
 
 .item {
+  min-width: 0;
+}
+
+/* --- closed row --- */
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowText {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--rule);
+  min-width: 0;
 }
 
-.itemTitle {
+.rowTitle {
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 15px;
@@ -60,20 +83,178 @@
   color: var(--ink);
 }
 
-.itemTitle:hover {
+.row:hover .rowTitle {
   text-decoration: underline;
 }
 
-.itemMeta {
+.rowMeta {
   /* mono first, but Chinese trend titles/labels need the CJK family */
   font-family: var(--font-mono), var(--font-zh-serif);
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
-/* Phone: three items — the fourth would push the tall word box too far down. */
+.chev {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-self: center;
+  display: block;
+  color: var(--muted);
+}
+
+/* --- open item: the black box --- */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px -14px 4px;
+  padding: 14px;
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.boxHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.boxTitle {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: var(--on-bar);
+}
+
+.boxHead:hover .boxTitle {
+  text-decoration: underline;
+}
+
+.chevUp {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
+  color: var(--on-bar-muted);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dotsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bar-line);
+}
+
+.dotOn {
+  background: var(--accent-on-dark);
+}
+
+.boxMeta {
+  /* mono first, but Chinese source names need the CJK family */
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 12.5px;
+  color: var(--on-bar-muted);
+}
+
+/* The synthesis only renders when the pipeline actually made one. */
+.synthesis {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--on-bar-2);
+}
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 0;
+  border-top: 1px solid var(--bar-rule-2);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.articleTitle {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--art-white);
+  text-wrap: pretty;
+}
+
+.article:hover .articleTitle {
+  text-decoration: underline;
+}
+
+.articleSource {
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 12px;
+  color: var(--on-bar-faint);
+}
+
+/* Phone: the box bleeds to the page edge, the type steps down and the source dots drop out — the
+   phone prototype (Prototype Phone 45) prints only the meta line (ph-home.png). */
 @media (max-width: 699px) {
-  .item:nth-child(n+4) {
+  .box {
+    margin: 10px -16px 4px;
+    padding: 14px 16px;
+  }
+
+  .dots {
     display: none;
+  }
+
+  .row {
+    padding: 12px 0;
+  }
+
+  .rowMeta,
+  .boxMeta {
+    font-size: 12px;
+  }
+
+  .synthesis {
+    font-size: 14px;
+  }
+
+  .article {
+    padding: 9px 0;
+  }
+
+  .articleTitle {
+    font-size: 14.5px;
   }
 }

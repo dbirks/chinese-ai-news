@@ -30,6 +30,10 @@
 }
 
 @media (max-width: 699px) {
+  .label {
+    font-size: 14.5px;
+  }
+
   /* stacked: the band is the divider between sections */
   .col + .col {
     margin-top: 20px;

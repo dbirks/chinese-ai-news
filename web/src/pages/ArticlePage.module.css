@@ -1,36 +1,95 @@
-/* /a/:id page frame: one centred reading column (max 720px) and the honest failure states.
+/* /a/:id page frame (D-033): the black band spans the shell, then a two-column body —
+   minmax(0,1fr) reading column + 300px rail, gap 72px — and "More from" back under the text.
+   Under 1100px the rail stacks in its own right order: author, words, how made, then More from.
    Tokens only (docs/ARCHITECTURE.md §9). */
 
 .page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s6);
   width: 100%;
-  max-width: calc(720px + 2 * var(--gutter));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas:
+    'main rail'
+    'more rail';
+  column-gap: 72px;
+  row-gap: var(--s6);
+  box-sizing: border-box;
+  max-width: var(--maxw);
   margin: 0 auto;
-  padding: var(--s6) var(--gutter) var(--s7);
+  padding: 44px 40px 64px;
 }
 
-.column {
+/* The 680px measure the design sets, held against the rail (prototype margin-left:auto). */
+.mainCol,
+.moreCol {
   min-width: 0;
+  width: 100%;
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: 24px;
 }
 
-/* ── loading skeleton (paper bars, no spinner) ───────────────────────────── */
-.loading {
+.mainCol {
+  grid-area: main;
   display: flex;
   flex-direction: column;
   gap: var(--s5);
-  width: 100%;
-  max-width: calc(720px + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: var(--s6) var(--gutter) var(--s7);
 }
 
-.headSkeleton,
+.moreCol {
+  grid-area: more;
+}
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+/* A piece we may only link to still says so where the text would have been. */
+.noText {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+  padding: var(--s4);
+  background: var(--paper-2);
+  border-left: 2px solid var(--accent);
+}
+
+/* ── loading skeleton (the band, then paper bars) ────────────────────────── */
+.loading {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.bandSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  background: var(--bar);
+  padding: 32px 40px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .bodySkeleton {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 44px 40px 64px;
 }
 
 .bar {
@@ -38,6 +97,10 @@
   border-radius: 2px;
   background: var(--paper-2);
   animation: pulse 1.6s ease-in-out infinite;
+}
+
+.bandSkeleton .bar {
+  background: var(--bar-2);
 }
 
 .barTitle {
@@ -113,10 +176,46 @@
   color: var(--accent);
 }
 
-@media (max-width: 699px) {
-  .page,
-  .loading {
-    padding: var(--s5) var(--gutter) var(--s6);
+/* ── tablet: one column, rail under the text, More from last ─────────────── */
+@media (max-width: 1099px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'main'
+      'rail'
+      'more';
+    row-gap: var(--s6);
+    padding: 32px var(--gutter) var(--s7);
+  }
+
+  .mainCol,
+  .moreCol {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .rail {
     gap: var(--s5);
+    max-width: 680px;
+  }
+}
+
+@media (max-width: 699px) {
+  .grid {
+    padding: 24px 16px 28px;
+    row-gap: var(--s5);
+  }
+
+  .bandSkeleton {
+    padding: 22px 16px;
+  }
+
+  .bodySkeleton {
+    padding: 24px 16px 28px;
+    gap: var(--s2);
+  }
+
+  .barTitle {
+    height: 20px;
   }
 }

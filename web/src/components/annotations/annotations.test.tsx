@@ -254,18 +254,20 @@ describe('context card (ANN-04/06, AC-13)', () => {
     expect(body.getByText('内卷')).toBeTruthy()
     expect(body.getByText('nèijuǎn')).toBeTruthy()
     expect(body.getByText(/self-defeating competition/)).toBeTruthy()
-    expect(body.getByText('used here')).toBeTruthy()
-    expect(body.getByText('Example (generated)')).toBeTruthy()
-    expect(body.getByText('In this article')).toBeTruthy()
+    // the D-033 term card: the passage sense, the generated note, no sense list, no example block
     expect(body.getByText('generated note')).toBeTruthy()
-    expect(body.getByRole('link', { name: /Open in glossary/ }).getAttribute('href')).toBe('/glossary/gl_neijuan')
+    expect(body.queryByText('used here')).toBeNull()
+    expect(body.queryByText('Senses')).toBeNull()
+    expect(body.getByText(/anthropology/)).toBeTruthy()
+    expect(body.getByRole('link', { name: /Glossary entry/ }).getAttribute('href')).toBe('/glossary/gl_neijuan')
+    expect(body.getByTestId('save-word').getAttribute('aria-pressed')).toBe('false')
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
-  it('opens with the keyboard and closes on outside click or the close button (ANN-06)', async () => {
+  it('opens with the keyboard, closes on an outside click and on Escape (ANN-06)', async () => {
     const user = userEvent.setup()
     render(
       <Harness segmentId="s1" layer="en">
@@ -279,7 +281,10 @@ describe('context card (ANN-04/06, AC-13)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: '内卷' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    // a desktop card carries no ×: Escape and the outside click are the close controls
+    expect(within(screen.getByRole('dialog')).queryByTestId('card-close')).toBeNull()
+    await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -356,17 +361,18 @@ describe('context card (ANN-04/06, AC-13)', () => {
     expect(body.getByRole('link', { name: /Full profile/ }).getAttribute('href')).toBe('/people/ent_example_lab')
   })
 
-  it('marks uncertainty and separates contextual use from the alternate sense (AC-16 shape)', async () => {
+  it('marks uncertainty and keeps the other reading apart from this one (AC-16 shape)', async () => {
     const user = userEvent.setup()
     render(<Harness segmentId="claim-1" layer="summary" />)
     await user.click(screen.getByRole('button', { name: 'open source' }))
     const body = within(screen.getByRole('dialog'))
     expect(body.getByText('Sense uncertain in this context.')).toBeTruthy()
-    const items = body.getAllByRole('listitem')
-    expect(items[0].textContent).toContain('licence and development model')
-    expect(items[0].textContent).toContain('used here')
-    expect(items[1].textContent).toContain('weights are downloadable')
-    expect(body.getByText('Example (generated)')).toBeTruthy()
+    // the passage sense leads, the alternate reading is marked as “Also” (ANN-05)
+    expect(body.getByText(/licence and development model/)).toBeTruthy()
+    const other = within(body.getByTestId('term-other'))
+    expect(other.getByText('Also')).toBeTruthy()
+    expect(other.getByText(/weights are downloadable/)).toBeTruthy()
+    expect(body.getByText('generated note')).toBeTruthy()
   })
 
   it('stays a small non-modal popover on phone widths and closes on outside click / Escape (NFR-02)', async () => {
@@ -565,10 +571,11 @@ describe('save from a card (SAVE-01/03/05, AC-18)', () => {
     await user.click(cardSave)
 
     expect(cardSave.getAttribute('aria-pressed')).toBe('true')
-    expect(cardSave.textContent).toBe('Saved ✓')
     expect(isSaved(entry.id)).toBe(true)
     await waitFor(() => expect(standalone.getAttribute('aria-pressed')).toBe('true'))
-    expect(within(cardSave.parentElement!).getByText('Saved on this device only.')).toBeTruthy()
+    // the card shows the state on the control; the labelled control still says where it lives
+    expect(standalone.textContent).toBe('Saved ✓')
+    expect(within(standalone.parentElement!).getByText('Saved on this device only.')).toBeTruthy()
 
     // repeated taps / retries must not create duplicate rows (SAVE-01)
     await user.click(cardSave)

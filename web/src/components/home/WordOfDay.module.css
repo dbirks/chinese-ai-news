@@ -141,4 +141,30 @@
 .tall .sense {
   font-size: 14.5px;
   line-height: 1.45;
+  /* the phone box is tall enough for the whole meaning: no clip (D-032 owner note kept) */
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+/* "Glossary entry →" row at the foot of the phone box (D-033): the box is already one link, so this
+   is a visual affordance inside it, right-aligned under a dark rule. */
+.entryLink {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bar-rule-2);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--accent-on-dark);
+}
+
+.entryIcon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: block;
 }

@@ -1,4 +1,5 @@
-/* Masthead inline search (D-032 handoff §2). Colours only from tokens.css. */
+/* D-033 masthead search: desktop panel over a blurred page, phone full-screen sheet.
+   Colours come from tokens.css; the one card-white has no token so it is a local custom property. */
 
 .root {
   position: relative;
@@ -7,8 +8,12 @@
   align-items: center;
   width: 100%;
   height: 100%;
-  /* On phones the root spans row 1 over the title: only the field and the dropdown take clicks. */
+  /* On phones the root spans row 1 over the title: only the field and the panel take clicks. */
   pointer-events: none;
+  /* Backdrop starts under the masthead (48px bar + 3px stripe). */
+  --panel-top: 51px;
+  /* Pure card white for the right column — no matching token in tokens.css. */
+  --panel-white: #fff;
 }
 
 .root > * {
@@ -31,6 +36,7 @@
   padding: 0 12px;
   gap: 9px;
   transition: width 0.25s ease;
+  cursor: text;
 }
 
 .fieldOpen {
@@ -41,8 +47,8 @@
   flex: none;
   display: flex;
   align-items: center;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   padding: 0;
   border: 0;
   background: none;
@@ -58,7 +64,7 @@
   color: var(--on-bar-2);
   font-family: var(--font-sans);
   font-weight: 400;
-  font-size: 13.5px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -78,35 +84,52 @@
   padding: 1px 5px;
 }
 
-/* --- dropdown ---------------------------------------------------------- */
+/* --- desktop backdrop + panel ---------------------------------------- */
 
-.dropdown {
+.backdrop {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: var(--panel-top);
+  background: rgba(26, 23, 21, 0.5); /* --ink at 50% */
+  backdrop-filter: blur(2px);
+  z-index: 40;
+}
+
+.panel {
   position: absolute;
   right: 0;
-  top: calc(100% + 10px);
-  width: 520px;
-  max-height: min(70vh, 560px);
+  top: calc(100% + 8px);
+  width: 900px;
+  max-width: calc(100vw - 80px);
+  max-height: calc(100vh - var(--panel-top) - 16px);
   overflow: auto;
+  box-sizing: border-box;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
-  z-index: 40;
   color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
 }
 
 /* empty-query state */
 
 .emptyBox {
-  padding: 16px 18px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .emptyLabel {
-  margin: 0 0 10px;
+  margin: 0;
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -121,9 +144,9 @@
   font-family: var(--font-sans);
   font-weight: 500;
   font-size: 14px;
-  padding: 5px 12px;
+  padding: 6px 13px;
   border: 1px solid var(--rule);
-  background: var(--paper);
+  background: var(--panel-white);
   border-radius: 999px;
   color: var(--ink);
   cursor: pointer;
@@ -138,107 +161,275 @@
   font-weight: 400;
 }
 
-/* groups & rows */
+/* exact-match banner (first option, black) */
 
-.groupHeading {
-  margin: 0;
-  padding: 10px 18px 2px;
+.exact {
+  background: var(--ink);
+  color: var(--on-bar);
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* desktop: the exact option spans both grid columns of the listbox */
+.exactSpan {
+  grid-column: 1 / -1;
+}
+
+.exact:hover,
+.rowActive {
+  background: var(--bar-2);
+}
+
+.exactHanzi {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 46px;
+  line-height: 1;
+}
+
+.exactCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.exactLabel {
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-on-dark);
+}
+
+.exactGloss {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 17px;
+  color: var(--on-bar-2);
+}
+
+.exactPinyin {
+  font-family: var(--font-sans);
+  color: var(--on-bar-muted);
+}
+
+.exactOpen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--accent-on-dark);
+  white-space: nowrap;
+}
+
+/* body: two columns, stories left, terms + people right */
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+
+.colHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.colHeadLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
-.group + .group > .groupHeading {
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
-}
-
-.row {
-  cursor: pointer;
-}
-
-.row:hover,
-.rowActive {
-  background: var(--paper-2);
-}
-
-/* Answers of a superseded query: still on screen, visibly not current (review fix 3). */
-.stale {
-  opacity: 0.55;
-}
-
-.glossaryRow {
-  display: grid;
-  grid-template-columns: 76px 130px 1fr;
-  gap: 12px;
-  align-items: baseline;
-  padding: 7px 18px;
-}
-
-.hanzi {
-  font-family: var(--font-zh-serif);
-  font-weight: 400;
-  font-size: 19px;
-  color: var(--ink);
-}
-
-.pinyin {
-  font-family: var(--font-sans);
-  font-size: 13px;
+.seeAll {
+  font-family: var(--font-mono);
+  font-size: 11px;
   color: var(--muted);
-}
-
-.sense {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.storyRow {
-  padding: 8px 18px;
+.seeAll:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.storiesCol {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 22px 10px;
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  margin: 0 -12px;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.story:hover {
+  background: var(--paper-2);
 }
 
 .storyTitle {
   margin: 0;
   font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 15.5px;
+  font-weight: 700;
+  font-size: 16.5px;
   line-height: 1.3;
   color: var(--ink);
 }
 
-.storyMeta {
-  margin: 3px 0 0;
+.teaser {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  margin: 0;
   display: flex;
-  align-items: baseline;
   gap: 6px;
+  align-items: center;
   font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.swatch {
+  flex: none;
+  width: 7px;
+  height: 7px;
+}
+
+.noStories {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--muted);
+  padding: 10px 0;
+}
+
+.rightCol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 20px;
+  border-left: 1px solid var(--rule);
+  background: var(--panel-white);
+}
+
+.rightGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.term {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.term:hover {
+  background: var(--paper-2);
+}
+
+.termTop {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.termHanzi {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.termPinyin {
+  font-family: var(--font-sans);
   font-size: 12px;
   color: var(--muted);
 }
 
-.secSwatch {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  transform: translateY(-1px); /* sits on the text baseline */
+.termCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.termSense {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.person:hover {
+  background: var(--paper-2);
+}
+
+.personName {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.personRole {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--muted);
 }
 
 /* no results / error */
 
 .noResults {
   margin: 0;
-  padding: 18px;
+  padding: 20px 22px;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
-  color: var(--ink-3);
+  color: var(--ink-2);
+}
+
+/* Answers of a superseded query: still on screen, visibly not current (D-032 review fix 3). */
+.stale {
+  opacity: 0.55;
 }
 
 /* footer */
@@ -246,67 +437,239 @@
 .footer {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 9px 18px;
+  gap: 16px;
+  padding: 9px 22px;
   border-top: 1px solid var(--rule);
   background: var(--paper-2);
   font-family: var(--font-mono);
+  font-weight: 400;
   font-size: 11.5px;
   color: var(--muted);
 }
 
-.footerLink {
-  color: var(--ink-3);
-  text-decoration: none;
+/* Tablet (700–1099px): the masthead wraps to two rows (48 + 40 + 3px stripe),
+   so the backdrop must start below the taller bar. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .root {
+    --panel-top: 91px;
+  }
 }
 
-.footerLink:hover {
-  text-decoration: underline;
-}
-
-/* --- phone (≤699px): the slot is absolute over masthead row 1 ------------ */
+/* --- phone (≤699px): icon + full-screen sheet ------------------------- */
 
 @media (max-width: 699px) {
-  .field {
-    width: 32px;
+  .root {
+    --panel-top: 44px;
+  }
+
+  /* closed: just the magnifier button, ≥44px hit area */
+  .icon {
+    align-self: center; /* centred on the 32px slot so the pill lines up with the title */
+    margin: -6px -6px -6px 0; /* the 44px tap target overhangs the 32px pill evenly: the pill keeps the 12px inset */
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 0;
+    border: 0;
+    background: none;
+    color: var(--on-bar-2);
+    cursor: pointer;
+  }
+
+  .iconPill {
+    width: 32px;
+    height: 32px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    border: 1px solid var(--bar-line);
+    background: var(--bar-2);
+  }
+
+  /* open: the sheet covers the whole screen, above the masthead */
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sheetBar {
+    background: var(--bar);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+
+  .sheetField {
+    flex: 1;
+    height: 40px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 12px;
+    border-radius: 20px;
+    border: 1px solid var(--muted);
+    background: var(--bar-2);
+    color: var(--on-bar);
+  }
+
+  .sheetInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
     background: transparent;
-    border-color: transparent;
-    isolation: isolate; /* keeps the ::before hit pad behind the icon and input */
+    padding: 0;
+    color: var(--on-bar);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-size: 16px;
+    outline: none;
   }
 
-  /* hit area ≥ 44px around the 32px pill; hit-tests to the field, which opens it */
-  .field::before {
-    content: '';
-    position: absolute;
-    inset: -6px;
-    z-index: -1;
+  .sheetInput::placeholder {
+    color: var(--on-bar);
+    opacity: 0.6;
   }
 
-  .input {
+  .cancel {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 14.5px;
+    color: var(--on-bar-2);
+    background: none;
+    border: 0;
+    padding: 10px 0 10px 4px;
+    cursor: pointer;
+  }
+
+  .sheetGradient {
+    height: 3px;
+    background: var(--stripe);
+    flex: none;
+  }
+
+  .sheetScroll {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .sheetEmpty {
+    padding: 18px 16px;
+  }
+
+  .sheet .emptyBox {
+    padding: 18px 16px;
+  }
+
+  .sheet .chip {
+    font-size: 15px;
+    padding: 8px 14px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 20px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .tab {
+    padding: 12px 0;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 14.5px;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    box-shadow: none;
+  }
+
+  .tabActive {
+    color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .tabCount {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: 12px;
+  }
+
+  .tabList {
+    padding: 0 16px;
+  }
+
+  /* phone exact banner */
+  .sheet .exact {
+    padding: 14px 16px;
+    gap: 14px;
+  }
+
+  .sheet .exactHanzi {
+    font-size: 40px;
+  }
+
+  .sheet .exactLabel {
+    font-size: 10.5px;
+  }
+
+  .sheet .exactGloss {
     font-size: 15px;
   }
 
-  .field .input::placeholder {
-    color: transparent; /* closed phone shows only the magnifier */
+  /* phone story rows (title + meta, no teaser) */
+  .sheet .storiesCol {
+    padding: 0 16px;
   }
 
-  .field.fieldOpen {
-    width: 100%;
-    padding: 0 12px;
-    background: var(--bar-2); /* covers the masthead title */
-    border-color: var(--bar-line);
+  .sheet .story {
+    margin: 0;
+    padding: 12px 0;
+    gap: 4px;
   }
 
-  .field.fieldOpen .input::placeholder {
-    color: inherit;
-    opacity: 0.75;
+  .sheet .meta {
+    font-size: 12px;
   }
 
-  .dropdown {
-    left: 0;
-    right: 0;
-    top: calc(100% + 8px);
-    width: auto;
+  /* phone terms rows */
+  .sheet .tabList .term {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 0;
+  }
+
+  .sheet .tabList .termHanzi {
+    font-size: 22px;
+  }
+
+  /* phone people rows */
+  .sheet .tabList .person {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .sheet .tabList .personName {
+    font-size: 15px;
+  }
+
+  .sheet .noResults {
+    padding: 20px 16px;
+    line-height: 1.5;
   }
 }

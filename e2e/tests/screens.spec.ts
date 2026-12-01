@@ -32,15 +32,14 @@ const TERM = '算力'
 const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unknown> }[] = [
   { name: 'home', ready: 'trending-rail', visit: (p) => p.goto('/') },
   {
-    // D-032 §2: the masthead field with its live dropdown — the empty-query state, which is what the
-    // design frames (14b desktop / 14d phone) show.
+    // D-033 search panel in its empty-query state.
     name: 'search-open',
     ready: 'inline-search-dropdown',
     visit: async (p) => {
       await p.goto('/')
       await expect(p.getByTestId('trending-rail')).toBeVisible()
-      await p.getByTestId('inline-search-input').click()
-      await expect(p.getByTestId('inline-search-chip-suanli')).toBeVisible()
+      await p.keyboard.press('/')
+      await expect(p.getByTestId('inline-search-chip-算力')).toBeVisible()
     },
   },
   {
@@ -72,7 +71,7 @@ const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unkno
       const trigger = await showChineseHighlights(p)
       if ((await trigger.getAttribute('aria-expanded')) === 'true') await p.keyboard.press('Escape')
       await trigger.click()
-      const save = p.getByTestId('save-word')
+      const save = p.getByRole('dialog').getByTestId('save-word')
       if ((await save.getAttribute('aria-pressed')) !== 'true') await save.click()
       await p.goto('/saved')
     },

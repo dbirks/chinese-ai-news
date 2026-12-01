@@ -1,6 +1,7 @@
 // Home frame + front page behaviour on synthetic fixture data (no pixels tested here).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { FeaturedWord, HomeResponse, TrendItem } from '../../api/types'
 import { formLabel } from '../../api/feeds'
@@ -116,11 +117,30 @@ describe('home page', () => {
     expect(pick.textContent).toContain('This story is linked only, so there is no summary.')
   })
 
+  it('links to the weekly top list under the lead story', async () => {
+    renderHome(fixture)
+    const pick = await screen.findByTestId('top-pick')
+    const more = within(pick).getByRole('link', { name: /More top stories this week/ })
+    expect(more.getAttribute('href')).toBe('/top')
+  })
+
   it('renders the four sections in the order the API sent them', async () => {
     renderHome(fixture)
     await screen.findByTestId('top-pick')
     const ids = screen.getAllByTestId(/^section-/).map((el) => el.getAttribute('data-testid'))
     expect(ids).toEqual(['section-models_research', 'section-voices', 'section-open_source', 'section-industry_society'])
+  })
+
+  it('gives only the first story of a column its teaser, clamped', async () => {
+    renderHome(fixture)
+    const col = await screen.findByTestId('section-models_research')
+    const items = within(col).getAllByTestId('story-item')
+    expect(items.length).toBeGreaterThan(1)
+    const first = fixture.sections.find((s) => s.key === 'models_research')!.items[0]
+    expect(within(items[0]).getByTestId('story-teaser').textContent).toBe(first.teaser.join(' '))
+    for (const rest of items.slice(1)) {
+      expect(within(rest).queryByTestId('story-teaser')).toBeNull()
+    }
   })
 
   it('keeps the dithered band on every section column', async () => {
@@ -136,7 +156,7 @@ describe('home page', () => {
     expect(screen.getAllByText(/found \d+[mhd]/).length).toBeGreaterThan(0)
   })
 
-  it('puts the trending rail in the home top beside the top pick, capped at four items', async () => {
+  it('puts the trends in the home top beside the top pick, capped at four items', async () => {
     const many = structuredClone(fixture)
     many.trending.items = Array.from({ length: 6 }, (_, i): TrendItem => ({
       ...many.trending.items[0],
@@ -147,19 +167,119 @@ describe('home page', () => {
     const top = await screen.findByTestId('home-top')
     const pick = within(top).getByTestId('top-pick')
     const rail = within(top).getByTestId('trending-rail')
-    // the rail moved out of the lead block into the side column
+    // the trends stayed out of the lead block, in the side column
     expect(within(pick).queryByTestId('trending-rail')).toBeNull()
-    expect(within(rail).getByRole('heading', { name: 'Trending' })).toBeTruthy()
+    expect(within(rail).getByRole('heading', { name: 'Trends' })).toBeTruthy()
+    expect(within(rail).getAllByTestId('trending-item')).toHaveLength(4)
+    // D-033: trends expand in place; /trending is an unlinked URL, so no rows link away
+    expect(within(rail).queryAllByRole('link', { name: /trending/i })).toHaveLength(0)
+    // no invented badges: the label word comes from the API field
+    expect(rail.textContent).not.toMatch(/emerging signal/i)
+  })
 
+  it('names each trend with its source count, label word and age', async () => {
+    renderHome(fixture)
+    const rail = await screen.findByTestId('trending-rail')
+    const closed = within(rail).getAllByTestId('trending-item')[1]
+    const item = fixture.trending.items[1]
+    expect(within(closed).getByRole('button', { name: new RegExp(item.title_en) })).toBeTruthy()
+    expect(closed.textContent).toMatch(new RegExp(`^${item.title_en}`))
+    expect(closed.textContent).toContain(`${item.independent_sources} sources · Emerging · `)
+  })
+
+  it('says "1 source" for a single-source trend', async () => {
+    const single = structuredClone(fixture)
+    single.trending.items[1].independent_sources = 1
+    single.trending.items[1].label = 'single_source'
+    renderHome(single)
+    const rail = await screen.findByTestId('trending-rail')
+    expect(rail.textContent).toContain('1 source · Single source · ')
+  })
+
+  it('opens the first trend on load with dots, synthesis and its articles', async () => {
+    renderHome(fixture)
+    const rail = await screen.findByTestId('trending-rail')
+    const [first, second] = within(rail).getAllByTestId('trending-item')
+    const item = fixture.trending.items[0]
+
+    expect(within(first).getByRole('button', { expanded: true })).toBeTruthy()
+    expect(within(second).getByRole('button', { expanded: false })).toBeTruthy()
+
+    // one dot per independent source, six at most
+    const dots = within(first).getAllByTestId('trend-dot')
+    expect(dots).toHaveLength(6)
+    expect(dots.filter((d) => d.getAttribute('data-on'))).toHaveLength(6)
+
+    expect(first.textContent).toContain(item.synthesis!)
+
+    // the open item lists up to three of its articles, linking to the story pages
+    const links = within(first).getAllByRole('link')
+    expect(links).toHaveLength(Math.min(3, item.articles.length))
+    expect(links[0].getAttribute('href')).toBe(`/a/${item.articles[0].id}`)
+    expect(links[0].textContent).toContain(item.articles[0].title_en)
+    expect(links[0].textContent).toContain(item.articles[0].source)
+  })
+
+  it('caps the open trend at three articles and six source dots', async () => {
+    const big = structuredClone(fixture)
+    big.trending.items[0].independent_sources = 12
+    big.trending.items[0].articles = Array.from({ length: 5 }, (_, i) => ({
+      ...big.trending.items[0].articles[0],
+      id: `sample-art-${i + 1}`,
+      title_en: `Sample article ${i + 1}`,
+    }))
+    renderHome(big)
+    const rail = await screen.findByTestId('trending-rail')
+    const open = within(rail).getAllByTestId('trending-item')[0]
+    expect(within(open).getAllByTestId('trend-dot')).toHaveLength(6)
+    expect(within(open).getAllByTestId('trend-dot').every((d) => d.getAttribute('data-on'))).toBe(true)
+    expect(within(open).getAllByRole('link')).toHaveLength(3)
+  })
+
+  it('says nothing it has not been given: no synthesis, no synthesis line', async () => {
+    const bare = structuredClone(fixture)
+    bare.trending.items[0].synthesis = null
+    renderHome(bare)
+    const rail = await screen.findByTestId('trending-rail')
+    const open = within(rail).getAllByTestId('trending-item')[0]
+    expect(open.querySelector('[class*="synthesis"]')).toBeNull()
+    expect(open.textContent).toContain(bare.trending.items[0].title_en)
+  })
+
+  it('opens the clicked trend and closes the other one', async () => {
+    renderHome(fixture)
+    const rail = await screen.findByTestId('trending-rail')
     const items = within(rail).getAllByTestId('trending-item')
-    expect(items).toHaveLength(4)
-    const first = many.trending.items[0]
-    const link = within(items[0]).getByRole('link', { name: first.title_en })
-    expect(link.getAttribute('href')).toBe(`/trending#${first.id}`)
-    expect(items[0].textContent).toContain(`${first.independent_sources} sources · ${first.kind}`)
+    const second = fixture.trending.items[1]
 
-    // no status chips in this list any more
-    expect(rail.textContent).not.toMatch(/single source|emerging signal/i)
+    await userEvent.click(within(items[1]).getByRole('button', { name: new RegExp(second.title_en) }))
+
+    const after = within(rail).getAllByTestId('trending-item')
+    expect(within(after[0]).getByRole('button', { expanded: false })).toBeTruthy()
+    expect(within(after[1]).getByRole('button', { expanded: true })).toBeTruthy()
+    // exactly one open box
+    expect(within(rail).getAllByTestId('trending-open')).toHaveLength(1)
+    expect(within(after[0]).queryAllByRole('link')).toHaveLength(0)
+    expect(within(after[1]).getAllByRole('link').length).toBeGreaterThan(0)
+    // six slots, filled only per independent source (this sample has three)
+    const dots = within(after[1]).getAllByTestId('trend-dot')
+    expect(dots).toHaveLength(6)
+    expect(dots.filter((d) => d.getAttribute('data-on'))).toHaveLength(second.independent_sources)
+  })
+
+  it('closes the open trend when its own row is clicked again', async () => {
+    renderHome(fixture)
+    const rail = await screen.findByTestId('trending-rail')
+    const first = fixture.trending.items[0]
+    await userEvent.click(
+      within(rail).getByRole('button', { name: new RegExp(first.title_en), expanded: true }),
+    )
+    expect(within(rail).queryAllByTestId('trending-open')).toHaveLength(0)
+    expect(within(rail).getAllByRole('button', { expanded: false }).length).toBeGreaterThan(0)
+
+    // and clicking a closed one now opens it
+    await userEvent.click(within(rail).getByRole('button', { name: new RegExp(first.title_en) }))
+    expect(within(rail).getAllByTestId('trending-open')).toHaveLength(1)
   })
 
   it('says when the trend block is stale', async () => {
@@ -188,6 +308,8 @@ describe('home page', () => {
     expect(screen.queryByTestId('top-pick')).toBeNull()
     expect(within(top).getByTestId('word-of-day-compact')).toBeTruthy()
     expect(within(rail).getAllByTestId('trending-item').length).toBeGreaterThan(0)
+    // the replacement for the missing lead is the link to the weekly top list, not a fake pick
+    expect(screen.queryByTestId('top-pick')).toBeNull()
   })
 
   it('warns under the masthead when the pipeline is stale', async () => {
@@ -246,6 +368,18 @@ describe('word of the day (home)', () => {
         .map((el) => el.getAttribute('data-testid') ?? el.querySelector('[data-testid]')?.getAttribute('data-testid'))
         .filter((id): id is string => typeof id === 'string'),
     ).toEqual(['word-of-day-compact', 'trending-rail', 'word-of-day-tall'])
+  })
+
+  it('brings the Glossary entry row back on the tall phone box (D-033)', async () => {
+    renderHome(fixture)
+    const tall = await screen.findByTestId('word-of-day-tall')
+    expect(within(tall).getByText('Glossary entry')).toBeTruthy()
+    // the whole box is one link: the row is an affordance inside it, never a nested anchor
+    expect(tall.tagName).toBe('A')
+    expect(tall.querySelector('a')).toBeNull()
+    expect(tall.getAttribute('href')).toBe(`/glossary/${fixture.featured_word!.entry.id}`)
+    const compact = screen.getByTestId('word-of-day-compact')
+    expect(within(compact).queryByText('Glossary entry')).toBeNull()
   })
 
   it('labels the tall box with the tab and leaves its meaning unclipped in the text', async () => {

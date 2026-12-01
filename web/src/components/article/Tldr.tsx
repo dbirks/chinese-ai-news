@@ -1,13 +1,14 @@
-// Summary block (READ-01.3, SUM-01..03, OPN-03, UX-01): the generated bullets, plainly.
-// Opinion claims keep the record's own speaker ("The author argues…") — we never restate an
-// argument as settled fact, and input-scope limits stay visible.
+// "In short" (D-033; READ-01.3, SUM-01..03, OPN-03, UX-01): the generated TL;DR claims in the right
+// column of the black header band, red square bullets, plus the caveats the summary itself records.
+// Opinion claims keep the record's own speaker ("The author argues…") — we never restate an argument
+// as settled fact, and input-scope limits stay visible.
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
 import { AnnotatedText } from '../annotations/AnnotatedText'
 import styles from './article.module.css'
 
-type Tldr = NonNullable<ArticleView['tldr']>
-type Claim = Tldr['claims'][number]
+type TldrData = NonNullable<ArticleView['tldr']>
+type Claim = TldrData['claims'][number]
 
 /** Input-scope notes (SUM-02): what the summariser was actually given. */
 /** Summaries are English-only (owner, 2026-11-30): a speaker label still in Chinese is left out; the claim text names them. */
@@ -27,61 +28,61 @@ export function scopeNote(inputScope: string | null | undefined): string | null 
 }
 
 export interface TldrProps {
-  tldr: Tldr | null
+  tldr: TldrData | null
   annotations: Annotation[]
   articleId: string
 }
 
 export function Tldr({ tldr, annotations, articleId }: TldrProps) {
   const prefs = useReadingPrefs()
+  const caveats = tldr?.caveats ?? []
 
   return (
-    <section className={styles.tldr} data-testid="tldr" aria-labelledby="tldr-heading">
-      <h2 className={styles.blockHeading} id="tldr-heading">
-        Summary
+    <section className={styles.inShort} data-testid="tldr" aria-labelledby="tldr-heading">
+      <h2 className={styles.inShortLabel} id="tldr-heading">
+        In short
       </h2>
 
       {!tldr ? (
-        <p className={styles.muted} data-testid="tldr-empty">
+        <p className={styles.inShortEmpty} data-testid="tldr-empty">
           No summary yet — only the title and link are available.
         </p>
       ) : (
         <>
+          {tldr.thesis ? (
+            <p className={styles.thesis} data-testid="tldr-thesis">
+              {tldr.thesis}
+            </p>
+          ) : null}
+
           {scopeNote(tldr.input_scope) ? (
             <p className={styles.scopeNote} data-testid="tldr-scope">
               {scopeNote(tldr.input_scope)}
             </p>
           ) : null}
 
-          {tldr.thesis ? (
-            <p className={styles.thesis} data-testid="tldr-thesis">
-              <span className={styles.thesisText}>{tldr.thesis}</span>
-            </p>
+          {tldr.claims.length > 0 ? (
+            <ul className={styles.claims}>
+              {tldr.claims.map((claim, index) => (
+                <ClaimBullet
+                  claim={claim}
+                  index={index}
+                  key={claim.segment_ids[0] ?? `claim-${index}`}
+                  annotations={annotations}
+                  articleId={articleId}
+                  learning={prefs.learning}
+                />
+              ))}
+            </ul>
           ) : null}
 
-          <ul className={styles.claims}>
-            {tldr.claims.map((claim, index) => (
-              <ClaimBullet
-                claim={claim}
-                index={index}
-                key={claim.segment_ids[0] ?? `claim-${index}`}
-                annotations={annotations}
-                articleId={articleId}
-                learning={prefs.learning}
-              />
-            ))}
-          </ul>
-
-          {tldr.caveats.length > 0 ? (
+          {caveats.length > 0 ? (
             <div className={styles.caveats}>
-              <p className={styles.caveatsHeading}>Caveats the author gives</p>
-              <ul className={styles.caveatList}>
-                {tldr.caveats.map((caveat, index) => (
-                  <li key={index} data-testid="tldr-caveat">
-                    {caveat}
-                  </li>
-                ))}
-              </ul>
+              {caveats.map((caveat, index) => (
+                <p className={styles.caveat} key={index} data-testid="tldr-caveat">
+                  {`Caveat: ${caveat}`}
+                </p>
+              ))}
             </div>
           ) : null}
         </>
@@ -118,9 +119,7 @@ function ClaimBullet({
 }) {
   return (
     <li className={styles.claim} data-testid={`tldr-claim-${index}`}>
-      <span className={styles.dot} aria-hidden="true">
-        •
-      </span>
+      <span className={styles.square} aria-hidden="true" />
       <span className={styles.claimBody}>
         {claim.speaker && !HAS_CJK.test(claim.speaker) ? (
           <span className={styles.speaker} data-testid={`tldr-speaker-${index}`}>

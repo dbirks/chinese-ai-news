@@ -2,13 +2,14 @@ import { Link } from 'react-router'
 import type { StoryCard } from '../../api/types'
 import { formLabel } from '../../api/feeds'
 import { isoTitle, storyAge } from '../../lib/time'
+import { ArrowRight } from './Icons'
 import styles from './TopPick.module.css'
 
 /**
- * The lead story block of the new home top (handoff D-032 §3): kicker, big serif headline, one mono
+ * The lead story block of the home top (D-032 §3, D-033 home): kicker, big serif headline, one mono
  * meta line (source · age · form), then the summary points under a rule — every teaser bullet in
- * full, no clamp, no "Summary" label. The trending rail and the word of the day live in the right
- * column next to this block (see HomePage), not inside it.
+ * full, no clamp, no "Summary" label — and a link to the weekly top list. The trends and the word of
+ * the day live in the right column next to this block (see HomePage), not inside it.
  */
 export function TopPick({
   story,
@@ -41,6 +42,10 @@ export function TopPick({
       ) : (
         <p className={styles.none}>This story is linked only, so there is no summary.</p>
       )}
+      <Link to="/top" className={styles.more}>
+        More top stories this week
+        <ArrowRight className={styles.moreIcon} />
+      </Link>
     </section>
   )
 }

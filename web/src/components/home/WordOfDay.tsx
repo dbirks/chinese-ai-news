@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { FeaturedWord } from '../../api/types'
+import { ArrowRight } from './Icons'
 import styles from './WordOfDay.module.css'
 
 /** The first English sense, capitalised for the slot: "compute" → "Compute". */
@@ -9,11 +10,12 @@ function wordOfDaySense(entry: FeaturedWord['entry']): string {
 }
 
 /**
- * Word of the day on the home page (handoff D-032 §3–4): a plain presentational box — the whole box
- * links to the glossary entry and its `title` carries the reason. The page decides which variant it
- * needs: `compact` sits above the trending rail in the desktop/tablet right column, `tall` (with the
- * red tab label overlapping its top edge) closes the phone column. CSS shows one or the other.
- * Which word belongs to the reader's local day is the page's job (`useWordOfDay`), not this box's.
+ * Word of the day on the home page (D-032 §3–4, D-033 phone): a plain presentational box — the whole
+ * box is one link to the glossary entry and its `title` carries the reason. The page decides which
+ * variant it needs: `compact` sits above the trends in the desktop/tablet right column, `tall` (with
+ * the red tab label overlapping its top edge and a "Glossary entry →" row) closes the phone column.
+ * CSS shows one or the other. Which word belongs to the reader's local day is the page's job
+ * (`useWordOfDay`), not this box's.
  */
 export function WordOfDay({
   word,
@@ -81,6 +83,10 @@ export function WordOfDay({
               {sense}
             </span>
           ) : null}
+          <span className={styles.entryLink} lang="en">
+            Glossary entry
+            <ArrowRight className={styles.entryIcon} />
+          </span>
         </>
       )}
     </Link>

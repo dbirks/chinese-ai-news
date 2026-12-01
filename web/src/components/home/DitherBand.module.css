@@ -1,7 +1,7 @@
 /* Section rule: colour dither with the label box sitting on top (the lead-story stack was
    removed from the design; the trending rail sits in that column now). */
 .band {
-  height: 34px;
+  height: 30px;
   flex: none;
   display: flex;
   align-items: center;
@@ -9,4 +9,11 @@
   background-color: var(--paper);
   background-image: repeating-conic-gradient(var(--band-color) 0 25%, transparent 0 50%);
   background-size: 4px 4px;
+}
+
+/* Phone: a slightly shorter band (Prototype Phone 56). */
+@media (max-width: 699px) {
+  .band {
+    height: 28px;
+  }
 }

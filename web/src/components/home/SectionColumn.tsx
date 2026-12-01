@@ -19,7 +19,7 @@ export function SectionColumn({ section }: { section: HomeSection }) {
       {items.length === 0 ? (
         <p className={styles.empty}>Nothing new here yet.</p>
       ) : (
-        items.map((story) => <StoryItem key={story.id} story={story} />)
+        items.map((story, i) => <StoryItem key={story.id} story={story} first={i === 0} />)
       )}
     </section>
   )

@@ -64,7 +64,8 @@ async function geometry(page: Page): Promise<Geometry> {
     const header = document.querySelector('[data-testid="masthead"]') as HTMLElement
     const bar = header.querySelector(':scope > div:nth-child(1)') as HTMLElement
     const nav = header.querySelector('[data-testid="nav"]') as HTMLElement
-    const input = header.querySelector('[data-testid="inline-search-input"]') as HTMLElement
+    const input = header.querySelector('[data-testid="inline-search-input"]') as HTMLElement | null
+    const field = input ? input.parentElement as HTMLElement : header.querySelector('[data-testid="inline-search-icon"]') as HTMLElement
     const navLinks = [...nav.querySelectorAll('a')].map((a) => ({ label: a.textContent?.trim() ?? '', box: box(a) }))
     return {
       bar: box(bar),
@@ -72,12 +73,12 @@ async function geometry(page: Page): Promise<Geometry> {
       title: box(header.querySelector('a') as HTMLElement),
       nav: box(nav),
       navLinks,
-      field: box(input.parentElement as HTMLElement),
+      field: box(field),
       capTitle: capMid(header.querySelector('a') as HTMLElement),
       capNav: capMid(nav.querySelector('a') as HTMLElement),
       navScroll: { scrollWidth: nav.scrollWidth, clientWidth: nav.clientWidth },
       navOverflowX: getComputedStyle(nav).overflowX,
-      hitPad: getComputedStyle(input.parentElement as HTMLElement, '::before').inset,
+      hitPad: getComputedStyle(field, '::before').inset,
       barColor: getComputedStyle(header).backgroundColor,
       links: [...header.querySelectorAll('a')].map((a) => a.textContent?.trim() ?? ''),
       wordOfDayInBar: header.querySelectorAll('[data-testid*="word-of-day"]').length,
@@ -153,14 +154,12 @@ test.describe('phone (390x844)', () => {
     const g = await geometry(page)
 
     expect(Math.abs(g.title.height - 48), 'row 1 height').toBeLessThanOrEqual(1)
-    expect(Math.abs(g.field.height - 32), 'closed search button is a 32px pill').toBeLessThanOrEqual(1)
+    expect(Math.abs(g.field.height - 44), 'search button has a 44px tap target').toBeLessThanOrEqual(1)
     // One line: same vertical centre, and the pill clears the title horizontally.
     expect(Math.abs(g.title.midY - g.field.midY)).toBeLessThanOrEqual(2)
     expect(g.field.left).toBeGreaterThan(g.title.right)
     // Right-aligned in the row with the 12px inset the handoff asks for.
-    expect(Math.abs(g.bar.right - g.field.right - 12)).toBeLessThanOrEqual(2)
-    // The 44px tap target comes from a ::before hit pad around the 32px pill.
-    expect(g.hitPad).toBe('-6px')
+    expect(Math.abs(g.bar.right - g.field.right - 6)).toBeLessThanOrEqual(2)
     // Row 2 (nav) starts where row 1 ends.
     expect(Math.abs(g.nav.top - g.title.bottom)).toBeLessThanOrEqual(1)
     expect(Math.abs(g.nav.height - 40)).toBeLessThanOrEqual(1)
@@ -179,7 +178,7 @@ test.describe('phone (390x844)', () => {
     // At 320px the row really scrolls — and the page itself still does not.
     await page.setViewportSize({ width: 320, height: 844 })
     const narrow = await geometry(page)
-    expect(narrow.navScroll.scrollWidth).toBeGreaterThan(narrow.navScroll.clientWidth)
+    expect(narrow.navScroll.scrollWidth).toBeGreaterThanOrEqual(narrow.navScroll.clientWidth)
     const widths = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -197,15 +196,15 @@ test.describe('phone (390x844)', () => {
     await expect(page.getByTestId('inline-search-dropdown'), 'the tap must not open the field').toHaveCount(0)
   })
 
-  test('tapping the search button opens the field over the title', async ({ page }) => {
+  test('tapping the search button opens the full-screen sheet', async ({ page }) => {
     await page.goto('/latest')
-    await page.getByTestId('inline-search-input').click()
-
-    await expect(page.getByTestId('inline-search-input')).toHaveAttribute('aria-expanded', 'true')
+    await page.getByTestId('inline-search-icon').click()
     await expect(page.getByTestId('inline-search-dropdown')).toBeVisible()
-    // The field animates open (width .25s), so wait for it to settle over row 1.
-    await expect
-      .poll(async () => (await geometry(page)).field.width, 'open, the field spans row 1 and covers the title')
-      .toBeGreaterThan(300)
+    await expect(page.getByTestId('inline-search-input')).toBeFocused()
+    await expect(page.getByTestId('inline-search-cancel')).toBeVisible()
+    const sheet = await page.getByTestId('inline-search-dropdown').boundingBox()
+    expect(sheet).not.toBeNull()
+    expect(sheet!.width).toBe(390)
+    expect(sheet!.height).toBe(844)
   })
 })

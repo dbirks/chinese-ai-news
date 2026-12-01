@@ -54,7 +54,8 @@
     ],
     "thesis": "Sample thesis: hardware bandwidth, not raw compute, now sets the pace for Chinese inference work.",
     "caveats": [
-      "All numbers in this fixture are synthetic and come from Example Lab Blog sample content."
+      "All numbers in this fixture are synthetic and come from Example Lab Blog sample content.",
+      "Sample caveat: the quoted interview lines in this fixture are invented for testing and are not statements by anyone."
     ]
   },
   "reading": {
@@ -364,5 +365,218 @@
     "last_updated_at": "2026-11-28T18:16:30Z"
   },
   "corrections": [],
-  "related": []
+  "related": [
+    {
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference"
+      ],
+      "is_archival": false,
+      "mode": "full",
+      "score": 0.7,
+      "why_selected": null,
+      "pull_quote": null,
+      "author_role": null,
+      "id": "sample-2003",
+      "title_en": "Sample note: why the demo cluster kept its weights private",
+      "title_zh": "示例说明：演示集群为什么保留权重",
+      "published_at": "2026-11-27T09:15:00Z",
+      "discovered_at": "2026-11-27T09:15:00Z",
+      "teaser": [
+        "Sample note: the lab kept the serving weights out of the release. (synthetic fixture text)"
+      ],
+      "original_url": "https://example.org/lab-blog/sample-2003",
+      "dither_seed": 51
+    },
+    {
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference"
+      ],
+      "is_archival": false,
+      "mode": "full",
+      "score": 0.7,
+      "why_selected": null,
+      "pull_quote": null,
+      "author_role": null,
+      "id": "sample-2004",
+      "title_en": "Sample numbers: bandwidth, not flops, set the pace",
+      "title_zh": "示例数据：带宽而不是算力决定节奏",
+      "published_at": "2026-11-25T14:30:00Z",
+      "discovered_at": "2026-11-25T14:30:00Z",
+      "teaser": [
+        "Sample measurement of the fixture benchmark runs. (synthetic fixture text)"
+      ],
+      "original_url": "https://example.org/lab-blog/sample-2004",
+      "dither_seed": 52
+    },
+    {
+      "source": {
+        "id": "example-lab-blog",
+        "name": "Example Lab Blog",
+        "name_zh": "示例实验室博客",
+        "source_type": "blog",
+        "homepage": "https://example.org/lab-blog"
+      },
+      "author": "Sample Author",
+      "forms": [
+        "analysis"
+      ],
+      "section": "models_research",
+      "topics": [
+        "inference"
+      ],
+      "is_archival": false,
+      "mode": "full",
+      "score": 0.7,
+      "why_selected": null,
+      "pull_quote": null,
+      "author_role": null,
+      "id": "sample-2005",
+      "title_en": "Sample transcript: the team on its own 内卷 claim",
+      "title_zh": "示例记录：团队谈自己的内卷说法",
+      "published_at": "2026-11-22T08:00:00Z",
+      "discovered_at": "2026-11-22T08:00:00Z",
+      "teaser": [
+        "Sample follow-up interview about the phrase in the column. (synthetic fixture text)"
+      ],
+      "original_url": "https://example.org/lab-blog/sample-2005",
+      "dither_seed": 53
+    }
+  ],
+  "title_gloss": {
+    "words": [
+      {
+        "zh": "示例专栏",
+        "pinyin": "shìlì zhuānlán",
+        "en": "sample column (a standing feature)"
+      },
+      {
+        "zh": "：",
+        "pinyin": null,
+        "en": null
+      },
+      {
+        "zh": "一次",
+        "pinyin": "yīcì",
+        "en": "one (particular)"
+      },
+      {
+        "zh": "稀疏注意力",
+        "pinyin": "xīshū zhùyìlì",
+        "en": "sparse attention"
+      },
+      {
+        "zh": "改写",
+        "pinyin": "gǎixiě",
+        "en": "rewrite"
+      },
+      {
+        "zh": "的",
+        "pinyin": "de",
+        "en": "(connective particle)"
+      },
+      {
+        "zh": "内部",
+        "pinyin": "nèibù",
+        "en": "what goes on behind the scenes"
+      },
+      {
+        "zh": "，",
+        "pinyin": null,
+        "en": null
+      },
+      {
+        "zh": "以及",
+        "pinyin": "yǐjí",
+        "en": "and also"
+      },
+      {
+        "zh": "“",
+        "pinyin": null,
+        "en": null
+      },
+      {
+        "zh": "内卷",
+        "pinyin": "nèijuǎn",
+        "en": "involution: competition that leaves everyone worse off"
+      },
+      {
+        "zh": "”",
+        "pinyin": null,
+        "en": null
+      },
+      {
+        "zh": "说法",
+        "pinyin": "shuōfǎ",
+        "en": "the way something is phrased"
+      },
+      {
+        "zh": "的",
+        "pinyin": "de",
+        "en": "(connective particle)"
+      },
+      {
+        "zh": "含义",
+        "pinyin": "hányì",
+        "en": "meaning, sense"
+      }
+    ],
+    "made_by": "sample-title-splitter@1"
+  },
+  "author_profile": {
+    "id": "ent_sample_author",
+    "kind": "person",
+    "name_en": "Sample Author",
+    "name_zh": "示例作者",
+    "context_note": null,
+    "roles": [
+      {
+        "role": "columnist (sample)",
+        "org": "Example Lab Blog",
+        "as_of": "2026-11-28",
+        "source_url": "https://example.org/lab-blog/about"
+      }
+    ],
+    "status": "reviewed",
+    "background": {
+      "text_en": "Sample biography: an engineer and team lead at a fictional Beijing software company who writes a standing column about AI tools at work. This text is fixture content and describes no real person.",
+      "source_title": "Example Lab Blog about page (sample)",
+      "source_url": "https://example.org/lab-blog/about",
+      "source_lang": "web",
+      "summarized_by": "sample-summariser@1",
+      "sources": [
+        {
+          "title": "Example Lab Blog about page (sample)",
+          "url": "https://example.org/lab-blog/about"
+        },
+        {
+          "title": "Sample interview index (fixture)",
+          "url": "https://example.org/lab-blog/interviews"
+        }
+      ]
+    }
+  }
 }

@@ -1,18 +1,21 @@
-// /a/:id — the reading page (READ-01..03, PROV-02/03, VER-05, OPN-02/03, ADM-03, UX-04).
-// One paper column down the middle of the page; provenance is one compact box at the end of the
-// text. Failure states are content too: 404, withdrawn (410) and network errors are all stated
-// plainly, with a retry where retrying helps.
+// /a/:id — the reading page (READ-01..03, PROV-02/03, VER-05, OPN-02/03, ADM-03/04, UX-04, D-033).
+// A black header band (headline + the model's word-by-word Chinese title, "In short" on the right),
+// then the translation down the left column with the author, the words and the provenance in a rail.
+// The rail blocks and "More from" re-stack under the text on phones.
+// Failure states are content too: 404, withdrawn (410) and network errors are all stated plainly,
+// with a retry where retrying helps.
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { getArticle } from '../api/articles'
 import type { ArticleView } from '../api/types'
+import { SECTION_NAMES } from '../api/feeds'
 import { AnnotationCardProvider } from '../components/annotations/ContextCard'
 import { ArticleHeader } from '../components/article/ArticleHeader'
-import { Tldr } from '../components/article/Tldr'
-import { ReadingView } from '../components/article/ReadingView'
-import { HowThisWasMade } from '../components/article/HowThisWasMade'
 import { CorrectionNotes, RelatedList } from '../components/article/RelatedList'
+import { HowThisWasMade } from '../components/article/HowThisWasMade'
+import { AuthorBox, WordsInArticle } from '../components/article/Rail'
+import { ReadingView } from '../components/article/ReadingView'
 import styles from './ArticlePage.module.css'
 
 type Failure =
@@ -46,11 +49,11 @@ function LoadingArticle() {
   return (
     <div className={styles.loading} data-testid="article-loading" aria-busy="true">
       <span className="visually-hidden">Loading the article…</span>
-      <div className={styles.headSkeleton}>
-        <div className={styles.bar} style={{ width: '28%' }} />
+      <div className={styles.bandSkeleton}>
+        <div className={styles.bar} style={{ width: '22%' }} />
         <div className={`${styles.bar} ${styles.barTitle}`} />
         <div className={`${styles.bar} ${styles.barTitle}`} style={{ width: '70%' }} />
-        <div className={styles.bar} style={{ width: '46%' }} />
+        <div className={styles.bar} style={{ width: '34%' }} />
       </div>
       <div className={styles.bodySkeleton}>
         <div className={styles.bar} style={{ width: '92%' }} />
@@ -63,7 +66,7 @@ function LoadingArticle() {
   )
 }
 
-/** The article page. Data states first, then the reading column itself. */
+/** The article page. Data states first, then the band, the column and the rail. */
 export function ArticlePage() {
   const { id = '' } = useParams()
   const [attempt, setAttempt] = useState(0)
@@ -98,8 +101,7 @@ export function ArticlePage() {
           <p className={styles.stateBody}>{settled.reason}</p>
         ) : null}
         <p className={styles.stateNote}>
-          We no longer show its text or summary.{' '}
-          <Link to="/latest">Go to the latest stories</Link>
+          We no longer show its text or summary. <Link to="/latest">Go to the latest stories</Link>
         </p>
       </div>
     )
@@ -140,23 +142,39 @@ export function ArticlePage() {
 
   const article = settled.article
   const segments = article.reading?.segments ?? []
+  const sectionName = article.section ? SECTION_NAMES[article.section] ?? article.section : null
 
   return (
     <AnnotationCardProvider>
       <div className={styles.page} data-testid="article-page">
-        <div className={styles.column}>
-          <ArticleHeader article={article} />
-          <CorrectionNotes corrections={article.corrections ?? []} />
-          <Tldr tldr={article.tldr} annotations={article.annotations ?? []} articleId={article.id} />
-          {segments.length > 0 ? (
-            <ReadingView
-              segments={segments}
-              annotations={article.annotations ?? []}
-              articleId={article.id}
-            />
-          ) : null}
-          <HowThisWasMade provenance={article.provenance} />
-          <RelatedList items={article.related ?? []} />
+        <ArticleHeader article={article} />
+
+        <div className={styles.grid} data-testid="article-grid">
+          <div className={styles.mainCol}>
+            <CorrectionNotes corrections={article.corrections ?? []} />
+            {segments.length > 0 ? (
+              <ReadingView
+                segments={segments}
+                annotations={article.annotations ?? []}
+                articleId={article.id}
+              />
+            ) : (
+              <p className={styles.noText} data-testid="reading-none">
+                The source does not let us publish the text of this piece — what is here is the
+                summary and the link.
+              </p>
+            )}
+          </div>
+
+          <aside className={styles.rail} data-testid="article-rail">
+            <AuthorBox article={article} />
+            <WordsInArticle annotations={article.annotations ?? []} articleId={article.id} />
+            <HowThisWasMade provenance={article.provenance} originalUrl={article.original_url} />
+          </aside>
+
+          <div className={styles.moreCol}>
+            <RelatedList items={article.related ?? []} section={sectionName} />
+          </div>
         </div>
       </div>
     </AnnotationCardProvider>

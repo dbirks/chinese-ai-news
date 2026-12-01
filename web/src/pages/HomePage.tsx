@@ -62,8 +62,8 @@ function LoadingHome() {
 }
 
 /**
- * Home page (handoff D-032 §3–4): the top pick beside a 340px side column that holds the word of the
- * day (compact box above the trending rail on desktop and tablet, tall box below it on phones), then
+ * Home page (D-032 §3–4, D-033 home): the top pick beside a 340px side column that holds the word of
+ * the day (compact box above the trends on desktop and tablet, tall box below them on phones), then
  * four section columns. With no top pick the side column still fills the row.
  */
 export function HomePage() {
@@ -121,7 +121,7 @@ export function HomePage() {
         {home.top_pick ? (
           <TopPick story={home.top_pick} sectionName={sectionName(home.top_pick.section)} />
         ) : null}
-        <aside className={styles.side} aria-label="Word of the day and trending">
+        <aside className={styles.side} aria-label="Word of the day and trends">
           <WordOfDay word={word} variant="compact" className={styles.wordCompact} />
           {home.trending ? <TrendingRail trends={home.trending} /> : null}
           <WordOfDay word={word} variant="tall" className={styles.wordTall} />

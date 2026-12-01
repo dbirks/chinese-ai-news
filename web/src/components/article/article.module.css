@@ -1,14 +1,16 @@
-/* Article page components (header, TL;DR, reading column, provenance, corrections, related).
-   Colour, font and spacing come from web/src/styles/tokens.css only — no raw hex here. */
+/* Article page components: header band, Chinese title gloss, "In short", reading column, rail
+   blocks, related list. Colour, font and spacing come from web/src/styles/tokens.css only — no raw
+   hex here (docs/ARCHITECTURE.md §9). */
 
 /* ── shared type ─────────────────────────────────────────────────────────── */
-.blockHeading {
-  margin: 0 0 var(--s1);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--fs-h2);
-  line-height: 1.2;
-  color: var(--ink);
+.railLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .muted {
@@ -19,135 +21,235 @@
   color: var(--muted);
 }
 
-/* ── header ──────────────────────────────────────────────────────────────── */
-.header {
+/* ── header band (black, full width) ─────────────────────────────────────── */
+.band {
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.bandInner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 32px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 32px 56px;
+}
+
+.headMain {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  padding-bottom: var(--s4);
-  border-bottom: 1px solid var(--rule-strong);
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.headAside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding-top: 28px;
+  min-width: 0;
 }
 
 .kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
   margin: 0;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: var(--fs-kicker);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
-}
-
-.kickerLink {
-  color: inherit;
-}
-
-.kickerLink:hover {
-  text-decoration: underline;
-}
-
-
-/* Opinion / interview material is flagged in text, not colour alone (OPN-02, UX-01). */
-.formChip {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  padding: 2px 6px;
+  color: var(--accent-on-dark);
 }
 
 .title {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: var(--fs-h1);
-  line-height: 1.15;
-  letter-spacing: -0.012em;
-  color: var(--ink);
+  font-size: 46px;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  color: var(--on-bar);
   text-wrap: balance;
 }
 
 .meta {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--on-bar-muted);
 }
 
-.originalRow {
+/* ── Chinese title: the model's word split ───────────────────────────────── */
+.zhRow {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--s2);
-  margin: var(--s2) 0 0;
+  gap: 0 3px;
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.5;
+  color: var(--on-bar-2);
 }
 
-.original {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap);
+/* A token the pipeline could not gloss (a Latin name, punctuation) is not a lookup: plain text. */
+.zhPlainToken {
   font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: var(--fs-body);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 2px;
-  padding: 8px 12px;
-  text-decoration: none;
+  font-size: 20px;
+  color: var(--on-bar-muted);
 }
 
-.original:hover {
-  background: var(--accent);
-  color: var(--paper);
+.zhToken {
+  position: relative;
+  display: inline-flex;
 }
 
-.original:focus-visible {
+.zhWord {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--muted);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.zhWord:hover,
+.zhWordOpen {
+  border-bottom-color: var(--accent-on-dark);
+  color: var(--on-bar);
+  background: color-mix(in srgb, var(--accent-on-dark) 16%, transparent);
+}
+
+.zhWord:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.originalHost {
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
+/* The small paper card above the word (210px, arrow pointing down). */
+.zhCard {
+  position: absolute;
+  left: -18px;
+  bottom: 100%;
+  padding-bottom: 10px;
+  z-index: 30;
+  display: flex;
+}
+
+.zhCardPanel {
+  position: relative;
+  width: 210px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.zhCardArrow {
+  position: absolute;
+  left: 24px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+
+.zhCardHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.zhCardHanzi {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.zhCardPinyin {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1;
   color: var(--muted);
 }
 
-
-/* ── TL;DR ───────────────────────────────────────────────────────────────── */
-.tldr {
-  padding: var(--s5) 0;
-  border-bottom: 1px solid var(--rule);
+.zhCardMeaning {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink);
 }
 
-.scopeNote {
-  margin: 0 0 var(--s3);
+.zhCardNote {
   font-family: var(--font-mono);
-  font-size: var(--fs-meta);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* No word split on the record: the published Chinese title, unsplit and not interactive. */
+.zhPlain {
+  margin: 0;
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 24px;
   line-height: 1.5;
-  color: var(--warn);
+  color: var(--on-bar-2);
+}
+
+/* ── "In short" ──────────────────────────────────────────────────────────── */
+.inShort {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: 0;
+}
+
+.inShortLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-on-dark);
+}
+
+.inShortEmpty {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--on-bar-muted);
 }
 
 .thesis {
-  margin: 0 0 var(--s3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
-
-.thesisText {
+  margin: 0;
   font-family: var(--font-serif);
   font-style: italic;
-  font-size: var(--fs-h2);
-  line-height: 1.4;
-  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--on-bar-2);
+  text-wrap: pretty;
+}
+
+.scopeNote {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--accent-on-dark);
 }
 
 .claims {
@@ -156,24 +258,31 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 .claim {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
 }
 
-.dot {
-  color: var(--accent);
+/* The 6px red square of the prototype, as a block rather than a bullet glyph. */
+.square {
+  width: 6px;
+  height: 6px;
+  background: var(--nav-active);
+  transform: translateY(-2px);
+  margin: 7px 0 0 4px;
 }
 
 .claimBody {
   font-family: var(--font-sans);
   font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-2);
+  line-height: 1.5;
+  color: var(--on-bar-2);
+  text-wrap: pretty;
 }
 
 .speaker {
@@ -182,129 +291,88 @@
   font-size: var(--fs-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--on-bar-muted);
   margin-bottom: 2px;
 }
 
 .caveats {
-  margin-top: var(--s4);
-  padding: var(--s3);
-  background: var(--paper-2);
-  border-left: 2px solid var(--rule-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  border-top: 1px solid var(--bar-rule-2);
+  padding-top: var(--s2);
 }
 
-.caveatsHeading {
-  margin: 0 0 var(--s1);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-
-.caveatList {
+.caveat {
   margin: 0;
-  padding-left: var(--s4);
-  font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--on-bar-muted);
+  text-wrap: pretty;
+}
+
+/* One mono line under the bullets, from the record's own fields only. */
+.facts {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   line-height: 1.5;
-  color: var(--ink-2);
+  color: var(--on-bar-muted);
 }
 
 /* ── reading column ──────────────────────────────────────────────────────── */
 .reading {
-  padding: var(--s4) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
 }
 
-/* Only the switches that do something on the current tab are rendered (VOC-05/07). */
-.togglesRow {
+/* The toolbar row above the text: "Original Chinese" + the reader switches (D-033). */
+.toolbar {
   display: flex;
-  justify-content: flex-end;
-  padding-bottom: var(--s2);
-}
-
-.tabs {
-  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--s4);
   border-bottom: 1px solid var(--rule);
-  margin-bottom: var(--s5);
-}
-
-.tab {
-  appearance: none;
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  padding: 10px 2px;
-  min-height: var(--tap);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.tab:hover {
-  color: var(--ink);
-}
-
-.tab:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.tabActive {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+  padding-bottom: 10px;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-}
-
-.segment {
-  position: relative;
-}
-
-.segmentText {
-  display: block;
-}
-
-.segmentText > * + * {
-  margin-top: var(--s2);
+  gap: var(--s5);
 }
 
 .p {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.65;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.68;
   color: var(--ink);
+  text-wrap: pretty;
 }
 
 .pZh {
   font-family: var(--font-zh-serif);
-  font-size: 17px;
-  line-height: 1.8; /* 17px x 1.8: a mid-line pinyin rt box (14px tall) cleared the descenders of
-                       the line above by only ~0.4px at 1.75 in the D-032 metrics audit */
+  font-size: 17.5px;
+  line-height: 1.9; /* the mid-line pinyin rt box needs the Chinese leading (D-032 metrics audit) */
+  color: var(--ink-2);
 }
 
-/* KingHwa quotes read smaller and tighter than the Latin quote they sit beside in the
-   bilingual grid, so the Chinese layer gets the same face, size and leading as Chinese
-   body text (D-032 §5). Font-size is on the line box, never on a Latin rule. */
-.quote > span:lang(zh-Hans) {
-  font-family: var(--font-zh-serif);
-  font-size: 17px;
-  line-height: 1.8;
+/* The original under its paragraph: a light block, never a second column. */
+.zhBlock {
+  margin-top: calc(var(--s2) * -1 + 6px);
+  padding: 12px 16px;
+  background: var(--paper-2);
 }
 
 .sub {
-  margin: var(--s4) 0 0;
+  margin: var(--s3) 0 0;
   font-family: var(--font-serif);
   font-weight: 700;
   font-size: var(--fs-h2);
@@ -321,7 +389,7 @@
   padding-left: var(--s4);
   border-left: 2px solid var(--accent);
   font-family: var(--font-serif);
-  font-size: var(--fs-body);
+  font-size: 19px;
   line-height: 1.6;
   color: var(--ink-2);
 }
@@ -350,47 +418,14 @@
   outline-offset: 2px;
 }
 
-.permalink {
-  position: absolute;
-  top: 0;
-  right: -1.4em;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--muted);
-  text-decoration: none;
-  opacity: 0;
-  padding: 4px;
-}
-
-.segment:hover .permalink,
-.permalink:focus-visible {
-  opacity: 1;
-}
-
-.permalink:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-/* Bilingual: Chinese on the left, English on the right, aligned segment by segment. */
-.segmentPair .segmentText {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s2);
-}
-
-@media (min-width: 900px) {
-  .segmentPair .segmentText {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--s6);
-  }
-}
-
 /* ── corrections ─────────────────────────────────────────────────────────── */
 .notes {
-  margin: 0 0 var(--s4);
+  margin: 0;
   padding: 0;
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
 }
 
 .note {
@@ -417,33 +452,178 @@
   color: var(--muted);
 }
 
-/* ── how this was made ───────────────────────────────────────────────────── */
-.made {
-  margin-top: var(--s5);
-  padding: var(--s4);
-  border: 1px solid var(--rule);
-  background: var(--paper-2);
+/* ── rail: about the author ──────────────────────────────────────────────── */
+.authorBox {
+  background: var(--bar);
+  color: var(--on-bar);
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: var(--s2);
 }
 
-.madeHeading {
+.authorLabel {
   margin: 0;
   font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: var(--fs-meta);
-  letter-spacing: 0.12em;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  color: var(--accent-on-dark);
+}
+
+.authorName {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--on-bar);
+}
+
+.authorBio {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--on-bar-2);
+  text-wrap: pretty;
+}
+
+/* No profile on the record: the name alone, and one honest sentence about why. */
+.authorNone {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--on-bar-muted);
+}
+
+.authorSources,
+.authorMeta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--on-bar-muted);
+}
+
+.authorLink {
+  color: var(--accent-on-dark);
+}
+
+.authorLink:focus-visible,
+.authorProfile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.authorProfile {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: var(--fs-body);
+  color: var(--accent-on-dark);
+  text-decoration: none;
+}
+
+.authorProfile:hover {
+  text-decoration: underline;
+}
+
+/* ── rail: words in this article ─────────────────────────────────────────── */
+.words {
+  display: flex;
+  flex-direction: column;
+}
+
+.wordList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wordRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline; /* the hanzi and the first line of its sense read as one line (prototype) */
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordZh {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.wordSense {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
   color: var(--ink-2);
+  text-decoration: none;
+}
+
+.wordPinyin {
+  color: var(--muted);
+}
+
+.wordZh:hover,
+.wordSense:hover {
+  text-decoration: underline;
+}
+
+.wordZh:focus-visible,
+.wordSense:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wordSave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wordsEmpty {
+  margin: var(--s2) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.wordsBlocked {
+  margin: var(--s2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+/* ── rail: how this was made ─────────────────────────────────────────────── */
+.made {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .madeLine {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
+  font-size: 13.5px;
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--muted);
+  text-wrap: pretty;
 }
 
 .madeCaveat {
@@ -451,6 +631,35 @@
   font-family: var(--font-sans);
   font-size: var(--fs-teaser);
   line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.madeOriginal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--tap);
+  margin-top: var(--s1);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: var(--fs-body);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.madeOriginal:hover {
+  color: var(--accent);
+}
+
+.madeOriginal:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.madeHost {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-weight: 400;
   color: var(--muted);
 }
 
@@ -502,10 +711,13 @@
   margin: 0;
 }
 
-/* ── related ─────────────────────────────────────────────────────────────── */
+/* ── more from this section ──────────────────────────────────────────────── */
 .related {
-  padding: var(--s5) 0 var(--s6);
-  border-top: 1px solid var(--rule-strong);
+  border-top: 2px solid var(--rule-strong);
+  padding-top: var(--s3);
+  margin-top: var(--s6);
+  display: flex;
+  flex-direction: column;
 }
 
 .relatedList {
@@ -513,9 +725,181 @@
   flex-direction: column;
 }
 
+.relatedItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+  color: inherit;
+}
+
+.relatedItem:hover {
+  background: var(--paper-2);
+}
+
+.relatedItem:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.relatedTitle {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: var(--fs-h2);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.relatedMeta {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.relatedEmpty {
+  margin: var(--s2) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ── phone (<700px) ──────────────────────────────────────────────────────── */
 @media (max-width: 699px) {
-  /* No hover on phones: the paragraph link would sit beside every paragraph, so it is hidden (anchors still work). */
-  .permalink {
-    display: none;
+  .bandInner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 22px 16px;
+  }
+
+  .headMain {
+    gap: 10px;
+  }
+
+  .title {
+    font-size: 30px;
+    line-height: 1.08;
+  }
+
+  .kicker {
+    font-size: 11px;
+  }
+
+  .meta {
+    font-size: 12px;
+  }
+
+  .zhRow,
+  .zhPlain {
+    font-size: 20px;
+    line-height: 1.6;
+  }
+
+  .zhPlainToken {
+    font-size: 17px;
+  }
+
+  /* Tap, not hover: the card opens above the word and stays until dismissed. */
+  .zhCard {
+    left: -8px;
+  }
+
+  .zhCardPanel {
+    width: min(210px, calc(100vw - 48px));
+  }
+
+  .headAside {
+    gap: 10px;
+    margin-top: 14px;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--bar-rule-2);
+  }
+
+  .inShortLabel {
+    font-size: 10.5px;
+  }
+
+  .claim {
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .claimBody {
+    font-size: var(--fs-teaser);
+  }
+
+  /* The toolbar row wraps on a narrow screen; keep the switches together. */
+  .toolbar {
+    gap: var(--s2) var(--s4);
+  }
+
+  .p {
+    font-size: 17.5px;
+    line-height: 1.65;
+  }
+
+  .quote {
+    font-size: 17.5px;
+  }
+
+  .pZh {
+    font-size: 16.5px;
+  }
+
+  .zhBlock {
+    padding: 10px 12px;
+  }
+
+  .authorBox {
+    padding: 16px 18px;
+  }
+
+  .authorName {
+    font-size: 16px;
+  }
+
+  .wordRow {
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    min-height: 48px;
+    align-items: center;
+  }
+
+  .relatedItem {
+    padding: 11px 0;
+  }
+
+  .relatedTitle {
+    font-size: var(--fs-body);
+  }
+
+  .relatedMeta {
+    font-size: var(--fs-teaser);
+  }
+}
+
+/* ── tablet (700–1099px): the band stays, the rail moves under the text ──── */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .bandInner {
+    padding: 26px var(--gutter);
+    gap: 24px 32px;
+  }
+
+  .title {
+    font-size: 38px;
+  }
+
+  .headAside {
+    padding-top: 0;
+  }
+
+  .zhRow,
+  .zhPlain {
+    font-size: 21px;
+  }
+
+  .zhPlainToken {
+    font-size: 18px;
   }
 }

@@ -37,10 +37,10 @@ async function savedIds(page: Page): Promise<string[]> {
 test('save → listed on /saved after reload → review reveals → remove', async ({ page }) => {
   const entryId = await openFirstTermCard(page)
 
-  const save = page.getByTestId('save-word')
+  const save = page.getByRole('dialog').getByTestId('save-word')
   await expect(save).toBeEnabled()
   await save.click()
-  await expect(save).toHaveText('Saved ✓')
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
   expect(await savedIds(page)).toContain(entryId)
 
   await page.goto('/saved')
@@ -79,9 +79,9 @@ test("blocked storage: the save control says saving isn't available", async ({ p
   })
 
   await openFirstTermCard(page)
-  const save = page.getByTestId('save-word')
+  const save = page.getByRole('dialog').getByTestId('save-word')
   await expect(save).toBeDisabled()
-  await expect(save).not.toHaveText('Saved ✓')
+  await expect(save).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByTestId('save-error')).toContainText("isn't available")
 
   // The collection explains the same thing instead of pretending it exists (SAVE-03).

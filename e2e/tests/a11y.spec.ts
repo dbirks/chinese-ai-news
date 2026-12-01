@@ -111,10 +111,11 @@ for (const size of [
       async ({ page }, testInfo: TestInfo) => {
         await page.goto('/')
         await expect(page.getByTestId('trending-rail')).toBeVisible()
+        if (size.width < 700) await page.getByTestId('inline-search-icon').click()
         const input = page.getByTestId('inline-search-input')
         await input.click()
         await input.fill('算力') // fill, not per-key CJK insertion (see search.spec.ts)
-        await expect(page.getByTestId('inline-search-dropdown').getByRole('option').first()).toBeVisible()
+        await expect(page.getByTestId('inline-search-dropdown').getByTestId(/inline-search-exact-/)).toBeVisible()
 
         const results = await new AxeBuilder({ page }).analyze()
         const minor = results.violations.filter((v) => !BLOCKING.has(v.impact ?? ''))
@@ -131,7 +132,13 @@ for (const size of [
       const nav = page.getByRole('navigation', { name: 'Main' })
       await expect(nav.getByRole('link')).toHaveCount(5)
       await expect(nav.getByRole('link', { name: 'Top', exact: true })).toHaveAttribute('aria-current', 'page')
-      await expect(page.getByRole('search').getByRole('combobox')).toBeVisible()
+      if (size.width < 700) {
+        await expect(page.getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+        await page.getByTestId('inline-search-icon').click()
+        await expect(page.getByRole('search').getByRole('textbox', { name: 'Search articles, people and terms' })).toBeVisible()
+      } else {
+        await expect(page.getByRole('search').getByRole('combobox', { name: 'Search articles, people and terms' })).toBeVisible()
+      }
     })
   })
 }

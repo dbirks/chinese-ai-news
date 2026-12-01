@@ -1,10 +1,19 @@
 // Renders one reading segment with its annotation triggers (ANN-03/04, VOC-05/07).
 // Text nodes and buttons only: no HTML injection, no links nested in links (ANN-03).
-import { useMemo } from 'react'
+// Desktop: a hover opens the preview card and moving into the card keeps it open; click and Enter
+// open a card that stays until Escape/the outside/click-away (hover is never the only way in).
+// Phones/tablets: tap opens the same card (ANN-03, NFR-02).
+import { useCallback, useMemo, useRef } from 'react'
 import type { Annotation } from '../../api/types'
 import { splitByAnnotations } from '../../lib/codepoints'
 import { useReadingPrefs } from '../../lib/prefs'
-import { ContextCard, cardIdFor, useAnnotationCards, type AnnotationWithSense } from './ContextCard'
+import {
+  ContextCard,
+  cardIdFor,
+  useAnnotationCards,
+  useCanHover,
+  type AnnotationWithSense,
+} from './ContextCard'
 import styles from './annotations.module.css'
 
 export interface AnnotatedTextProps {
@@ -34,7 +43,8 @@ export function AnnotatedText({
 }: AnnotatedTextProps) {
   const prefs = useReadingPrefs()
   const showPinyin = pinyin ?? prefs.pinyin
-  const { openId, triggerEl, setOpen } = useAnnotationCards()
+  const canHover = useCanHover()
+  const { openId, source, triggerEl, setOpen, scheduleClose, cancelClose } = useAnnotationCards()
 
   const mine = useMemo(
     () =>
@@ -45,11 +55,35 @@ export function AnnotatedText({
   )
   const chunks = useMemo(() => splitByAnnotations(text, mine), [text, mine])
   const open = openId ? mine.find((ann) => ann.id === openId) ?? null : null
+  // A pointer that is currently over one of our triggers keeps its hover card open even while the
+  // provider's close timer runs (the card itself calls `cancelClose`, the word must too).
+  const hoveredId = useRef<string | null>(null)
 
-  const toggleCard = (ann: AnnotationWithSense, el: HTMLElement) => {
-    if (openId === ann.id) setOpen(null)
-    else setOpen(ann.id, el)
-  }
+  const toggleCard = useCallback(
+    (ann: AnnotationWithSense, el: HTMLElement) => {
+      if (openId === ann.id && source !== 'hover') setOpen(null)
+      else setOpen(ann.id, el, 'click')
+    },
+    [openId, source, setOpen],
+  )
+
+  const onPointerEnter = useCallback(
+    (ann: AnnotationWithSense, el: HTMLElement, pointerType: string) => {
+      if (!canHover || pointerType !== 'mouse') return
+      hoveredId.current = ann.id
+      cancelClose()
+      if (openId !== ann.id) setOpen(ann.id, el, 'hover')
+    },
+    [canHover, cancelClose, openId, setOpen],
+  )
+
+  const onPointerLeave = useCallback(
+    (ann: AnnotationWithSense) => {
+      if (hoveredId.current === ann.id) hoveredId.current = null
+      if (openId === ann.id && source === 'hover') scheduleClose(ann.id)
+    },
+    [openId, source, scheduleClose],
+  )
 
   return (
     <span className={styles.text} data-segment-id={segmentId} lang={lang}>
@@ -60,9 +94,10 @@ export function AnnotatedText({
         const person = ann.kind === 'person' || ann.kind === 'organization'
         const classes = [
           styles.trigger,
-          person ? styles.triggerPerson : '',
+          person ? styles.triggerPerson : styles.triggerTerm,
           ann.learning_only ? styles.triggerLearning : '',
           ann.uncertain ? styles.triggerUncertain : '',
+          isOpen ? styles.triggerOpen : '',
         ]
           .filter(Boolean)
           .join(' ')
@@ -78,6 +113,8 @@ export function AnnotatedText({
             data-testid={`ann-${ann.id}`}
             data-kind={ann.kind}
             onClick={(event) => toggleCard(ann, event.currentTarget)}
+            onPointerEnter={(event) => onPointerEnter(ann, event.currentTarget, event.pointerType)}
+            onPointerLeave={() => onPointerLeave(ann)}
           >
             {pinyinText ? (
               <ruby>
@@ -96,6 +133,10 @@ export function AnnotatedText({
           triggerEl={triggerEl}
           articleId={articleId}
           onClose={() => setOpen(null)}
+          hoverClosable={canHover && source === 'hover'}
+          takeFocus={source !== 'hover'}
+          onPointerEnterCard={cancelClose}
+          onPointerLeaveCard={() => scheduleClose(open.id)}
         />
       )}
     </span>

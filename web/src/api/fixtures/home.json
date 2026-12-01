@@ -43,7 +43,7 @@
         "confirmation": "corroborated by 7 monitored sources",
         "title_en": "Sample chip cluster publishes an inference reference stack",
         "title_zh": "示例芯片集群发布推理参考栈",
-        "synthesis": "Fixture synthesis: several sample sources describe the same reference stack.",
+        "synthesis": "Fixture synthesis (sample text, not reporting): several sample sources describe the same reference stack, two of them link the repository itself, and one questions the benchmark setup.",
         "independent_sources": 7,
         "total_mentions": 23,
         "first_seen_at": "2026-11-26T09:00:00Z",
@@ -60,6 +60,12 @@
             "title_en": "Community notes on the reference stack (sample)",
             "source": "示例社区",
             "published_at": "2026-11-28T06:15:00Z"
+          },
+          {
+            "id": "sample-1001",
+            "title_en": "Sample study: why a sparse attention rewrite cuts serving costs",
+            "source": "Example Lab Blog",
+            "published_at": "2026-11-28T17:45:00Z"
           }
         ]
       },
