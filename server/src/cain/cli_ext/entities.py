@@ -1,8 +1,11 @@
-"""`cain entities backfill`: give recently published articles name underlines and short intros (D-030, D-031).
+"""`cain entities backfill` / `cain entities photos` — name underlines, intros and Commons photos (D-030..D-033).
 
-Re-runs annotate for each article's current revision (a fresh idempotency key, so it runs once per backfill tag);
-annotate then enqueues profile_entities and a republish. Costs one annotate call per article plus one
+``backfill`` re-runs annotate for each article's current revision (a fresh idempotency key, so it runs once per
+backfill tag); annotate then enqueues profile_entities and a republish. Costs one annotate call per article plus one
 entity_profile call per name that has a Wikipedia page.
+
+``photos --missing`` walks the people we have sourced from Wikipedia but hold no picture of, and stores a
+photo for each one whose Commons file page states a reusable licence (D-033). No model calls; network reads only.
 """
 import json
 
@@ -47,5 +50,29 @@ def backfill(days: int = typer.Option(..., min=1), tag: str = typer.Option("d030
                else f"Enqueued {count} annotate jobs for {len(rows)} articles.")
 
 
+def photos(entity_id: str = typer.Argument(None, help="One person; leave empty with --missing"),
+           missing: bool = typer.Option(False, help="Every eligible person we have no photo for yet"),
+           limit: int = typer.Option(20, min=1, max=500, help="How many to try with --missing"),
+           as_json: bool = typer.Option(False, "--json")) -> None:
+    """D-033: look for a reusable Commons photo for a person, or for everyone missing one."""
+    from cain.entities import photos as photo_fetch
+
+    if not missing and not entity_id:
+        raise typer.BadParameter("give an entity id, or --missing to walk the people without a photo")
+    ids = [entity_id] if entity_id else photo_fetch.missing_ids(limit)
+    results = [photo_fetch.fetch_photo(eid) for eid in ids]
+    stored = [r for r in results if r.get("decision") == "stored"]
+    if as_json:
+        typer.echo(json.dumps({"tried": len(results), "stored": len(stored), "results": results},
+                              ensure_ascii=False, default=str))
+        return
+    for result in results:
+        extra = f" ({result.get('license')})" if result.get("license") else \
+            f" [{result.get('decision')}]" if result.get("decision") != "stored" else ""
+        typer.echo(f"{result['entity_id']}: {result['decision']}{extra}")
+    typer.echo(f"Stored {len(stored)} of {len(results)} looked up.")
+
+
 def register(app: typer.Typer) -> None:
     _entities_app.command("backfill")(backfill)
+    _entities_app.command("photos")(photos)

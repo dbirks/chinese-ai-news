@@ -1,15 +1,20 @@
-"""Who is this? Short sourced intros for names in an article (D-030, revised by D-031).
+"""Who is this? Short sourced intros for names in an article (D-030, revised by D-031, authors by D-033).
 
-For each person, organization, podcast or product the summary named (up to ``[entities] max_per_article``):
+For each person, organization, podcast or product the summary named -- the bylined author first, since
+D-033 wants an intro under every byline (up to ``[entities] max_per_article`` in total):
 
 1. Names on ``[entities] well_known`` are marked well-known: never looked up, never underlined.
 2. Otherwise we gather sources — the Wikipedia lead paragraph when a page exists (robots-allowed ``/wiki/`` pages)
    and the top results of a web search (the app's private SearXNG) for the name, and for the name plus what the
    article says about it — and the ``entity_profile`` model judges, in the article's context, whether the sources
    are about the same entity (two different people can share a name), whether US readers already know it
-   ("household" → no underline), and writes a 1–3 sentence intro citing the sources it used.
+   ("household" → no underline), and writes a 1–3 sentence intro citing the sources it used. For a ``author``
+   mention the context also says this person *wrote* the article for which source, so a namesake journalist or a
+   researcher with the same name does not attach (D-033: never attach an intro to a byline by name alone).
 3. A "yes" attaches the intro to an auto entity identified by its primary source URL, and underlines the name in
-   the Chinese text and the English translation if annotate had not already. Then the article is republished.
+   the Chinese text and the English translation if annotate had not already. A person whose intro came from a
+   Wikipedia page also gets a Commons photo when one is reusable (``cain.entities.photos``, D-033). Then the
+   article is republished.
 """
 from __future__ import annotations
 
@@ -22,7 +27,7 @@ from psycopg.types.json import Jsonb
 
 from cain import db, ids
 from cain.config import pipeline_config
-from cain.entities import websearch, wikipedia
+from cain.entities import photos, websearch, wikipedia
 from cain.glossary import annotator
 from cain.jobs import queue
 from cain.jobs.runner import PermanentError, register
@@ -35,7 +40,8 @@ from cain.publish import gate
 logger = logging.getLogger(__name__)
 
 PROFILE_KINDS = ("person", "organization", "model", "project")
-_ROLE_ORDER = {"quoted": 0, "subject": 1, "interviewer": 2, "author": 3, "mentioned": 4}
+# D-033: the byline is profiled before anybody the article only quotes, so an author intro survives the cap.
+_ROLE_ORDER = {"author": 0, "quoted": 1, "subject": 2, "interviewer": 3, "mentioned": 4}
 
 
 def _cfg() -> dict[str, Any]:
@@ -50,9 +56,10 @@ def is_well_known(*names: str | None) -> bool:
 def _mentions(revision_id: str, limit: int) -> list[dict[str, Any]]:
     with db.conn() as c:
         rows = c.execute("""
-            SELECT ae.id, ae.surface, ae.name_en, ae.role, ae.context_note, k.kind
+            SELECT ae.id, ae.surface, ae.name_en, ae.role, ae.context_note,
+                   COALESCE(k.kind, CASE WHEN ae.role = 'author' THEN 'person' END) AS kind
             FROM article_entities ae
-            JOIN LATERAL (SELECT kind FROM (
+            LEFT JOIN LATERAL (SELECT kind FROM (
                 SELECT item->>'kind' AS kind, 0 AS priority
                 FROM summary_versions sv, jsonb_array_elements(COALESCE(sv.data->'entities', '[]'::jsonb)) item
                 WHERE sv.revision_id = ae.revision_id AND item->>'surface' = ae.surface
@@ -60,8 +67,9 @@ def _mentions(revision_id: str, limit: int) -> list[dict[str, Any]]:
                 SELECT kind, 1 AS priority FROM annotation_occurrences
                 WHERE revision_id = ae.revision_id AND surface IN (ae.surface, ae.name_en) AND valid
                 ) candidates WHERE kind = ANY(%s) ORDER BY priority LIMIT 1) k ON true
-            WHERE ae.revision_id = %s AND ae.entity_id IS NULL AND NOT ae.well_known AND ae.role <> 'author'
-        """, (list(PROFILE_KINDS), revision_id)).fetchall()
+            WHERE ae.revision_id = %s AND ae.entity_id IS NULL AND NOT ae.well_known
+              AND COALESCE(k.kind, CASE WHEN ae.role = 'author' THEN 'person' END) = ANY(%s)
+        """, (list(PROFILE_KINDS), revision_id, list(PROFILE_KINDS))).fetchall()
     mentions = [dict(r) for r in rows]
     # Listed household names are marked on every mention (cheap, no lookup), before the per-article cap.
     listed = [m for m in mentions if is_well_known(m["surface"], m.get("name_en"))]
@@ -69,7 +77,7 @@ def _mentions(revision_id: str, limit: int) -> list[dict[str, Any]]:
         with db.conn() as c:
             c.execute("UPDATE article_entities SET well_known = true WHERE id = ANY(%s)", ([m["id"] for m in listed],))
     rest = [m for m in mentions if m not in listed]
-    rest.sort(key=lambda m: (m["kind"] != "person", _ROLE_ORDER.get(m["role"], 9), m["id"]))
+    rest.sort(key=lambda m: (m["role"] != "author", m["kind"] != "person", _ROLE_ORDER.get(m["role"], 9), m["id"]))
     return listed + rest[:limit]
 
 
@@ -145,9 +153,11 @@ def handle(job: queue.Job) -> dict:
     if not article_id or not revision_id:
         raise PermanentError("profile_entities needs article_id and revision_id")
     with db.conn() as c:
-        art = c.execute("SELECT original_title FROM articles WHERE id = %s", (article_id,)).fetchone()
+        art = c.execute("SELECT a.original_title, s.name AS source_name FROM articles a "
+                        "JOIN sources s ON s.id = a.source_id WHERE a.id = %s", (article_id,)).fetchone()
     title = (art or {}).get("original_title") or ""
-    attached = well_known = 0
+    source_name = (art or {}).get("source_name") or ""
+    attached = well_known = photos_fetched = 0
     for mention in _mentions(str(revision_id), int(_cfg().get("max_per_article", 8))):
         if is_well_known(mention["surface"], mention.get("name_en")):
             well_known += 1  # already marked in _mentions
@@ -158,6 +168,11 @@ def handle(job: queue.Job) -> dict:
         prompt = load("entity_profile")
         about = {k: mention.get(k) for k in ("surface", "name_en", "kind", "role", "context_note")}
         about["article_title"] = title
+        if mention["role"] == "author":
+            # D-033: the byline is the writer, not a person the article quotes — said out loud, because the
+            # name alone would just as happily find a namesake.
+            about["relationship"] = (f"this person WROTE this article for {source_name}"
+                                     if source_name else "this person WROTE this article")
         user = render(prompt, mention=wrap_untrusted(str(article_id), json.dumps(about, ensure_ascii=False)),
                       sources=wrap_untrusted(str(article_id), _sources_block(page, results)))
         run_id, output, result = run_model(
@@ -207,10 +222,20 @@ def handle(job: queue.Job) -> dict:
                       (entity_id, revision_id, spellings))
         _underline(str(revision_id), str(article_id), mention, entity_id, name_en)
         attached += 1
+        if kind == "person" and background["source_lang"] in ("zh", "en"):
+            # D-033: a person we just sourced from Wikipedia may have a reusable Commons photo. Best effort:
+            # a refused licence, a robots change or a dead image host must never fail or delay this job.
+            try:
+                photo = photos.fetch_photo(entity_id)
+            except Exception as exc:  # noqa: BLE001 - photos is an extra, not a requirement of this job
+                logger.warning("photo fetch failed", extra={"entity_id": entity_id, "error": str(exc)})
+            else:
+                photos_fetched += photo.get("decision") == "stored"
     if attached or well_known:
         tag = payload.get("republish_tag") or "profile_entities"
         queue.enqueue("publish", {"article_id": article_id},
                       key=f"publish:{article_id}:{revision_id}:{tag}", priority=60)
     logger.info("entities profiled", extra={"article_id": article_id, "attached": attached,
-                                            "well_known": well_known, "model": router.model_id_for("entity_profile")})
-    return {"attached": attached, "well_known": well_known}
+                                            "well_known": well_known, "photos": photos_fetched,
+                                            "model": router.model_id_for("entity_profile")})
+    return {"attached": attached, "well_known": well_known, "photos": photos_fetched}
