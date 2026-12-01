@@ -84,7 +84,7 @@ Throughput guard: an article whose stored text exceeds `[publication].max_chars`
 `skipped` / `too_long` *before* translation, so one huge post cannot hold a shared model slot for hundreds of chunks.
 Raising the number is a real trade — 0 disables the guard and lets long articles queue hundreds of chunks.
 
-The accepted consequence of ADR 0005 is low throughput: `[stages].enrich_per_source_daily` (8) × enabled sources is the
+The accepted consequence of ADR 0005 is low throughput: `[stages].enrich_per_source_daily` (20; 8 until 2026-12-01, when it held back ~150 stories a week from busy outlets) × enabled sources is the
 daily ceiling of stories that can even *start* this route, and the queue drains later-stage jobs first
 (`[stage_priority]`), so started articles finish before new ones begin.
 

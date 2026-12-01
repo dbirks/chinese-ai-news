@@ -75,7 +75,7 @@ trend_synthesis = true
 # Only enrich items whose cheap screening score is at least this (0..1).
 enrich_min_screen = 0.35
 # Max articles enriched per source per day (editorial cap).
-enrich_per_source_daily = 8
+enrich_per_source_daily = 20  # was 8: busy outlets (Huxiu ~25/day) lost most of their stories to the cap
 
 [review]
 # VER-04: block on critical/major; allow minor with caveat?
