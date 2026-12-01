@@ -256,22 +256,21 @@ describe('/voices', () => {
 })
 
 describe('/sources', () => {
-  it('shows the sampling caveat and rights wording in words', async () => {
+  it('shows the sampling note, rights chips and methodology from the source list', async () => {
     api.getSources.mockResolvedValue(sources)
     renderAt('/sources', '/sources', <SourcesPage />)
     const table = await screen.findByTestId('sources-table')
-    expect(screen.getByTestId('sources-caveat').textContent).toContain(
+    expect(screen.getByTestId('sources-note').textContent).toContain(
       'They are not a representative sample of Chinese-language opinion; mainland sources operate under censorship and other constraints.',
     )
-    expect(within(table).getByTestId('source-row-example-lab-blog').textContent).toContain('summaries and links')
-    expect(within(table).getByTestId('source-row-demo-community').textContent).toContain('links only')
-    expect(within(table).getByTestId('source-row-prototype-weekly').textContent).toContain('full translations')
-    expect(within(table).getByTestId('source-row-sample-engineer-notes').textContent).toContain('unknown') // region null
+    // rights_mode → the D-033 chip label
+    expect(within(table).getByTestId('source-row-example-lab-blog').textContent).toContain('Summary')
+    expect(within(table).getByTestId('source-row-demo-community').textContent).toContain('Not published')
+    expect(within(table).getByTestId('source-row-prototype-weekly').textContent).toContain('Full translation')
     expect(within(table).getByTestId('source-status-demo-community').textContent).toContain('Having trouble')
     // methodology rendered as plain text: heading from '## ' line, no raw markdown
     expect(screen.getByTestId('methodology').textContent).toContain('How we choose sources')
     expect(screen.getByTestId('methodology').textContent).not.toContain('##')
-    expect(within(table).getByTestId('source-home-demo-community')).toBeTruthy()
   })
 })
 

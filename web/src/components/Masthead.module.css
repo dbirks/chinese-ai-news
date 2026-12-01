@@ -1,9 +1,10 @@
-/* Masthead bar (D-032 handoff §1). Rendered full-bleed by Layout, so the dark bar spans the window and the
-   content inside .bar is centred on the 1280px paper column. z-index keeps the search dropdown above page content;
-   no overflow:hidden here or the dropdown would be clipped. */
+/* Masthead bar (D-032 §1, D-033 §1). Rendered full-bleed by Layout, so the dark bar spans the window and the
+   content inside .bar is centred on the 1280px paper column. It is sticky at the top (prototype 22) with z-index:50
+   so the search dropdown (in-flow) sits above page content; no overflow:hidden here or the dropdown would be clipped. */
 .masthead {
-  position: relative;
-  z-index: 30;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   background: var(--bar);
 }
 

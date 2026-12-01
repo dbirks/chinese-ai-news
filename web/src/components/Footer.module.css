@@ -1,41 +1,105 @@
+/* Site footer (D-033 §2): dark full-bleed bar (Layout renders it as a sibling of the paper shell), inner content
+   centred on the 1280px column. Prototype line 260 (desktop) / 161 (phone). Tokens only. */
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s4) var(--s6);
-  padding: var(--s5) var(--gutter);
-  border-top: 1px solid var(--rule-strong);
+  background: var(--bar);
+  color: var(--on-bar-muted);
 }
 
+.inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 28px 40px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+}
+
+.brand {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--on-bar);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.links a {
+  color: var(--on-bar-muted);
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--on-bar-2);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* The honest note sits on the right, mono, small. */
 .notes {
-  flex: 1 1 320px;
-  min-width: 0;
+  text-align: right;
 }
 
 .note {
   margin: 0;
-  max-width: 62ch;
-  font-family: var(--font-sans);
-  font-size: 13px;
+  max-width: 60ch;
+  margin-left: auto;
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 12px;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--on-bar-faint);
 }
 
-.links {
-  margin: var(--s2) 0 0;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
+.note + .note {
+  margin-top: 4px;
 }
 
-.links a {
-  color: var(--ink-2);
+.note a {
+  color: var(--on-bar-muted);
 }
 
+.note a:hover {
+  color: var(--on-bar-2);
+}
+
+/* Phone (≤699px): column — wordmark, then the Sources/About row, then the note (prototype line 161). */
 @media (max-width: 699px) {
-  .footer {
-    align-items: stretch;
-    gap: var(--s3);
+  .inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 20px 16px 28px;
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  .links {
+    gap: 20px;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .notes,
+  .note {
+    text-align: left;
+  }
+
+  .note {
+    margin-left: 0;
+    max-width: none;
   }
 }

@@ -21,7 +21,7 @@
       "id": "sample-engineer-notes",
       "name": "Sample Engineer Notes",
       "name_zh": null,
-      "source_type": "blog",
+      "source_type": "research_blog",
       "homepage": "https://example.org/notes",
       "topics": [
         "licensing",
@@ -53,7 +53,7 @@
       "id": "prototype-weekly",
       "name": "Prototype Weekly",
       "name_zh": "原型周刊",
-      "source_type": "news",
+      "source_type": "trade_press",
       "homepage": "https://example.org/weekly",
       "topics": [
         "industry",

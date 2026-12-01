@@ -1,80 +1,112 @@
-// Masthead structure only (D-032 §1): six tabs, active tab, no word of the day, section stripe.
-// Pixel checks are done with screenshots, not here.
+// Masthead structure (D-033 §1): exactly five tabs and the active-tab rules. Pixel checks are screenshots, not here.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { Layout } from './Layout'
 
-// InlineSearch queries through api/feeds; stub it so no test ever reaches the network.
+// InlineSearch queries through api/feeds; keep the pure exports, stub the network call.
 const search = vi.hoisted(() => vi.fn())
-vi.mock('../api/feeds', () => ({ search }))
+vi.mock('../api/feeds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/feeds')>()),
+  search,
+}))
 
-const LABELS = ['Top', 'Latest', 'Voices', 'Trending', 'Glossary', 'Saved']
+const LABELS = ['Top', 'Latest', 'Voices', 'Glossary', 'Saved']
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
 })
 
-function renderMasthead(path = '/latest') {
+function renderMasthead(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<p>home</p>} />
+          <Route path="top" element={<p>top</p>} />
           <Route path="latest" element={<p>latest</p>} />
           <Route path="voices" element={<p>voices</p>} />
+          <Route path="a/:id" element={<p>article</p>} />
           <Route path="trending" element={<p>trending</p>} />
           <Route path="glossary" element={<p>glossary</p>} />
+          <Route path="glossary/:id" element={<p>entry</p>} />
           <Route path="saved" element={<p>saved</p>} />
+          <Route path="sources" element={<p>sources</p>} />
+          <Route path="people/:id" element={<p>people</p>} />
+          <Route path="search" element={<p>search</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
   )
 }
 
-describe('masthead', () => {
-  it('renders the six main tabs with their labels', () => {
-    renderMasthead()
-    const nav = screen.getByTestId('nav')
-    for (const label of LABELS) {
-      expect(withinNav(nav, label)).toBeTruthy()
-    }
-    expect(nav.querySelectorAll('a')).toHaveLength(6)
-    expect(screen.getByRole('link', { name: 'Chinese AI News' })).toBeTruthy()
-  })
+function navLinks(): HTMLAnchorElement[] {
+  return Array.from(screen.getByTestId('nav').querySelectorAll('a'))
+}
 
-  it('marks the current route active (class + aria-current) and nothing else', () => {
-    renderMasthead('/latest')
-    const nav = screen.getByTestId('nav')
-    const active = screen.getAllByRole('link', { name: 'Latest' }).find((l) => nav.contains(l))!
-    expect(active.getAttribute('aria-current')).toBe('page')
-    expect(active.className).toBeTruthy()
-    expect(active.className).not.toContain('undefined')
-    for (const label of LABELS.filter((l) => l !== 'Latest')) {
-      const link = withinNav(nav, label)
-      expect(link.className).toBe('')
-      expect(link.getAttribute('aria-current')).toBeNull()
-    }
-  })
+function activeLabel(): string | null {
+  const link = navLinks().find((a) => a.getAttribute('aria-current') === 'page')
+  return link ? (link.textContent ?? null) : null
+}
 
-  it('drops the word of the day from the header', () => {
-    renderMasthead()
-    const header = screen.getByTestId('masthead')
-    expect(header.textContent).not.toMatch(/word of the day/i)
-    expect(header.querySelector('[data-testid="word-of-day"]')).toBeNull()
-    expect(header.querySelectorAll('[data-testid^="word-of-day"]')).toHaveLength(0)
-  })
-
-  it('renders the 3px section stripe as a header child', () => {
-    renderMasthead()
-    const stripe = screen.getByTestId('masthead-stripe')
-    expect(stripe.parentElement).toBe(screen.getByTestId('masthead'))
-  })
-})
-
-function withinNav(nav: HTMLElement, label: string): HTMLAnchorElement {
-  const link = Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === label)
+function linkFor(label: string): HTMLAnchorElement {
+  const link = navLinks().find((a) => a.textContent === label)
   if (!link) throw new Error(`nav link "${label}" not found`)
   return link
 }
+
+describe('masthead', () => {
+  it('renders exactly the five main tabs, in order, with no Trending tab', () => {
+    renderMasthead('/latest')
+    expect(navLinks().map((a) => a.textContent)).toEqual(LABELS)
+    expect(within(screen.getByTestId('masthead')).getByRole('link', { name: 'Chinese AI News' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Trending' })).toBeNull()
+  })
+
+  it('marks Top active on the home page and on /top', () => {
+    renderMasthead('/')
+    expect(activeLabel()).toBe('Top')
+    expect(linkFor('Top').className).toBeTruthy()
+    cleanup()
+    renderMasthead('/top')
+    expect(activeLabel()).toBe('Top')
+  })
+
+  it('marks Glossary active on the index and on an entry (/glossary/:id)', () => {
+    renderMasthead('/glossary')
+    expect(activeLabel()).toBe('Glossary')
+    cleanup()
+    renderMasthead('/glossary/neijuan')
+    expect(activeLabel()).toBe('Glossary')
+  })
+
+  it.each([
+    ['/latest', 'Latest'],
+    ['/voices', 'Voices'],
+    ['/saved', 'Saved'],
+  ] as const)('marks only %s active as %s', (path, label) => {
+    renderMasthead(path)
+    expect(activeLabel()).toBe(label)
+    expect(linkFor(label).className).toBeTruthy()
+    for (const other of LABELS.filter((l) => l !== label)) {
+      expect(linkFor(other).className).toBe('')
+      expect(linkFor(other).getAttribute('aria-current')).toBeNull()
+    }
+  })
+
+  it.each(['/a/chatgpt-openai', '/people/p1', '/sources', '/search', '/trending'])(
+    'leaves no tab active on %s',
+    (path) => {
+      renderMasthead(path)
+      expect(activeLabel()).toBeNull()
+    },
+  )
+
+  it('still shows the 3px section stripe as a header child and no word of the day', () => {
+    renderMasthead('/')
+    const header = screen.getByTestId('masthead')
+    expect(screen.getByTestId('masthead-stripe').parentElement).toBe(header)
+    expect(header.querySelector('[data-testid^="word-of-day"]')).toBeNull()
+  })
+})

@@ -1,36 +1,50 @@
-import { Link, NavLink } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { InlineSearch } from './search/InlineSearch'
 import styles from './Masthead.module.css'
 
-const NAV = [
-  { label: 'Top', to: '/' },
-  { label: 'Latest', to: '/latest' },
-  { label: 'Voices', to: '/voices' },
-  { label: 'Trending', to: '/trending' },
-  { label: 'Glossary', to: '/glossary' },
-  { label: 'Saved', to: '/saved' },
-]
+type NavItem = { label: string; to: string; match: (path: string) => boolean }
 
 /**
- * Site masthead (D-032 handoff §1): dark full-bleed bar with title, main nav and inline search, plus the 3px
- * section stripe underneath. The word of the day no longer lives here (it is a home-page box now).
+ * Main nav (D-033 §1): exactly five tabs. "Top" covers the home landing and the ranked /top page, "Glossary"
+ * covers the index and every entry; nothing is active on article / people / sources / search / trending.
+ */
+const NAV: NavItem[] = [
+  { label: 'Top', to: '/', match: (p) => p === '/' || p === '/top' },
+  { label: 'Latest', to: '/latest', match: (p) => p === '/latest' },
+  { label: 'Voices', to: '/voices', match: (p) => p === '/voices' },
+  { label: 'Glossary', to: '/glossary', match: (p) => p === '/glossary' || p.startsWith('/glossary/') },
+  { label: 'Saved', to: '/saved', match: (p) => p === '/saved' },
+]
+
+/** Normalise the current path: drop a trailing slash (except root) so /latest/ matches /latest. */
+function currentPath(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
+}
+
+/**
+ * Site masthead (D-032 bar, D-033 five-tab nav): dark full-bleed sticky bar with title, main nav and inline
+ * search, plus the 3px section stripe underneath. The word of the day lives on the home page, not here.
  */
 export function Masthead() {
+  const path = currentPath(useLocation().pathname)
   return (
     <header className={styles.masthead} data-testid="masthead">
       <div className={styles.bar}>
         <Link to="/" className={styles.title}>Chinese AI News</Link>
         <nav aria-label="Main" className={styles.nav} data-testid="nav">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end
-              className={({ isActive }) => (isActive ? styles.active : '')}
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {NAV.map((item) => {
+            const active = item.match(path)
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={active ? styles.active : ''}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
         </nav>
         <span className={styles.spacer} aria-hidden="true" />
         <div className={styles.searchSlot}>

@@ -1,11 +1,11 @@
-/* Paper column under the full-bleed masthead. The masthead is not inside this box (Layout renders it as a
-   sibling), so the dark bar can span the window while page content stays on the 1280px column. */
+/* Paper column between the full-bleed masthead and the full-bleed footer. Neither bar is inside this box (Layout
+   renders both as siblings), so the dark bars span the window while page content stays on the 1280px column. */
 .shell {
   position: relative;
   max-width: var(--maxw);
   margin: 0 auto;
-  /* The masthead is a sibling now, so subtract its real height (bar + stripe; two rows under 1100px) to keep the
-     frame exactly one viewport tall on short pages instead of always overflowing. */
+  /* The masthead and footer are siblings now; subtract the masthead's real height (bar + stripe; two rows under
+     1100px) so the paper column is at least one viewport tall on short pages and the dark footer sits at its end. */
   --masthead-h: calc(var(--bar-h) + 3px);
   min-height: calc(100vh - var(--masthead-h));
   background: var(--paper);
