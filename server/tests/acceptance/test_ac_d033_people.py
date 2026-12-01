@@ -414,3 +414,23 @@ def test_the_photos_command_walks_the_people_without_one(people):
 ])
 def test_only_the_four_reusable_licences_pass(stated, expected):
     assert photos.license_ok(stated) == expected
+
+
+def test_current_commons_markup_parses():
+    """Commons (late 2026) previews from thumb.wikimedia.org with tracking queries, entity-encodes the licence
+    template's class names, and puts the author's name in the cell beside the "Author" label."""
+    name = "Sample_Person_2026_(cropped).jpg"
+    enc = "Sample_Person_2026_%28cropped%29.jpg"
+    html = (
+        '<div id="file"><a href="#"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/'
+        f'{enc}/500px-{enc}?utm_source=commons.wikimedia.org&amp;utm_content=thumbnail"></a></div>'
+        '<table><tr><td id="fileinfotpl_aut" class="fileinfo-paramfield">Author</td>'
+        '<td>Example Office (sample)</td></tr></table>'
+        '<span class="licensetpl&#95;short" style="display:none;">CC BY 4.0 </span>'
+        '<span class="licensetpl&#95;long" style="display:none;">Creative Commons Attribution 4.0 </span>'
+    )
+    page = photos.parse_commons_page(html, file_name=name, page_url=f"https://commons.wikimedia.org/wiki/File:{name}")
+    assert page is not None
+    assert page.license == "CC BY 4.0"
+    assert page.credit == "Example Office (sample)"
+    assert page.thumb_url == (f"https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/{enc}/400px-{enc}")

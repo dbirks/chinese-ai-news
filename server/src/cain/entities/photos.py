@@ -38,6 +38,8 @@ MAX_CREDIT = 200
 MAX_HTML_BYTES = 3_000_000
 ALLOWED_IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
 ALLOWED_IMAGE_HOST = "upload.wikimedia.org"
+# Commons file pages now render previews from thumb.wikimedia.org; the same file is on upload.wikimedia.org.
+ALLOWED_IMAGE_HOSTS = (ALLOWED_IMAGE_HOST, "thumb.wikimedia.org")
 
 _REJECTED_LICENSE = re.compile(r"\b(nc|nd|no[- ]deriv|non[- ]?commercial|fair[- ]?use|"
                                r"all rights reserved|restricted|unfree)\b", re.IGNORECASE)
@@ -246,20 +248,40 @@ def _licences_and_credit(tree: LexborHTMLParser, html: str) -> tuple[list[str], 
         found.extend(m.group(1) for m in _SECTION_LICENSE.finditer(_licensing_section(html)))
     credit = ""
     for node in tree.css(".licensetpl_attr, #fileinfotpl_aut, .fileinfotpl_aut, .fileinfotpl_author"):
+        # The information template's "Author" cell is a label; the name is in the cell beside it.
+        if (node.attributes.get("id") or "") == "fileinfotpl_aut" and node.next is not None:
+            value = node.next
+            while value is not None and value.tag not in ("td", "th"):
+                value = value.next
+            node = value or node
         credit = re.sub(r"\s+", " ", node.text(deep=True)).strip()
-        if credit:
+        if credit and credit.lower() != "author":
             break
+        credit = ""
     return found, credit
 
 
 def _resize(src: str) -> str | None:
-    """A Commons thumbnail URL at ≤ ``MAX_SIDE`` px wide (never upscaled)."""
-    head, sep, last = src.rpartition("/")
-    m = re.match(r"(?:(\d+)px[-_])?(?P<name>[^/]+)$", last, re.IGNORECASE)
-    if not m:
-        return None
-    width = min(int(m.group(1) or MAX_SIDE), MAX_SIDE)
-    return f"{head}{sep}{width}px-{m.group('name')}"
+    """The canonical ≤ ``MAX_SIDE`` px thumbnail URL on upload.wikimedia.org for a Commons image URL.
+
+    Accepts a thumb URL (``…/thumb/a/af/Name.jpg/500px-Name.jpg``, on either Wikimedia image host) or an original
+    (``…/commons/a/af/Name.jpg``); tracking query strings are dropped. Never asks for more than the shown width.
+    """
+    parts = urlsplit(src)
+    path = parts.path
+    m = re.match(r"^(?P<root>(?:/[^/]+)*?/wikipedia/[^/]+)/thumb/(?P<hash>[0-9a-f]/[0-9a-f]{2})/(?P<name>[^/]+)/"
+                 r"(?:(?P<w>\d+)px-)[^/]+$", path)
+    if m:
+        width = min(int(m.group("w")), MAX_SIDE)
+    else:
+        m = re.match(r"^(?P<root>(?:/[^/]+)*?/wikipedia/[^/]+)/(?P<hash>[0-9a-f]/[0-9a-f]{2})/(?P<name>[^/]+)$", path)
+        if not m:
+            return None
+        width = MAX_SIDE
+    name = m.group("name")
+    # The preview host serves the same files as the upload host; any other host (a test server) is kept.
+    host = ALLOWED_IMAGE_HOST if parts.netloc == "thumb.wikimedia.org" else parts.netloc
+    return f"{parts.scheme or 'https'}://{host}{m.group('root')}/thumb/{m.group('hash')}/{name}/{width}px-{name}"
 
 
 def _thumb_url(tree: LexborHTMLParser, file_name: str, page_url: str) -> str | None:
@@ -275,7 +297,7 @@ def _thumb_url(tree: LexborHTMLParser, file_name: str, page_url: str) -> str | N
             continue
         url = urljoin(page_url, f"https:{src}" if src.startswith("//") else src)
         parts = urlsplit(url)
-        if parts.netloc != ALLOWED_IMAGE_HOST and not settings().fetch_allow_private:
+        if parts.netloc not in ALLOWED_IMAGE_HOSTS and not settings().fetch_allow_private:
             continue
         path = _key(unquote(parts.path))
         if _ICON.search(path) or not _PHOTO_EXT.search(path) or _key(file_name) not in path:
