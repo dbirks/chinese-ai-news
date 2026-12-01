@@ -133,7 +133,7 @@ test('"How this was made" names the models in friendly words and hides the audit
 
   // PROV-02/03 as the owner specified: friendly names only, and both roles are on screen.
   await expect(made).toContainText('Qwen 3.8 Flash Next')
-  await expect(made).toContainText('Inkling 2 Mini')
+  await expect(made).toContainText('Qwen 3.8 27B') // D-035: the 27B reviews
   await expect(made.getByTestId('how-made-translated')).toContainText(/Translated by .* · checked by/)
   await expect(made.getByTestId('how-made-summary')).toContainText(/Summary by .* · checked by/)
   // A fidelity check is not a fact-check, and the page says so (VER-05).
