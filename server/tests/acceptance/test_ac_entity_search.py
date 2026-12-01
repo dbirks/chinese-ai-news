@@ -144,3 +144,19 @@ def test_listed_names_lose_the_underline_even_past_the_per_article_cap(pipe, cli
                                          {"surface": "Anthropic", "kind": "organization", "role": "mentioned"}])
     assert scalar("SELECT count(*) FROM article_entities WHERE surface = 'Anthropic' AND well_known") == 1
     assert not _cards(doc_for(client, title), "Anthropic")
+
+
+def test_english_underline_uses_the_translations_spelling(pipe, client, fake, search):
+    """The summary and the model may spell a Chinese name differently from the translation ("Shi-Li Lin" vs the
+    text's "Lin Shili"): the intro still reaches the English underline through the pinyin spelling."""
+    search([MATCH])
+    fake.script["EntityProfileOutput"] = [{"same_entity": "yes", "familiarity": "niche", "summary_en": INTRO,
+                                           "source_ids": ["r1"], "name_en": "Shi-Li Lin"}]
+    title = "示例云公司高管林示例谈示例模型"
+    script_summary_entities(fake, title, [{"surface": "林示例", "kind": "person", "name_en": "Shili Lin",
+                                           "role": "quoted"}])
+    full_source(pipe, "src_spell", "spell", title, ["林示例（Lin Shili）表示，这只是虚构的示例文字。"])
+    pipe.drain()
+    en = [a for a in doc_for(client, title)["annotations"] if a["layer"] == "en" and a["surface"] == "Lin Shili"]
+    assert en, "the translation's spelling is underlined"
+    assert en[0]["entity"]["background"]["text_en"] == INTRO

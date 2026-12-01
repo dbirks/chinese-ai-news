@@ -127,11 +127,14 @@ def _underline(revision_id: str, article_id: str, mention: dict[str, Any], entit
         existing = [dict(r) for r in c.execute(
             "SELECT artifact_type, segment_id, start_cp, end_cp FROM annotation_occurrences "
             "WHERE revision_id = %s AND valid", (revision_id,)).fetchall()]
+        # The translation may spell the name differently from the model ("Lin Fali" vs "Fa-Li Lin"): try every
+        # spelling; _reading_names skips any span already underlined.
+        base = {"surface": mention["surface"], "kind": kind, "entity_id": entity_id,
+                "context_note": mention.get("context_note")}
+        spellings = list(dict.fromkeys(x for x in (name_en, mention.get("name_en"),
+                                                   annotate.pinyin_person_name(base)) if x))
         rows = annotate._reading_names(
-            revision_id,
-            [{"surface": mention["surface"], "name_en": name_en, "kind": kind, "entity_id": entity_id,
-              "context_note": mention.get("context_note")}],
-            texts, translation, existing)
+            revision_id, [{**base, "name_en": s} for s in spellings] or [base], texts, translation, existing)
         return annotate._insert_occurrences(c, rows, None)
 
 
