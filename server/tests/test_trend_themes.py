@@ -280,7 +280,7 @@ def test_the_schema_is_lenient_about_format_never_about_evidence():
     assert 0 < len(parsed.themes) <= 6
     assert all(t.title_en.strip() for t in parsed.themes)
     first = parsed.themes[0]
-    assert len(first.synthesis) <= 600 and len(first.title_zh or "") <= 40
+    assert len(first.synthesis) <= 900 and len(first.title_zh or "") <= 40
     assert len(first.article_refs) <= 12
 
 
@@ -472,3 +472,17 @@ def test_admin_recompute_still_answers_through_the_service(clean_db, monkeypatch
 
     data = service.recompute_trends()
     assert data["status"] == "published" and data["items"] >= 1
+
+
+def test_a_long_overview_is_cut_at_a_sentence_end_not_mid_word():
+    """D-035: live overviews ended "…toward self-im"; the repair now keeps whole sentences."""
+    from cain.pipeline.schemas import TrendThemesOutput, _clip_sentences
+
+    first = "Sample Lab and Example Lab both cut inference prices this week. " * 8  # ~520 chars of sentences
+    long = first + "A final sentence that runs well past the limit " + "word " * 120
+    out = TrendThemesOutput.model_validate({"themes": [{"title_en": "Sample theme", "synthesis": long,
+                                                         "article_refs": ["a1"]}]})
+    text = out.themes[0].synthesis
+    assert len(text) <= 900 and text.endswith(".") and not text.endswith("word")
+    assert _clip_sentences("short.", 900) == "short."
+    assert _clip_sentences("no sentence end here " * 10, 50).endswith("…")

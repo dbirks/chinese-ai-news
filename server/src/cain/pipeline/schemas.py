@@ -32,6 +32,21 @@ def _clip(v, n):
     return v[:n] if isinstance(v, str) else v
 
 
+def _clip_sentences(v: str, n: int) -> str:
+    """Shorten prose to at most ``n`` characters at a sentence end, never mid-word (D-035: trend overviews were
+    cut at a fixed length — "toward self-im"). Falls back to the last word boundary with an ellipsis."""
+    v = v.strip()
+    if len(v) <= n:
+        return v
+    head = v[:n]
+    end = max(head.rfind(mark) for mark in (". ", "! ", "? ", "。", "！", "？"))
+    if end >= n // 2:
+        return head[: end + 1].rstrip()
+    if head.endswith((".", "!", "?", "。")):
+        return head
+    return head[: head.rfind(" ")].rstrip(" ,;:") + "…" if " " in head else head[: n - 1] + "…"
+
+
 def _repair_summary(d: dict) -> dict:
     """Clamp lengths, map unknown enum values to safe defaults, drop unusable items.
 
@@ -202,7 +217,7 @@ class TrendTheme(BaseModel):
     title_zh: str | None = Field(default=None, max_length=40)
     # An empty overview is kept (title + articles only), never a validation failure that would cost
     # the whole pass its themes; the prompt asks for 2–3 sentences.
-    synthesis: str = Field(default="", max_length=600)
+    synthesis: str = Field(default="", max_length=900)
     article_refs: list[str] = Field(default_factory=list, max_length=12)
 
 
@@ -227,7 +242,7 @@ class TrendThemesOutput(BaseModel):
                 continue
             theme = dict(theme)
             theme["title_en"] = _clip(str(theme["title_en"]).strip(), 120)
-            theme["synthesis"] = _clip(str(theme.get("synthesis") or ""), 600)
+            theme["synthesis"] = _clip_sentences(str(theme.get("synthesis") or ""), 900)
             if theme.get("title_zh") is not None:
                 theme["title_zh"] = _clip(str(theme["title_zh"]), 40) or None
             theme["article_refs"] = [str(r) for r in (theme.get("article_refs") or [])][:12]

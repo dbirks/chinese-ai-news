@@ -36,7 +36,7 @@ from cain import db, ids, log
 from cain.config import pipeline_config
 from cain.jobs.runner import BudgetPaused
 from cain.pipeline.runs import run_model
-from cain.pipeline.schemas import TrendThemesOutput
+from cain.pipeline.schemas import TrendThemesOutput, _clip_sentences
 from cain.prompts import Prompt, render, wrap_untrusted
 from cain.prompts import load as load_prompt
 from cain.trends import cluster as clustering
@@ -290,7 +290,7 @@ def validate(data: TrendThemesOutput, rows: list[dict[str, Any]], *,
                                                      "reason": "title_repeats_an_article"})
             continue
         theme = Theme(title_en=raw.title_en.strip()[:120], title_zh=raw.title_zh,
-                      synthesis=raw.synthesis.strip()[:600], articles=members)
+                      synthesis=_clip_sentences(raw.synthesis, 900), articles=members)
         ids_now = set(theme.article_ids)
         if any(ids_now <= set(earlier.article_ids) for earlier in kept):
             # not a new theme, just a shorter list of the same articles (D-034)
@@ -370,7 +370,7 @@ def item_rows(themes: list[Theme], run_id: str | None, now: datetime) -> list[di
             "label": theme.label(now),
             "title_en": theme.title_en[:120],
             "title_zh": theme.title_zh,
-            "synthesis": theme.synthesis[:600],
+            "synthesis": _clip_sentences(theme.synthesis, 900),
             "synthesis_run_id": run_id,
             "score": theme.score(),
             # no I/B/M/F/E for a theme: those components belong to the cluster scorer (see module doc)
