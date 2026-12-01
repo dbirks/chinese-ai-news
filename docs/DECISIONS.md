@@ -136,3 +136,12 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - People photos come only from Wikimedia Commons files with a reusable licence (CC0, public domain, CC BY,
   CC BY-SA), are stored and served by us (no third-party request from readers), dithered, and credited with the
   licence and a link to the file page. Otherwise the dithered placeholder shows.
+- Deliberate deviations from the prototype (orchestrator, 2026-12-01):
+  - Latest's form chips are All · News · Opinion · Interview · Research · Engineering blog. The prototype's "Feature"
+    and "Essay" are not forms the pipeline assigns (pipeline/schemas.py `Form`), so those chips would always be empty.
+  - A Voices card whose article has no verified verbatim quote shows the first summary bullet under an "In short"
+    label, without quote marks or the watermark, so a summary is never presented as the author's words.
+  - An auto entity (D-031 intro, not yet editor-approved) gets a People page, marked "Not yet reviewed by an editor".
+  - Photos are fetched at 330px (Wikimedia serves only standard thumbnail widths), stored, and shown dithered.
+  - Tablet (700–1099px) has no reference render; it uses the desktop layouts with two-column grids where the desktop
+    has three or more columns, and the phone masthead's two rows.
