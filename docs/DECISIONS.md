@@ -197,4 +197,6 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   slots: still a different model from the flash author. The owner allowed any david-birks model and same-model review
   (each review is a fresh call that sees only the source and the candidate); flash stays the outage fallback. Readers no longer see a "(self-checked)" label on a same-model review (supersedes
   VER-03's disclosure); `review.independent` is still recorded in the API and admin.
+- Headlines translate the original headline faithfully in its own voice (summarize v5): no "allegedly", "reportedly",
+  "author argues" unless the Chinese has one. 2 of 217 live headlines had added a hedge. Summaries keep attributing.
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.

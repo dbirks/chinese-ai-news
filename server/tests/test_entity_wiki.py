@@ -10,7 +10,7 @@ def test_summary_name_and_prompt():
         "entities": [{"surface": "示例人物", "kind": "person", "name_en": "A" * 90}],
     })
     assert summary.entities[0].name_en == "A" * 80
-    assert load("summarize").version == 4  # D-034 pins summarize.v4 (fewer caveats)
+    assert load("summarize").version == 5  # D-035 pins summarize.v5 (faithful headline, no added hedges)
 
 
 def test_reading_names_avoid_terms_and_match_word_boundaries():
@@ -78,3 +78,11 @@ def test_web_search_drops_engine_redirect_stubs(clean_db, monkeypatch):
     monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, json=body))
     assert [r.url for r in websearch.search("示例 名字")] == ["https://example.test/a"]
     assert [r.url for r in websearch.search("示例 名字")] == ["https://example.test/a"]  # cached
+
+
+def test_summarize_v5_headline_rule_forbids_added_hedges():
+    """D-035: the English headline translates the original; a hedge appears only when the Chinese has one."""
+    system = load("summarize").system
+    assert "translate the ORIGINAL headline faithfully" in system
+    for word in ("allegedly", "reportedly", "author argues"):
+        assert word in system  # named as forbidden unless the original carries it

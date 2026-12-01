@@ -189,7 +189,7 @@ chunk_chars = 3500
 review_chunk_chars = 1800  # smaller than translation chunks: long reviews returned empty content
 
 [prompts]
-summarize = 4
+summarize = 5  # D-035: the headline translates the original faithfully, no added hedges
 entity_profile = 4
 annotate = 2
 trend_synthesis = 2
