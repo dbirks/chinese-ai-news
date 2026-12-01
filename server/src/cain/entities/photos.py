@@ -10,7 +10,7 @@ markup there (``.licensetpl_short``/``.licensetpl_long``, else the "Licensing" s
 
 Only CC0, Public domain, CC BY x.y and CC BY-SA x.y are stored; anything else (NC, ND, GFDL alone,
 "maybe", fair use, no licence we can read) leaves the dithered placeholder on the site. The photo is
-fetched at ≤ 400px wide and stored, so readers never ask Wikimedia a thing (PRIV-01); the licence, the
+fetched at ≤ 330px wide and stored, so readers never ask Wikimedia a thing (PRIV-01); the licence, the
 credit line and a link to the file page travel with the bytes.
 
 Decisions are logged: ``photo_stored``, ``photo_rejected_license``, ``photo_rejected``/``photo_skipped``.
@@ -72,7 +72,7 @@ class FilePage:
     page_url: str     # https://commons.wikimedia.org/wiki/File:…
     license: str      # normalized: "CC0", "Public domain", "CC BY 4.0", "CC BY-SA 4.0"
     credit: str       # the author/attribution line as the page states it, plain text
-    thumb_url: str    # ≤ 400px wide on ALLOWED_IMAGE_HOST
+    thumb_url: str    # ≤ MAX_SIDE px wide on ALLOWED_IMAGE_HOST
 
 
 def _cfg() -> dict:
