@@ -165,7 +165,8 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Publication was already full translation + passed second-model review only (ADR 0005); the article meta line now
   shows just the reading time. Production check on 2026-12-01: 195 live, 0 partial, 0 without a passed review.
 - The Pinyin toggle puts ruby pinyin over all Chinese text (pinyin-pro, loaded only when switched on).
-- Top pick: AI development first ([ranking] top_pick_sections / top_pick_topics); policy and society stories stay in
+- Top pick: a Models & research or Open source story first; otherwise a story with a development topic and no
+  policy, labour, censorship or culture topic ([ranking] top_pick_*); policy and society stories stay in
   their columns. Section columns on the home page show titles only.
 - Trends are themes across at least two sources and three articles, titled and described by trend_synthesis v2,
   which can reject a cluster that has no real theme; with none, the rail is hidden. All trends start collapsed.

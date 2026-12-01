@@ -129,7 +129,8 @@ def ids_of(client: TestClient, url: str) -> set[str]:
 
 def test_top_pick_config_names_the_development_vocabulary():
     """The knobs exist and name topics the screener (screen.v2) actually produces."""
-    assert feeds._top_pick_sections() == ["models_research", "open_source", "industry_society"]
+    assert feeds._top_pick_sections() == ["models_research", "open_source"]
+    assert {"policy", "labor", "censorship", "technology_culture"} <= set(feeds._top_pick_blocking_topics())
     topics = feeds._top_pick_topics()
     assert {"model_releases", "research", "training", "inference", "agents", "open_weights",
             "hardware_compute", "developer_tools", "benchmarks"} <= set(topics)
@@ -168,15 +169,37 @@ def test_top_pick_never_leads_with_voices(client):
 
 
 def test_top_pick_accepts_a_development_topic_in_any_column(client):
-    """An industry story that is *about* inference cost is development news."""
+    """With no development-column story, an industry story *about* inference may lead."""
     add_source("src-wire", name="Example Wire", source_type="journalism")
     add_doc("src-wire", doc_id="art_cost", section="industry_society",
-            topics=("policy", "inference"), score=0.9,
+            topics=("business", "inference"), score=0.9,
             title_en="Provinces race to subsidise inference clusters (synthetic)")
+    add_doc("src-wire", doc_id="art_culture", section="industry_society", topics=("technology_culture",),
+            score=0.95, title_en="A synthetic culture column")
+
+    assert client.get("/api/home").json()["top_pick"]["id"] == "art_cost"
+
+
+def test_top_pick_development_column_beats_an_industry_story(client):
+    add_source("src-wire", name="Example Wire", source_type="journalism")
+    add_doc("src-wire", doc_id="art_cost", section="industry_society", topics=("business", "inference"),
+            score=0.9, title_en="Provinces race to subsidise inference clusters (synthetic)")
     add_doc("src-wire", doc_id="art_research", section="models_research", topics=("research",),
             score=0.6, title_en="A synthetic paper on attention")
 
-    assert client.get("/api/home").json()["top_pick"]["id"] == "art_cost"
+    assert client.get("/api/home").json()["top_pick"]["id"] == "art_research"
+
+
+def test_top_pick_society_story_tagged_agents_does_not_lead(client):
+    """The live case: a labour story about AI customer service carried the `agents` tag."""
+    add_source("src-wire", name="Example Wire", source_type="journalism")
+    add_doc("src-wire", doc_id="art_labour", section="industry_society",
+            topics=("labor", "agents", "business", "policy"), score=0.9,
+            title_en="Customers struggle to reach human agents (synthetic)")
+    dev = add_doc("src-wire", doc_id="art_dev", section="open_source", topics=("developer_tools",),
+                  score=0.2, published=_ago(days=4), title_en="A synthetic tooling release")
+
+    assert client.get("/api/home").json()["top_pick"]["id"] == dev
 
 
 def test_top_pick_untagged_story_in_a_development_column_leads(client):

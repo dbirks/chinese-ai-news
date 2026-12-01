@@ -135,15 +135,13 @@ freshness = 0.05
 # Front page: stored scores are halved every N hours of age (top pick and the four columns).
 home_half_life_hours = 24
 # D-034: the front-page lead is the day's AI *development* story, not whichever score is highest.
-# A story is top-pick eligible when it carries at least one top_pick_topic (whatever its column),
-# or when it has no topic tags at all and sits in one of top_pick_sections. A story whose topics are
-# only policy/regulation/society stays in its column and is never the lead; Voices never leads.
-top_pick_sections = ["models_research", "open_source", "industry_society"]
-# The screen.v2 topic vocabulary that means AI development (model releases, research, training,
-# inference, agents, open source, chips/compute). safety/business/policy/labor/culture are absent
-# on purpose: a story tagged only with those is not a development lead.
+# Tier 1: the best story filed under top_pick_sections. Tier 2 (only when tier 1 is empty): a story
+# from another column that carries a top_pick_topic and none of top_pick_blocking_topics. Each tier
+# over 48 hours, then over 7 days; then the old rule. Voices never lead.
+top_pick_sections = ["models_research", "open_source"]
 top_pick_topics = ["model_releases", "open_weights", "training", "inference", "hardware_compute",
                    "agents", "benchmarks", "research", "developer_tools"]
+top_pick_blocking_topics = ["policy", "labor", "censorship", "technology_culture"]
 
 [trends]
 algorithm_version = "trend-2"  # D-034: theme floors (2 sources / 3 articles) + single-release drop

@@ -344,33 +344,44 @@ def _top_pick_topics() -> list[str]:
             if str(t).strip()]
 
 
-def _top_pick_clause() -> tuple[str, list[Any]]:
-    """WHERE fragment for a story that may lead the front page (D-034).
+def _top_pick_blocking_topics() -> list[str]:
+    """``[ranking].top_pick_blocking_topics``: society topics that keep an outside-column story off the lead."""
+    return [str(t).strip().lower() for t in (_ranking_cfg().get("top_pick_blocking_topics") or [])
+            if str(t).strip()]
 
-    Eligible: a story that carries at least one development topic in any column, or an untagged
-    story sitting in one of ``top_pick_sections``. A story whose topics are *only* policy /
-    regulation / society is excluded wherever it sits — it keeps its column but never the lead — and
-    no Voice leads either (personal writing is not the day's development story). Empty configuration
-    does not disable the Voices exclusion; it drops the topic/section requirement, i.e. the
-    pre-D-034 rule.
+
+def _top_pick_clause(tier: str = "section") -> tuple[str, list[Any]]:
+    """WHERE fragment for a story that may lead the front page (D-034), by tier.
+
+    ``section``: a story filed under one of ``top_pick_sections`` (Models & research, Open source) —
+    the development columns themselves. ``topic``: a story from any other column that carries a
+    development topic (``top_pick_topics``) and none of ``top_pick_blocking_topics`` (policy, labour,
+    censorship, culture): an industry story about inference clusters may lead on a day without a
+    development-column story, a customer-service labour story tagged ``agents`` may not. Voices never
+    lead. With both lists empty only the Voices exclusion applies (the pre-D-034 rule).
     """
     sections, topics = _top_pick_sections(), _top_pick_topics()
     sql, params = _voices_clause(negate=True)
     if not sections and not topics:
         return sql, params
-    arms: list[str] = []
-    if topics:
-        arms.append(_HAS_TOPIC_N)
-        params.append(topics)
-    if sections:
-        # untagged story in a development column: no topics to disqualify it
-        arms.append(f"({_NO_TOPICS} AND s.public_doc->>'section' = ANY(%s))")
+    if tier == "section":
+        if not sections:
+            return sql + " AND false", params
         params.append(sections)
-    return sql + " AND (" + " OR ".join(arms) + ")", params
+        return sql + " AND s.public_doc->>'section' = ANY(%s)", params
+    if not topics:
+        return sql + " AND false", params
+    sql += " AND " + _HAS_TOPIC_N
+    params.append(topics)
+    blocking = _top_pick_blocking_topics()
+    if blocking:
+        sql += " AND NOT " + _HAS_TOPIC_N
+        params.append(blocking)
+    return sql, params
 
 
 def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, limit: int,
-                 require_summary: bool = False, top_pick_only: bool = False) -> list[dict[str, Any]]:
+                 require_summary: bool = False, top_pick_tier: str | None = None) -> list[dict[str, Any]]:
     where = f" AND {_SORT_TS} >= now() - make_interval(hours => %s)"
     params: list[Any] = [hours]
     if section == "voices":
@@ -383,8 +394,8 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
         params.append(section)
     if require_summary:
         where += " AND s.public_doc->>'mode' <> 'link_only'"
-    if top_pick_only:
-        clause, clause_params = _top_pick_clause()
+    if top_pick_tier:
+        clause, clause_params = _top_pick_clause(top_pick_tier)
         where += clause
         params += clause_params
     if exclude_id:
@@ -431,14 +442,14 @@ def _featured_word(day: date | None = None) -> schemas.FeaturedWord | None:
 def _top_pick() -> schemas.StoryCard | None:
     """The front-page lead: an AI-development story if one exists (D-034).
 
-    Ladder, and it is reported honestly when it has to climb: first the best development-eligible
-    story of the last 48 hours, then the same filter over 7 days, and only when nothing qualifies at
-    all the pre-D-034 rule (best decayed story of 48 hours) — so a quiet news day still has a lead
-    instead of an empty masthead, and a policy day no longer puts a policy story on top.
+    Ladder: a development-column story of the last 48 hours, then a development-topic story from
+    another column (no society topics), then the same two over 7 days, and only when nothing
+    qualifies the pre-D-034 rule (best decayed story of 48 hours), so a quiet day still has a lead.
     """
-    for hours, top_pick_only in ((48, True), (24 * 7, True), (48, False)):
+    ladder = ((48, "section"), (48, "topic"), (24 * 7, "section"), (24 * 7, "topic"), (48, None))
+    for hours, tier in ladder:
         rows = _ranked_docs(section=None, hours=hours, exclude_id=None, limit=1,
-                            require_summary=True, top_pick_only=top_pick_only)
+                            require_summary=True, top_pick_tier=tier)
         if rows:
             return schemas.StoryCard.model_validate(rows[0]["doc"])
     return None
