@@ -8,7 +8,6 @@ import { Link, useParams } from 'react-router'
 import { getPerson, type PersonProfile } from '../api/feeds'
 import { PageBand } from '../components/PageBand'
 import { parseISO, storyAge } from '../lib/time'
-import { modelName } from '../lib/models'
 import styles from './PeoplePage.module.css'
 
 type Result =
@@ -90,7 +89,8 @@ export function reviewNote(status: string): string | null {
   if (status === 'approved') return null
   if (status === 'retired') return 'This profile has been retired.'
   // 'auto' = the profile came from the D-031 web-sourced intro: say so in words, not with the internal status.
-  if (status === 'unreviewed' || status === 'auto') return 'Not yet reviewed by an editor'
+  // D-034 (owner): an automatic profile is the normal state, so it carries no review notice.
+  if (status === 'unreviewed' || status === 'auto') return null
   const words = status.replace(/_/g, ' ')
   return `Not yet reviewed by an editor · status: ${words}`
 }
@@ -288,7 +288,6 @@ export function PeoplePage() {
   const roles = orderedRoles(person.roles ?? [])
   const articles = person.articles ?? []
   const background = person.background ?? null
-  const madeBy = modelName(background?.summarized_by)
   const extraSources = (background?.sources ?? []).filter((s) => s.url !== background?.source_url)
 
   return (
@@ -320,7 +319,6 @@ export function PeoplePage() {
               ) : (
                 <p className={styles.bgSource}>Summarised by our pipeline; no source page recorded.</p>
               )}
-              {madeBy ? <p className={styles.bgSource}>{`Written by ${madeBy}`}</p> : null}
               {extraSources.length > 0 ? (
                 <ul className={styles.srcList} data-testid="person-bg-sources">
                   {extraSources.map((source) => (

@@ -98,7 +98,17 @@ export function ReadingToggles({
   }
 
   const onLearning = useCallback(() => flip(() => setLearning(!learning)), [learning, setLearning])
-  const onPinyin = useCallback(() => flip(() => setPinyin(!pinyin)), [pinyin, setPinyin])
+  // D-034: pinyin is only readable on the Chinese layer, so switching it on reveals that layer too
+  // — a switch that appeared to do nothing was the D-033 bug this replaces.
+  const onPinyin = useCallback(
+    () =>
+      flip(() => {
+        const next = !pinyin
+        setPinyin(next)
+        if (next && !zh) onZhChange?.(true)
+      }),
+    [pinyin, setPinyin, zh, onZhChange],
+  )
   const onOriginal = useCallback(
     () => flip(() => onZhChange?.(!zh)),
     [zh, onZhChange],

@@ -1,7 +1,9 @@
-// "In short" (D-033; READ-01.3, SUM-01..03, OPN-03, UX-01): the generated TL;DR claims in the right
-// column of the black header band, red square bullets, plus the caveats the summary itself records.
-// Opinion claims keep the record's own speaker ("The author argues…") — we never restate an argument
-// as settled fact, and input-scope limits stay visible.
+// "In short" (D-033/D-034; READ-01.3, SUM-01..03, OPN-03, UX-01): the generated TL;DR claims in the
+// right column of the black header band, red square bullets. Opinion claims keep the record's own
+// speaker ("The author argues…") — we never restate an argument as settled fact, and the input-scope
+// note stays visible: what the summariser was actually given. The summary's own `caveats` are not
+// shown (D-034): they read as boilerplate, and the record states one only when the author's own
+// limitation changes how a claim reads — which is the claim's business, not a footnote.
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
 import { AnnotatedText } from '../annotations/AnnotatedText'
@@ -35,7 +37,6 @@ export interface TldrProps {
 
 export function Tldr({ tldr, annotations, articleId }: TldrProps) {
   const prefs = useReadingPrefs()
-  const caveats = tldr?.caveats ?? []
 
   return (
     <section className={styles.inShort} data-testid="tldr" aria-labelledby="tldr-heading">
@@ -74,16 +75,6 @@ export function Tldr({ tldr, annotations, articleId }: TldrProps) {
                 />
               ))}
             </ul>
-          ) : null}
-
-          {caveats.length > 0 ? (
-            <div className={styles.caveats}>
-              {caveats.map((caveat, index) => (
-                <p className={styles.caveat} key={index} data-testid="tldr-caveat">
-                  {`Caveat: ${caveat}`}
-                </p>
-              ))}
-            </div>
           ) : null}
         </>
       )}

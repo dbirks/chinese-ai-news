@@ -120,8 +120,8 @@ describe('profile helpers', () => {
 
   it('says what an unapproved profile is, and nothing once an editor approved it', () => {
     expect(reviewNote('approved')).toBeNull()
-    expect(reviewNote('unreviewed')).toBe('Not yet reviewed by an editor')
-    expect(reviewNote('auto')).toBe('Not yet reviewed by an editor')
+    expect(reviewNote('unreviewed')).toBeNull()
+    expect(reviewNote('auto')).toBeNull()
     expect(reviewNote('ambiguous')).toBe('Not yet reviewed by an editor · status: ambiguous')
     expect(reviewNote('retired')).toBe('This profile has been retired.')
   })
@@ -160,7 +160,7 @@ describe('the band', () => {
     expect(screen.queryByTestId('person-photo')).toBeNull()
   })
 
-  it('names the person in both scripts, in the newest role, and states the review status', async () => {
+  it('names the person in both scripts, in the newest role, with no review notice on an automatic profile', async () => {
     renderAt('/people/sample-person-1')
     const band = await screen.findByTestId('people-band')
     expect(band.querySelector('h1')?.textContent).toBe('Sample Person')
@@ -168,7 +168,7 @@ describe('the band', () => {
     expect(zh.getAttribute('lang')).toBe('zh-Hans')
     expect(zh.getAttribute('class')).toMatch(/nameZh/)
     expect(screen.getByTestId('person-role').textContent).toBe('Founder & CEO, Example Lab · as of Jun 2026')
-    expect(screen.getByTestId('person-unreviewed').textContent).toBe('Not yet reviewed by an editor')
+    expect(screen.queryByTestId('person-unreviewed')).toBeNull()
     expect(document.querySelectorAll('h1')).toHaveLength(1)
   })
 
@@ -209,7 +209,7 @@ describe('the body', () => {
     const link = within(section).getByRole('link', { name: /Summarised from/ })
     expect(link.getAttribute('href')).toBe(fixture.background?.source_url)
     expect(link.textContent).toContain('Sample Person - 维基百科')
-    expect(section.textContent).toContain('Written by Sample Summariser')
+    expect(section.textContent).not.toContain('Written by')
     // the other source pages are reachable too
     expect(within(section).getByTestId('person-bg-sources').textContent).toContain('Example Lab about page')
   })

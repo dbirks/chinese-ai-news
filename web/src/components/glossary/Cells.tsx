@@ -6,6 +6,7 @@
 import { Link } from 'react-router'
 import type { FeaturedWord, GlossaryEntry } from '../../api/types'
 import { categoryLabel, categorySwatch } from '../../api/glossary'
+import { ArrowRight } from '../icons/ArrowRight'
 import { SaveWordButton } from '../annotations/SaveWordButton'
 import styles from './glossary.module.css'
 
@@ -17,14 +18,10 @@ export function CategorySwatch({ category }: { category: string }) {
   return <span className={styles.swatch} style={{ background: categorySwatch(category) }} aria-hidden="true" />
 }
 
-const ARROW = (
-  <svg className={styles.viewIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-    <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
-  </svg>
-)
-
-/** Cards view: the word of the day as the first 2×2 black cell (opens its entry). */
+/**
+ * Cards view: the word of the day as the first 2×2 black cell (opens its entry). D-034: three lines,
+ * always stacked — Chinese, pinyin, meaning — at every width, never side by side.
+ */
 export function WodCard({ word }: { word: FeaturedWord }) {
   const entry = word.entry
   const reused = word.reason === 'fallback_reuse'
@@ -42,7 +39,7 @@ export function WodCard({ word }: { word: FeaturedWord }) {
         </span>
       ) : null}
       <span className={styles.wodOpen}>
-        Open entry {ARROW}
+        Open entry <ArrowRight className={styles.viewIcon} />
       </span>
     </Link>
   )

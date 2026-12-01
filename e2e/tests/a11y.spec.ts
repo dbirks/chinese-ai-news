@@ -17,7 +17,9 @@ test.beforeAll(async ({ playwright }) => {
 
 /** Each page and the element that proves its data has arrived (not just the shell). */
 const PAGES: { name: string; path: string; ready: string }[] = [
-  { name: 'home', path: '/', ready: 'trending-rail' },
+  // D-034: the trending rail disappears when the API has no trends, so the home page is
+  //  marked as loaded by the top row, which is there whenever the front page answers.
+  { name: 'home', path: '/', ready: 'home-top' },
   { name: 'latest', path: '/latest', ready: 'latest-page' },
   { name: 'top', path: '/top', ready: 'top-page' },
   { name: 'voices', path: '/voices', ready: 'voices-page' },
@@ -97,7 +99,7 @@ for (const size of [
     // so the bar gets its own audit at both widths (it is also inside every page audit above).
     test(`masthead bar @ ${size.width}: no serious or critical violations`, async ({ page }, testInfo: TestInfo) => {
       await page.goto('/')
-      await expect(page.getByTestId('trending-rail')).toBeVisible()
+      await expect(page.getByTestId('home-top')).toBeVisible()
       const results = await new AxeBuilder({ page }).include('[data-testid="masthead"]').analyze()
       for (const v of results.violations.filter((x) => !BLOCKING.has(x.impact ?? ''))) {
         testInfo.annotations.push({ type: `axe-${v.impact}`, description: describeViolations([v]).join('; ') })
@@ -110,7 +112,7 @@ for (const size of [
       `masthead with an open search dropdown @ ${size.width}: no serious or critical violations`,
       async ({ page }, testInfo: TestInfo) => {
         await page.goto('/')
-        await expect(page.getByTestId('trending-rail')).toBeVisible()
+        await expect(page.getByTestId('home-top')).toBeVisible()
         if (size.width < 700) await page.getByTestId('inline-search-icon').click()
         const input = page.getByTestId('inline-search-input')
         await input.click()
@@ -128,7 +130,7 @@ for (const size of [
 
     test(`masthead nav and search are labelled @ ${size.width}`, async ({ page }) => {
       await page.goto('/')
-      await expect(page.getByTestId('trending-rail')).toBeVisible()
+      await expect(page.getByTestId('home-top')).toBeVisible()
       const nav = page.getByRole('navigation', { name: 'Main' })
       await expect(nav.getByRole('link')).toHaveCount(5)
       await expect(nav.getByRole('link', { name: 'Top', exact: true })).toHaveAttribute('aria-current', 'page')

@@ -30,6 +30,13 @@
   background: var(--bar-2);
 }
 
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .right {
   display: flex;
   flex-direction: column;
@@ -64,7 +71,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 24px 20px 18px;
+  padding: 24px 20px 20px; /* D-034: bottom matches the sides, so the corner link sits evenly */
   margin-top: 6px;
   background: var(--bar);
 }
@@ -84,10 +91,12 @@
   padding: 4px 8px;
 }
 
+/* D-034 (owner): hanzi on one line, pinyin under it, meaning under that. */
 .head {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -161,7 +170,7 @@
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  padding-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--bar-rule-2);
   font-family: var(--font-sans);
   font-weight: 500;

@@ -1,5 +1,5 @@
-/* One line of a home section column (D-033 home 100): headline, the first story's tease under a
-   three-line clamp, then the mono source/age line. */
+/* One line of a home section column (D-034 home): headline, then the mono source/age line. Titles
+   only — the first story's tease is gone. */
 
 .item {
   display: flex;
@@ -27,20 +27,6 @@
   text-decoration: underline;
 }
 
-.teaser {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  line-height: 1.45;
-  color: var(--ink-2);
-  text-wrap: pretty;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-
 @media (max-width: 699px) {
   .item {
     gap: 5px;
@@ -49,9 +35,5 @@
 
   .title {
     font-size: 17.5px;
-  }
-
-  .teaser {
-    font-size: 14px;
   }
 }

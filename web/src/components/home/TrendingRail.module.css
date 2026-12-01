@@ -103,12 +103,14 @@
   color: var(--muted);
 }
 
-/* --- open item: the black box --- */
+/* --- open item: the black panel ---
+   D-034: no gap above it. The panel stands in place of the row it opened, so its top edge sits right
+   under the divider line of the row above; it only bleeds sideways past the column. */
 .box {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 10px -14px 4px;
+  margin: 0 -14px;
   padding: 14px;
   background: var(--bar);
   color: var(--on-bar);
@@ -229,7 +231,7 @@
    phone prototype (Prototype Phone 45) prints only the meta line (ph-home.png). */
 @media (max-width: 699px) {
   .box {
-    margin: 10px -16px 4px;
+    margin: 0 -16px;
     padding: 14px 16px;
   }
 

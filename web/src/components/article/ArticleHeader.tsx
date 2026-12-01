@@ -1,23 +1,18 @@
-// The article header band (D-033; READ-01, OPN-02, UX-04): a full-width black band, headline left,
-// "In short" right. The kicker names the section and the form; the Chinese title underneath is the
-// model's word split (`title_gloss`), hoverable word by word, and the byline is author · source ·
-// published time. Right column: the TL;DR claims as a list plus the author's own caveat, and one
-// mono line built only from real fields — reading mode, review result and word count.
-// No reading-mode badge, no invented bio, no invented translation of the headline.
+// The article header band (D-033/D-034; READ-01, OPN-02, UX-04): a full-width black band, headline
+// left, "In short" right. The kicker names the section and the form; the Chinese title underneath is
+// the model's word split (`title_gloss`), hoverable word by word, and the byline is author · source ·
+// published time. Right column: the TL;DR claims as a list, and one mono line with the reading time.
+// Publication is full translation under a passed second-model review or nothing at all (ADR 0005), so
+// saying "Full translation · reviewed" on every page would state the obvious twice — D-034 keeps only
+// the figure the reader can use. No reading-mode badge, no invented bio, no invented translation of
+// the headline.
 import { bylineName } from '../../lib/byline'
-import type { ArticleView, Mode } from '../../api/types'
+import type { ArticleView } from '../../api/types'
 import { SECTION_NAMES } from '../../api/feeds'
 import { hhmm, isoTitle, shortDate } from '../../lib/time'
 import { Tldr } from './Tldr'
 import { TitleGloss } from './TitleGloss'
 import styles from './article.module.css'
-
-const MODE_LABELS: Record<Mode, string> = {
-  full: 'Full translation',
-  excerpt: 'Excerpt',
-  summary_only: 'Summary only',
-  link_only: 'Link only',
-}
 
 /** Steady reading pace for English prose; rounded down to a whole minute, never below one. */
 const WORDS_PER_MINUTE = 220
@@ -41,17 +36,10 @@ export function readingMinutes(article: ArticleView): number | null {
   return Math.max(1, Math.round(words / WORDS_PER_MINUTE))
 }
 
-/** "Full translation · reviewed · 6 min read" — only the parts the record actually supports. */
+/** The one honest figure the record supports: "6 min read", or nothing under a minute of text. */
 export function readingFacts(article: ArticleView): string {
-  const parts: string[] = []
-  const mode = article.reading?.mode ?? article.mode
-  const modeLabel = MODE_LABELS[mode] ?? MODE_LABELS.link_only
-  parts.push(modeLabel)
-  const review = article.provenance?.translation?.review ?? null
-  if (review) parts.push(review.reviewer_kind === 'human' ? 'checked by an editor' : 'reviewed')
   const minutes = readingMinutes(article)
-  if (minutes) parts.push(`${minutes} min read`)
-  return parts.join(' · ')
+  return minutes ? `${minutes} min read` : ''
 }
 
 /**

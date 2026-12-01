@@ -6,7 +6,7 @@ import styles from './SectionColumn.module.css'
 
 export type HomeSection = HomeResponse['sections'][number]
 
-/** A column of the 10d grid: dithered colour band with the section label, then up to four stories. */
+/** A column of the 10d grid: dithered colour band with the section label, then up to four titles. */
 export function SectionColumn({ section }: { section: HomeSection }) {
   const items = section.items.slice(0, 4)
   return (
@@ -19,7 +19,7 @@ export function SectionColumn({ section }: { section: HomeSection }) {
       {items.length === 0 ? (
         <p className={styles.empty}>Nothing new here yet.</p>
       ) : (
-        items.map((story, i) => <StoryItem key={story.id} story={story} first={i === 0} />)
+        items.map((story) => <StoryItem key={story.id} story={story} />)
       )}
     </section>
   )

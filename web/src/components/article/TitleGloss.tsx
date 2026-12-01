@@ -2,10 +2,11 @@
 // hovered, focused or tapped to open a small paper card above them; the rest — Latin names,
 // punctuation, anything the pipeline could not gloss — stay plain.
 // Nothing is invented here: with no `title_gloss` on the record the title prints as one plain
-// string, and a card only ever shows the fields that word actually has.
+// string, and a card only ever shows the fields that word actually has. The card carries the word,
+// its pinyin and its meaning and nothing else — which model made the split is provenance, not
+// something a reader needs in a tooltip (D-034).
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { TitleGloss as TitleGlossData, TitleWord } from '../../api/types'
-import { modelName } from '../../lib/models'
 import styles from './article.module.css'
 
 export interface TitleGlossProps {
@@ -22,7 +23,6 @@ function isWord(word: TitleWord): boolean {
 
 export function TitleGloss({ gloss, titleZh }: TitleGlossProps) {
   const words = gloss?.words ?? []
-  const madeBy = gloss?.made_by ? modelName(gloss.made_by) : null
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
 
@@ -113,7 +113,6 @@ export function TitleGloss({ gloss, titleZh }: TitleGlossProps) {
                     <span className={styles.zhCardPinyin}>{word.pinyin}</span>
                   </span>
                   <span className={styles.zhCardMeaning}>{word.en}</span>
-                  {madeBy ? <span className={styles.zhCardNote}>Word split by {madeBy}</span> : null}
                 </span>
               </span>
             )}

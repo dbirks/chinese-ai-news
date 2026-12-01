@@ -1,5 +1,7 @@
 // Annotation reading layer: code-point spans, triggers, context cards, save control, reader toggles.
-// Covers ANN-03/04/06, VOC-05..07, SAVE-01/03/05, NFR-01/02 and AC-13/14/17/18 at component level.
+// Covers ANN-03/04/06, VOC-05..07, SAVE-01/03/05, NFR-01/02 and AC-13/14/17/18 at component level,
+// plus the D-034 rules: no trigger without something to say, no model names, ruby over the whole
+// Chinese layer.
 // Fixture content is synthetic "Example Lab Blog" sample material (web/src/api/fixtures/article.json).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -10,11 +12,25 @@ import type { ArticleView, EntityCard, GlossaryEntry } from '../../api/types'
 import articleJson from '../../api/fixtures/article.json'
 import { cpLength, sliceCp, splitByAnnotations } from '../../lib/codepoints'
 import { PREFS_STORAGE_KEY } from '../../lib/prefs'
+import { resetPinyinLoader } from '../../lib/pinyin'
 import { isSaved, list, VOCAB_STORAGE_KEY } from '../../lib/vocab'
 import { captureAnchor, ReadingToggles, restoreAnchor } from './ReadingToggles'
 import { AnnotatedText } from './AnnotatedText'
-import { AnnotationCardProvider } from './ContextCard'
+import { AnnotationCardProvider, isShowable } from './ContextCard'
 import { SaveWordButton } from './SaveWordButton'
+
+// The lazy pinyin chunk, answered locally: a small dictionary per character, so a gloss can only
+// appear where the fixture text actually uses one of these characters and everything else reads as a
+// dictionary miss. `resetPinyinLoader` in beforeEach drops the module's one-shot import cache.
+const mockPinyin = vi.hoisted(() =>
+  vi.fn((text: string) => {
+    const dict: Record<string, string> = {
+      示: 'shì', 例: 'lì', 采: 'cǎi', 访: 'fǎng', 内: 'nèi', 卷: 'juǎn', 实: 'shí', 验: 'yàn', 室: 'shì',
+    }
+    return Array.from(text).map((char) => dict[char] ?? char)
+  }),
+)
+vi.mock('pinyin-pro', () => ({ pinyin: mockPinyin }))
 
 const article = articleJson as ArticleView
 
@@ -31,12 +47,13 @@ function Harness({
   segmentId,
   layer,
   learning = false,
-  pinyin = false,
+  pinyin,
   children,
 }: {
   segmentId: string
   layer: 'en' | 'zh' | 'summary'
   learning?: boolean
+  /** Unset = follow the stored reader preference, as the article page does. */
   pinyin?: boolean
   children?: ReactNode
 }) {
@@ -134,6 +151,8 @@ function renderEntityCard(entity: EntityCard, note: string | null, kind: 'person
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ learning: false, pinyin: false }))
+  resetPinyinLoader()
+  mockPinyin.mockClear()
 })
 
 afterEach(() => {
@@ -303,24 +322,35 @@ describe('context card (ANN-04/06, AC-13)', () => {
     expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe('cain-card-heading-ann_sample_4')
   })
 
-  it('renders a person card with profile info, no save control, and an unconfirmed identity', async () => {
+  it('renders a name card as English name / Chinese name / pinyin, with its intro and no save control', async () => {
     const user = userEvent.setup()
     render(<Harness segmentId="s1" layer="en" />)
     await user.click(screen.getByRole('button', { name: 'Dr. Lin Yi' }))
-    const body = within(screen.getByRole('dialog'))
-    expect(body.getByRole('heading').textContent).toBe('Dr. Lin Yi 林一')
-    expect(body.getByText(/Example Lab engineer/)).toBeTruthy()
+    const card = screen.getByRole('dialog')
+    const body = within(card)
+
+    // D-034: three lines, and only the ones the record has
+    const heading = body.getByTestId('card-name-heading')
+    expect(heading.querySelectorAll('span')).toHaveLength(3)
+    expect(heading.textContent).toBe('Dr. Lin Yi林一Lín Yī')
+    const zh = body.getByText('林一')
+    expect(zh.getAttribute('lang')).toBe('zh-Hans')
+
+    expect(body.getByText(/invented Example Lab inference engineer/)).toBeTruthy()
     expect(body.getByText(/as of 2026-11-28/)).toBeTruthy()
     expect(body.getByRole('link', { name: 'source' }).getAttribute('href')).toBe(
       'https://example.org/lab-blog/sample-interview',
     )
-    expect(body.getByText('Profile not yet reviewed.')).toBeTruthy()
-    expect(body.getByText(/we haven’t confirmed who this is beyond what the article says\./i)).toBeTruthy()
     expect(body.queryByTestId('save-word')).toBeNull()
+    // an unresolved name gets no profile link
     expect(body.queryByRole('link', { name: /Full profile/ })).toBeNull()
+    // D-034: no review notice, no model name, no “we haven’t confirmed” line
+    expect(card.textContent).not.toMatch(
+      /not yet reviewed|written by|made by|we haven’t confirmed|sample summariser/i,
+    )
   })
 
-  it('links to the full profile and hides review warnings only when the entity is reviewed', async () => {
+  it('links a profiled organisation to its full profile without any review warning', async () => {
     const user = userEvent.setup()
     const zh = segText('s2', 'zh')
     const target = '显存带宽'
@@ -355,24 +385,40 @@ describe('context card (ANN-04/06, AC-13)', () => {
       </MemoryRouter>,
     )
     await user.click(screen.getByRole('button', { name: target }))
-    const body = within(screen.getByRole('dialog'))
-    expect(body.getByRole('heading').textContent).toBe('Example Lab 示例实验室')
+    const card = screen.getByRole('dialog')
+    const body = within(card)
+    expect(body.getByTestId('card-name-heading').textContent).toBe('Example Lab示例实验室Shìlì Shíyànshì')
     expect(body.queryByText('Profile not yet reviewed.')).toBeNull()
-    expect(body.getByRole('link', { name: /Full profile/ }).getAttribute('href')).toBe('/people/ent_example_lab')
+    const profile = body.getByRole('link', { name: /Full profile/ })
+    expect(profile.getAttribute('href')).toBe('/people/ent_example_lab')
+    expect(profile.querySelector('svg')).toBeTruthy() // the shared ArrowRight icon, not a text "→"
+    expect(card.textContent).not.toContain('→')
   })
 
-  it('marks uncertainty and keeps the other reading apart from this one (AC-16 shape)', async () => {
+  it('leaves an uncertain pick as plain text — no trigger, no card (D-034)', async () => {
     const user = userEvent.setup()
     render(<Harness segmentId="claim-1" layer="summary" />)
-    await user.click(screen.getByRole('button', { name: 'open source' }))
+    expect(screen.queryByRole('button', { name: 'open source' })).toBeNull()
+    expect(document.querySelector('[data-segment-id="claim-1"]')?.textContent).toContain('open source')
+    await user.click(document.body)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the other reading apart from the one this passage uses (AC-16 shape)', async () => {
+    const user = userEvent.setup()
+    render(<Harness segmentId="s1" layer="en" />)
+    await user.click(screen.getByRole('button', { name: '内卷' }))
     const body = within(screen.getByRole('dialog'))
-    expect(body.getByText('Sense uncertain in this context.')).toBeTruthy()
     // the passage sense leads, the alternate reading is marked as “Also” (ANN-05)
-    expect(body.getByText(/licence and development model/)).toBeTruthy()
+    expect(body.getByText(/self-defeating competition/)).toBeTruthy()
     const other = within(body.getByTestId('term-other'))
     expect(other.getByText('Also')).toBeTruthy()
-    expect(other.getByText(/weights are downloadable/)).toBeTruthy()
+    expect(other.getByText(/anthropology/)).toBeTruthy()
     expect(body.getByText('generated note')).toBeTruthy()
+    // the term card links out with the shared arrow, never a text "→"
+    const link = body.getByTestId('card-glossary-link')
+    expect(link.querySelector('svg')).toBeTruthy()
+    expect(link.textContent?.trim()).toBe('Glossary entry')
   })
 
   it('stays a small non-modal popover on phone widths and closes on outside click / Escape (NFR-02)', async () => {
@@ -427,7 +473,7 @@ describe('context card (ANN-04/06, AC-13)', () => {
   })
 })
 
-describe('entity background in the card (ANN-04, D-031)', () => {
+describe('the name card and its sources (ANN-04, D-031/D-034)', () => {
   const background = {
     text_en: 'Example Lab is a synthetic research organisation invented for this fixture; it describes no real lab.',
     source_title: 'Example Lab (sample)',
@@ -436,7 +482,7 @@ describe('entity background in the card (ANN-04, D-031)', () => {
     summarized_by: 'qwen3-8-flash-next',
   }
 
-  it('joins the intro, one sources line and the model attribution into a single block', async () => {
+  it('shows the intro and folds its sources behind one collapsed line', async () => {
     const user = userEvent.setup()
     const joined = {
       ...background,
@@ -453,34 +499,38 @@ describe('entity background in the card (ANN-04, D-031)', () => {
     const card = screen.getByRole('dialog')
     const body = within(card)
 
-    // exactly one intro block, and it holds the text, the sources and the attribution
-    const blocks = body.getAllByTestId('entity-background')
-    expect(blocks).toHaveLength(1)
-    const block = blocks[0]
+    const block = body.getByTestId('entity-background')
     expect(within(block).getByText(joined.text_en)).toBeTruthy()
 
-    const sources = within(block).getByTestId('entity-sources')
-    expect(sources.textContent).toBe('Sources: Wikipedia ↗ · example.com ↗')
-    const links = within(sources).getAllByRole('link')
+    // collapsed by default: the count is visible, the links are not
+    const toggle = body.getByTestId('entity-sources-toggle')
+    expect(toggle.textContent).toBe('Sources (2)')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(body.queryAllByRole('link', { name: /↗/ })).toHaveLength(0)
+
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const list = body.getByTestId('entity-sources').querySelector('ul')!
+    expect(list.id).toBe(toggle.getAttribute('aria-controls'))
+    const links = within(body.getByTestId('entity-sources')).getAllByRole('link')
+    // one source per line, labelled by what a reader recognises
     expect(links.map((l) => l.textContent)).toEqual(['Wikipedia ↗', 'example.com ↗'])
-    expect(links[0].getAttribute('data-testid')).toBe('entity-source')
-    expect(links[1].hasAttribute('data-testid')).toBe(false)
+    expect(links.map((l) => l.closest('li')?.tagName)).toEqual(['LI', 'LI'])
     expect(links[0].getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Example_Lab_Sample')
     for (const link of links) {
       expect(link.getAttribute('target')).toBe('_blank')
       expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
-    expect(within(block).getByTestId('entity-attribution').textContent).toBe('Written by Qwen 3.8 Flash Next')
+
+    // D-034: no model name in the card, and no second "In this article" note under the intro
+    expect(card.textContent).not.toMatch(/written by|made by|qwen|sample summariser/i)
+    expect(body.queryByText('In this article')).toBeNull()
+    expect(body.queryByText('Sample in-article note about the fixture lab.')).toBeNull()
+    expect(body.queryByText('generated note')).toBeNull()
 
     // nothing is injected as HTML
     expect(block.querySelector('script, iframe, [srcdoc]')).toBeNull()
     expect(card.innerHTML).not.toContain('dangerously')
-
-    // one joined block: the separate "In this article" note is gone
-    expect(body.queryByText('In this article')).toBeNull()
-    expect(body.queryByText('Context')).toBeNull()
-    expect(body.queryByText('Sample in-article note about the fixture lab.')).toBeNull()
-    expect(body.queryByText('generated note')).toBeNull()
   })
 
   it('falls back to the single source fields and labels a plain host by its hostname', async () => {
@@ -488,14 +538,15 @@ describe('entity background in the card (ANN-04, D-031)', () => {
     const single = { ...background, source_url: 'https://www.example.com/x' }
     const surface = renderEntityCard({ ...article.entities[1], background: single }, null)
     await user.click(screen.getByRole('button', { name: surface }))
-    const block = within(screen.getByRole('dialog')).getByTestId('entity-background')
-    const sources = within(block).getByTestId('entity-sources')
-    expect(sources.textContent).toBe('Sources: example.com ↗')
-    const link = within(block).getByTestId('entity-source')
+    const body = within(screen.getByRole('dialog'))
+    expect(body.getByTestId('entity-sources-toggle').textContent).toBe('Sources (1)')
+    await user.click(body.getByTestId('entity-sources-toggle'))
+    const link = body.getByTestId('entity-source')
     expect(link.getAttribute('href')).toBe('https://www.example.com/x')
+    expect(link.textContent).toBe('example.com ↗')
   })
 
-  it('links at most three sources', async () => {
+  it('lists every source the intro carries', async () => {
     const user = userEvent.setup()
     const many = {
       ...background,
@@ -508,50 +559,126 @@ describe('entity background in the card (ANN-04, D-031)', () => {
     }
     const surface = renderEntityCard({ ...article.entities[1], background: many }, null)
     await user.click(screen.getByRole('button', { name: surface }))
-    const block = within(screen.getByRole('dialog')).getByTestId('entity-background')
-    expect(within(block).getByTestId('entity-sources').textContent).toBe(
-      'Sources: Wikipedia ↗ · example.com ↗ · sample-wire.org ↗',
-    )
-    expect(within(block).getAllByRole('link')).toHaveLength(3)
+    const body = within(screen.getByRole('dialog'))
+    expect(body.getByTestId('entity-sources-toggle').textContent).toBe('Sources (4)')
+    await user.click(body.getByTestId('entity-sources-toggle'))
+    expect(within(body.getByTestId('entity-sources')).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Wikipedia ↗',
+      'example.com ↗',
+      'sample-wire.org ↗',
+      'fourth.example.net ↗',
+    ])
   })
 
-  it('still shows the article note block when there is no background', async () => {
-    const user = userEvent.setup()
+  it('refuses to underline a name with no profiled intro, even when the article said something', () => {
+    // D-034: the card would only hold a note, so the word stays plain text — no trigger to click
     const surface = renderEntityCard(
       { ...article.entities[1], background: null, context_note: 'Sample in-article note about the fixture lab.' },
       null,
     )
-    await user.click(screen.getByRole('button', { name: surface }))
-    const body = within(screen.getByRole('dialog'))
-    expect(body.queryByTestId('entity-background')).toBeNull()
-    expect(body.getByText('In this article')).toBeTruthy()
-    expect(body.getByText('generated note')).toBeTruthy()
-    expect(body.getByText('Sample in-article note about the fixture lab.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: surface })).toBeNull()
+    expect(document.querySelector('[data-segment-id="s9"]')?.textContent).toContain(surface)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('says no background is available when neither the summary nor a note exists', async () => {
-    const user = userEvent.setup()
+  it('refuses to underline a name with neither an intro nor a note', () => {
     const surface = renderEntityCard({ ...article.entities[1], background: null, context_note: null }, null)
-    await user.click(screen.getByRole('button', { name: surface }))
-    const body = within(screen.getByRole('dialog'))
-    expect(body.getByText('No background available yet.')).toBeTruthy()
-    expect(body.queryByTestId('entity-background')).toBeNull()
-    expect(body.queryByText('In this article')).toBeNull()
-    // the header still identifies the entity by both names
-    expect(body.getByRole('heading').textContent).toBe('Example Lab 示例实验室')
+    expect(screen.queryByRole('button', { name: surface })).toBeNull()
+    expect(screen.queryByText('No background available yet.')).toBeNull()
+    expect(screen.queryByText('No context is available')).toBeNull()
   })
 
-  it('falls back to the Chinese name when there is no English name', async () => {
+  it('leads with the Chinese name when the record has no English one', async () => {
     const user = userEvent.setup()
     const surface = renderEntityCard(
-      { ...article.entities[1], name_en: null, background: null, context_note: null },
-      'Fixture note only.',
-    ) // no context_note: the annotation's own note keeps the 'Context' label
+      { ...article.entities[1], name_en: null, background },
+      null,
+    )
     await user.click(screen.getByRole('button', { name: surface }))
-    const body = within(screen.getByRole('dialog'))
-    expect(body.getByRole('heading').textContent).toBe('示例实验室')
-    expect(body.getByText('Fixture note only.')).toBeTruthy()
-    expect(body.queryByText('No background available yet.')).toBeNull()
+    const heading = within(screen.getByRole('dialog')).getByTestId('card-name-heading')
+    // name_zh carries the single line, so the pinyin line still follows it
+    expect(heading.textContent).toBe('示例实验室Shìlì Shíyànshì')
+    expect(heading.querySelectorAll('span')).toHaveLength(2)
+    expect(heading.firstElementChild?.getAttribute('lang')).toBe('zh-Hans')
+  })
+})
+
+describe('annotations that deserve a trigger (D-034)', () => {
+  const base = {
+    id: 'ann_probe',
+    sense_id: null,
+    segment_id: 's1',
+    layer: 'en' as const,
+    start: 0,
+    end: 2,
+    surface: '示例',
+    kind: 'term' as const,
+    learning_only: false,
+    uncertain: false,
+    note: null,
+    glossary: null,
+    entity: null,
+  }
+  const entry = article.annotations[0].glossary as GlossaryEntry
+  const profiled = article.entities[1]
+  const bareEntry = { ...entry, senses: [] }
+
+  it('drops an uncertain pick', () => {
+    expect(isShowable({ ...base, note: 'A real note.', uncertain: true })).toBe(false)
+  })
+
+  it('shows a note-only annotation and drops it when the note is empty', () => {
+    expect(isShowable({ ...base, kind: 'cultural', note: 'A real note.' })).toBe(true)
+    expect(isShowable({ ...base, kind: 'cultural', note: '   ' })).toBe(false)
+    expect(isShowable({ ...base, kind: 'cultural' })).toBe(false)
+  })
+
+  it('shows a glossary term with a sense or a note, and refuses one with neither', () => {
+    expect(isShowable({ ...base, glossary: entry })).toBe(true)
+    expect(isShowable({ ...base, glossary: bareEntry, note: 'A real note.' })).toBe(true)
+    expect(isShowable({ ...base, glossary: bareEntry })).toBe(false)
+  })
+
+  it('shows a name only with its profiled intro', () => {
+    const named = { ...base, kind: 'person' as const, entity: profiled }
+    expect(isShowable(named)).toBe(true)
+    expect(isShowable({ ...named, entity: { ...profiled, background: null } })).toBe(false)
+    expect(isShowable({ ...named, entity: { ...profiled, background: { ...profiled.background!, text_en: '  ' } } })).toBe(false)
+    // an unresolved mention (no card at all) still needs a note to say anything
+    expect(isShowable({ ...base, kind: 'person' as const, entity: null })).toBe(false)
+    expect(isShowable({ ...base, kind: 'person' as const, entity: null, note: 'A real note.' })).toBe(true)
+  })
+
+  it('AnnotatedText renders no trigger for what isShowable refuses', () => {
+    const text = '示例实验室公布了示例基准结果。'
+    const hidden = {
+      ...base,
+      kind: 'organization' as const,
+      segment_id: 's9',
+      layer: 'zh' as const,
+      surface: '示例实验室',
+      start: 0,
+      end: 5,
+      entity: { ...profiled, background: null },
+      glossary: null,
+      note: 'Something the article said.',
+    }
+    render(
+      <MemoryRouter>
+        <AnnotationCardProvider>
+          <AnnotatedText
+            text={text}
+            annotations={[hidden]}
+            layer="zh"
+            learning={false}
+            lang="zh-Hans"
+            segmentId="s9"
+          />
+        </AnnotationCardProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(document.querySelector('[data-segment-id="s9"]')?.textContent).toBe(text)
   })
 })
 
@@ -656,6 +783,60 @@ describe('reader toggles (VOC-05/07, AC-17)', () => {
     await user.click(pinyin)
     expect(pinyin.getAttribute('aria-checked')).toBe('true')
     expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY)!)).toEqual({ learning: true, pinyin: true })
+  })
+
+  it('puts ruby over every word of the Chinese layer once Pinyin is on (VOC-07, D-034)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Harness segmentId="s1" layer="zh">
+        <ReadingToggles />
+      </Harness>,
+    )
+    const host = document.querySelector('[data-segment-id="s1"]')!
+    const zh = segText('s1', 'zh')
+    /** The reader's words, with every ruby gloss taken back out. */
+    const wordsOnly = (el: Element) => {
+      const copy = el.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('rt').forEach((node) => node.remove())
+      return copy.textContent
+    }
+    // off: plain text, and the chunk is never even asked for
+    expect(host.querySelector('rt')).toBeNull()
+    expect(mockPinyin).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('switch', { name: /Pinyin/ }))
+    // whatever the chunk's timing, the reader's own words are never replaced by the gloss
+    expect(wordsOnly(host)).toBe(zh)
+    await waitFor(() => expect(host.querySelectorAll('rt').length).toBeGreaterThan(0))
+    const glossed = Array.from(host.querySelectorAll('ruby')).map((ruby) => ruby.textContent)
+    // one ruby per character, each reading centred over its own hanzi (polyphones still read from the
+    // whole run); the plain text between the triggers carries it too — nothing here is annotated
+    expect(glossed).toContain('示shì')
+    expect(glossed).toContain('例lì')
+    expect(glossed).toContain('采cǎi')
+    expect(glossed).toContain('访fǎng')
+    // ruby adds a gloss, it never replaces the reader's words
+    expect(wordsOnly(host)).toBe(zh)
+    // pinyin is remembered like the other switches
+    expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY)!).pinyin).toBe(true)
+  })
+
+  it('reveals the original Chinese when Pinyin is switched on underneath it (D-034)', async () => {
+    const user = userEvent.setup()
+    const onZhChange = vi.fn()
+    render(
+      <Harness segmentId="s1" layer="en">
+        <ReadingToggles showZh zh={false} onZhChange={onZhChange} />
+      </Harness>,
+    )
+    await user.click(screen.getByRole('switch', { name: /Pinyin/ }))
+    expect(onZhChange).toHaveBeenCalledWith(true)
+    expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY)!).pinyin).toBe(true)
+
+    // with the layer already up, the switch does not touch it
+    onZhChange.mockClear()
+    await user.click(screen.getByRole('switch', { name: /Pinyin/ }))
+    expect(onZhChange).not.toHaveBeenCalled()
   })
 
   it('restores the reading position when a toggle changes the layout (VOC-06)', () => {

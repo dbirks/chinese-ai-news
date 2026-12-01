@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router'
 import type { StoryCard } from '../api/types'
 import { feedParams, filterQuery, getVoices, hasActiveFilters, useFeed } from '../api/feeds'
 import { FeedState, LoadMore } from '../components/feed/LoadMore'
+import { ArrowRight } from '../components/icons/ArrowRight'
 import { PageBand } from '../components/PageBand'
 import styles from './VoicesPage.module.css'
 
@@ -78,9 +79,7 @@ function VoiceCard({ story }: { story: StoryCard }) {
         <h2 className={styles.title}>
           <Link to={`/a/${story.id}`} className={styles.titleLink} data-testid={`voice-link-${story.id}`}>
             {story.title_en}
-            <span className={styles.arrow} aria-hidden="true">
-              &rarr;
-            </span>
+            <ArrowRight className={styles.arrow} />
           </Link>
         </h2>
       </div>

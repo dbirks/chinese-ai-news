@@ -1,7 +1,10 @@
-// D-033 article page on synthetic fixture data (READ-01/02, SUM-01/02, PROV-02/03, VER-03/05/06,
+// D-033/D-034 article page on synthetic fixture data (READ-01/02, SUM-01/02, PROV-02/03, VER-03/05/06,
 // ADM-04, UX-04, ANN-03/04): the black band with the word-split Chinese title and "In short", the
 // English reading column with the "Original Chinese" switch, the author/words/provenance rail, the
 // related list, and the honest failure states.
+// D-034 polish: no model names in the reader's face, no TL;DR caveats, a reading-time-only meta line,
+// name cards that read English / Chinese / pinyin with their sources folded away, and ruby pinyin
+// over the whole Chinese layer (the lazy pinyin-pro chunk is answered by a local mock).
 // No network: the article endpoint is mocked, the data is src/api/fixtures/article.json.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -11,6 +14,8 @@ import type { ArticleView } from '../../api/types'
 import { ApiError } from '../../api/client'
 import articleFixtureJson from '../../api/fixtures/article.json'
 import { isSaved } from '../../lib/vocab'
+import { PREFS_STORAGE_KEY } from '../../lib/prefs'
+import { resetPinyinLoader } from '../../lib/pinyin'
 import { ArticlePage } from '../../pages/ArticlePage'
 
 const api = vi.hoisted(() => ({ getArticle: vi.fn() }))
@@ -18,6 +23,16 @@ vi.mock('../../api/articles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/articles')>()),
   getArticle: api.getArticle,
 }))
+
+// The lazy pinyin chunk, answered locally: a per-character dictionary, so a gloss appears only on
+// the fixture's sample words. `resetPinyinLoader` drops the module's one-shot import cache per case.
+const mockPinyin = vi.hoisted(() =>
+  vi.fn((text: string) => {
+    const dict: Record<string, string> = { 内: 'nèi', 卷: 'juǎn', 示: 'shì', 例: 'lì' }
+    return Array.from(text).map((char) => dict[char] ?? char)
+  }),
+)
+vi.mock('pinyin-pro', () => ({ pinyin: mockPinyin }))
 
 const fixture = articleFixtureJson as unknown as ArticleView
 
@@ -41,7 +56,12 @@ function renderArticle(article: ArticleView = fixture) {
 }
 
 beforeEach(() => {
+  // `readPrefs` falls back to its in-memory copy when storage is empty, so a switch another test
+  // flipped would otherwise leak into this one: write the defaults instead of clearing.
   window.localStorage.clear()
+  window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ learning: false, pinyin: false }))
+  resetPinyinLoader()
+  mockPinyin.mockClear()
 })
 
 afterEach(() => {
@@ -107,8 +127,8 @@ describe('header band', () => {
     expect(within(card).getByText('内卷')).toBeTruthy()
     expect(within(card).getByText('nèijuǎn')).toBeTruthy()
     expect(within(card).getByText(/involution/i)).toBeTruthy()
-    // the card never invents: it names the model that actually made the split
-    expect(within(card).getByText('Word split by Sample Title Splitter')).toBeTruthy()
+    // D-034: the card is word, pinyin, meaning — no model name in the reader's face
+    expect(card.textContent).not.toMatch(/split by|written by|made by|qwen|inkling|title splitter/i)
 
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId(`title-card-${splitIndex}`)).toBeNull()
@@ -137,7 +157,7 @@ describe('header band', () => {
 })
 
 describe('in short', () => {
-  it('labels the block "In short" and lists the claims, the thesis and the caveat', async () => {
+  it('labels the block "In short" and lists the claims and the thesis, without the caveats', async () => {
     renderArticle()
     const block = await screen.findByTestId('tldr')
     expect(within(block).getByRole('heading', { name: 'In short' })).toBeTruthy()
@@ -145,9 +165,12 @@ describe('in short', () => {
     expect(within(block).getAllByTestId('tldr-claim-0')).toHaveLength(1)
     expect(within(block).getAllByTestId(/^tldr-claim-/)).toHaveLength(fixture.tldr!.claims.length)
     expect(within(block).getByTestId('tldr-speaker-0').textContent).toBe(fixture.tldr!.claims[0].speaker)
-    const caveats = within(block).getAllByTestId('tldr-caveat')
-    expect(caveats).toHaveLength(fixture.tldr!.caveats.length)
-    expect(caveats[0].textContent).toBe(`Caveat: ${fixture.tldr!.caveats[0]}`)
+
+    // D-034: the summary's own caveats are no longer printed (the fixture still carries two, so the
+    // check proves the reader never sees them rather than that the record happens to be empty)
+    expect(fixture.tldr!.caveats.length).toBeGreaterThan(0)
+    expect(within(block).queryAllByTestId('tldr-caveat')).toHaveLength(0)
+    expect(block.textContent).not.toContain('Caveat:')
 
     const text = block.textContent ?? ''
     expect(text).not.toContain('TL;DR')
@@ -155,13 +178,26 @@ describe('in short', () => {
     expect(text).not.toContain('¶')
   })
 
-  it('keeps the summary annotations live on the claims', async () => {
+  it('keeps a live summary annotation on the claim and drops an uncertain one', async () => {
     const user = userEvent.setup()
     renderArticle()
+    await screen.findByTestId('tldr')
+    // ann_sample_5 is marked uncertain, so the claim stays plain text (D-034):
+    expect(screen.queryByTestId('ann-ann_sample_5')).toBeNull()
+    expect(screen.getByTestId('tldr-claim-0').textContent).toContain('open source')
+    cleanup()
+
+    // the same annotation without the uncertainty flag still opens its card
+    const sure = clone(fixture)
+    sure.annotations = sure.annotations.map((ann) =>
+      ann.id === 'ann_sample_5' ? { ...ann, uncertain: false } : ann,
+    )
+    renderArticle(sure)
     await screen.findByTestId('tldr')
     await user.click(screen.getByTestId('ann-ann_sample_5'))
     const card = await screen.findByTestId('context-card')
     expect(card.textContent).toContain('开源')
+    expect(card.textContent).not.toMatch(/uncertain/i)
   })
 
   it('leaves out a speaker label still in Chinese and states the input scope', async () => {
@@ -189,20 +225,21 @@ describe('in short', () => {
     expect(screen.getByTestId('reading-none').textContent).toContain('does not let us publish the text')
   })
 
-  it('builds one honest line from mode, review result and word count', async () => {
+  it('states the reading time only — publication already means full text under review', async () => {
     renderArticle()
     const facts = await screen.findByTestId('reading-facts')
-    expect(facts.textContent).toMatch(/^Full translation · reviewed · \d+ min read$/)
+    expect(facts.textContent).toMatch(/^\d+ min read$/)
+    expect(facts.textContent).not.toMatch(/translation|review|excerpt|summary/i)
   })
 
-  it('never claims a check it does not have and drops "min read" without text', async () => {
+  it('drops the meta line entirely when there is no published text to time', async () => {
     const unchecked = clone(fixture)
     unchecked.reading = { mode: 'summary_only', reason: 'rights', segments: [] }
     unchecked.mode = 'summary_only'
     unchecked.provenance.translation = null
     renderArticle(unchecked)
-    const facts = await screen.findByTestId('reading-facts')
-    expect(facts.textContent).toBe('Summary only')
+    await screen.findByTestId('article-title')
+    expect(screen.queryByTestId('reading-facts')).toBeNull()
   })
 })
 
@@ -229,17 +266,20 @@ describe('reading column', () => {
     await waitFor(() => expect(screen.queryByTestId('original-s1')).toBeNull())
   })
 
-  it('shows each reader switch only where it can do something (VOC-05/07)', async () => {
+  it('shows each reader switch where it can do something, and lets pinyin reveal the original (VOC-05/07)', async () => {
     const user = userEvent.setup()
     renderArticle()
     await screen.findByTestId('article-title')
 
-    // English layer: a learning_only term lives there, pinyin has nothing to do yet
+    // English layer: a learning_only term lives there; the Pinyin switch is already offered because
+    // the record carries Chinese, and switching it on turns that layer on too (D-034).
     expect(screen.getByTestId('toggle-learning')).toBeTruthy()
-    expect(screen.queryByTestId('toggle-pinyin')).toBeNull()
+    expect(screen.getByTestId('toggle-pinyin')).toBeTruthy()
+    expect(screen.queryByTestId('original-s1')).toBeNull()
 
-    await user.click(screen.getByTestId('toggle-zh'))
-    expect(await screen.findByTestId('toggle-pinyin')).toBeTruthy()
+    await user.click(screen.getByTestId('toggle-pinyin'))
+    expect(await screen.findByTestId('original-s1')).toBeTruthy()
+    expect(screen.getByTestId('toggle-zh').getAttribute('aria-checked')).toBe('true')
 
     // Mandarin highlights reveal the vocabulary term the English text carries (VOC-05)
     expect(screen.queryByTestId('ann-ann_sample_4')).toBeNull()
@@ -247,16 +287,30 @@ describe('reading column', () => {
     expect(await screen.findByTestId('ann-ann_sample_4')).toBeTruthy()
   })
 
-  it('shows pinyin over the Chinese original only when the reader asks for it', async () => {
+  it('puts ruby pinyin over every Han run of the Chinese layer once the reader asks (D-034)', async () => {
     const user = userEvent.setup()
     renderArticle()
     await screen.findByTestId('article-title')
     await user.click(screen.getByTestId('toggle-zh'))
-    await user.click(await screen.findByTestId('toggle-pinyin'))
 
-    const original = await screen.findByTestId('original-text-s3')
-    const trigger = within(original).getByTestId('ann-ann_sample_3')
-    expect(trigger.querySelector('rt')?.textContent).toBe('jí')
+    // no ruby while the switch is off, even though the Chinese is on screen
+    const off = await screen.findByTestId('original-text-s1')
+    expect(off.querySelector('rt')).toBeNull()
+
+    await user.click(screen.getByTestId('toggle-pinyin'))
+    const original = await screen.findByTestId('original-text-s1')
+    // plain text between triggers gets ruby too, not only annotated words: the segment fetch runs
+    await waitFor(() => expect(original.querySelectorAll('rt').length).toBeGreaterThan(0))
+    const glossed = Array.from(original.querySelectorAll('ruby')).map((ruby) => `${ruby.textContent}`)
+    // ruby per character, over text that carries no annotation at all
+    expect(glossed).toContain('示shì')
+    expect(glossed).toContain('例lì')
+    // the annotated word keeps the dictionary's own reading (the astral 𠮷 has no library entry)
+    const s3 = await screen.findByTestId('original-text-s3')
+    expect(within(s3).getByTestId('ann-ann_sample_3').querySelector('rt')?.textContent).toBe('jí')
+    // English text and the TL;DR never carry ruby
+    expect(screen.getByTestId('segment-s1').querySelector('rt')).toBeNull()
+    expect(screen.getByTestId('tldr').querySelector('rt')).toBeNull()
   })
 
   it('keeps the paragraph anchors a #seg- link needs', async () => {
@@ -305,7 +359,7 @@ describe('term and name cards', () => {
     expect(within(card).queryByText('Senses')).toBeNull()
   })
 
-  it('keeps the person card on the D-031 content', async () => {
+  it('shows the person card as English name / Chinese name / pinyin, with its sources folded away', async () => {
     const user = userEvent.setup()
     renderArticle()
     await screen.findByTestId('article-title')
@@ -313,10 +367,73 @@ describe('term and name cards', () => {
     await user.click(screen.getByTestId('ann-ann_sample_2'))
     const card = await screen.findByTestId('context-card')
     expect(card.getAttribute('data-kind')).toBe('person')
-    expect(card.textContent).toContain('Dr. Lin Yi')
-    expect(card.textContent).toContain('Example Lab engineer')
-    expect(card.textContent).toContain('Profile not yet reviewed.')
+
+    const heading = within(card).getByTestId('card-name-heading')
+    const lines = within(heading).getAllByText(/./, { selector: 'span' })
+    expect(lines.map((line) => line.textContent)).toEqual(['Dr. Lin Yi', '林一', 'Lín Yī'])
+    expect(lines[1].getAttribute('lang')).toBe('zh-Hans')
+
+    expect(card.textContent).toContain('invented Example Lab inference engineer')
+    // D-034: no review notice, no model name, no "we haven't confirmed" line on a profiled card
+    expect(card.textContent).not.toMatch(/not yet reviewed|written by|we haven’t confirmed/i)
     expect(within(card).queryByTestId('save-word')).toBeNull()
+
+    // sources collapse behind one honest count and open in place
+    const toggle = within(card).getByTestId('entity-sources-toggle')
+    expect(toggle.textContent).toContain('Sources (2)')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(within(card).queryAllByRole('link', { name: /↗/ })).toHaveLength(0)
+    await user.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const links = within(card).getAllByRole('link', { name: /↗/ })
+    // both sample sources live on one host, so they are told apart by their titles (D-031)
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Sample interview index (fixture) ↗',
+      'Example Lab Blog about page (sample) ↗',
+    ])
+    for (const link of links) {
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+      expect(link.getAttribute('target')).toBe('_blank')
+    }
+
+    // the quoted sample person is not resolved to a profile page, so the card offers no link
+    expect(within(card).queryByTestId('card-person-link')).toBeNull()
+  })
+
+  it('puts a resolved name’s "Full profile" on its own right-aligned row with the shared arrow', async () => {
+    const user = userEvent.setup()
+    const resolved = clone(fixture)
+    resolved.annotations = resolved.annotations.map((ann) =>
+      ann.entity?.name_zh === '林一' ? { ...ann, entity: { ...ann.entity, id: 'ent_lin_yi_sample' } } : ann,
+    )
+    renderArticle(resolved)
+    await screen.findByTestId('article-title')
+    await user.click(screen.getByTestId('ann-ann_sample_2'))
+    const card = await screen.findByTestId('context-card')
+
+    const profile = within(card).getByTestId('card-person-link')
+    expect(profile.getAttribute('href')).toBe('/people/ent_lin_yi_sample')
+    expect(profile.textContent?.trim()).toBe('Full profile')
+    expect(profile.querySelector('svg')).toBeTruthy() // the shared ArrowRight, never a text "→"
+    expect(card.textContent).not.toContain('→')
+    const row = profile.parentElement
+    expect(row?.getAttribute('class')).toMatch(/moreFoot/)
+  })
+
+  it('shows only the name lines the record actually has', async () => {
+    const user = userEvent.setup()
+    const single = clone(fixture)
+    single.annotations = single.annotations.map((ann) =>
+      ann.entity?.name_zh === '林一'
+        ? { ...ann, entity: { ...ann.entity, name_zh: null, name_pinyin: null } }
+        : ann,
+    )
+    renderArticle(single)
+    await screen.findByTestId('article-title')
+    await user.click(screen.getByTestId('ann-ann_sample_2'))
+    const heading = within(await screen.findByTestId('context-card')).getByTestId('card-name-heading')
+    expect(heading.textContent).toBe('Dr. Lin Yi')
+    expect(heading.querySelectorAll('span')).toHaveLength(1)
   })
 
   it('opens on hover in a hover-capable viewport and closes when the pointer leaves', async () => {
@@ -362,7 +479,10 @@ describe('rail', () => {
     // both sample sources live on one host: they are told apart by their titles
     expect(sources).toContain('Example Lab Blog about page (sample) ↗')
     expect(sources).toContain('Sample interview index (fixture) ↗')
-    expect(within(box).getByTestId('author-attribution').textContent).toContain('Sample Summariser')
+    expect(within(box).getByTestId('author-attribution').textContent).toBe(
+      'Intro researched from the sources above.',
+    )
+    expect(box.textContent).not.toMatch(/written by|sample summariser/i)
     expect(within(box).getByTestId('author-profile-link').getAttribute('href')).toBe(
       '/people/ent_sample_author',
     )

@@ -112,6 +112,9 @@ describe('/voices cards', () => {
     const link = screen.getByTestId('voice-link-q1')
     expect(link.getAttribute('href')).toBe('/a/q1')
     expect(link.textContent).toContain('Sample story q1')
+    // D-034: the card's arrow is the shared svg icon, never a typed "→"
+    expect(link.querySelector('svg')).toBeTruthy()
+    expect(link.textContent).not.toMatch(/[\u2192\u2794\u00bb]/)
   })
 
   it('shows the first summary bullet in the same voice, labelled as ours, with no watermark', async () => {

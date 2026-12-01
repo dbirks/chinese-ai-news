@@ -47,14 +47,14 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
   }, [showZh, segments])
 
   // A control only appears when it can do something: the switch needs both layers, Mandarin
-  // highlights need learning_only annotations on a visible layer, pinyin needs the Chinese layer
-  // on screen and to carry annotations (VOC-05/07).
+  // highlights need learning_only annotations on a visible layer, pinyin needs Chinese on the page —
+  // it now annotates the whole layer, and switching it on reveals the original (VOC-05/07, D-034).
   const zhOn = showZh && langs.zh
   const showSwitch = langs.en && langs.zh
   const showLearning = annotations.some(
     (a) => a.learning_only && ((a.layer === 'en' && langs.en) || (a.layer === 'zh' && zhOn)),
   )
-  const showPinyin = zhOn && annotations.some((a) => a.layer === 'zh')
+  const showPinyin = langs.zh
 
   return (
     <section className={styles.reading} data-testid="reading-view" aria-labelledby="reading-heading">

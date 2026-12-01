@@ -167,7 +167,25 @@
             "source_url": "https://example.org/lab-blog/sample-interview"
           }
         ],
-        "status": "unreviewed"
+        "status": "unreviewed",
+        "name_pinyin": "Lín Yī",
+        "background": {
+          "text_en": "Sample biography: Dr. Lin Yi is the invented Example Lab inference engineer this fixture quotes about the sparse-attention rewrite. The text is fixture content and describes no real person.",
+          "source_title": "Sample interview index (fixture)",
+          "source_url": "https://example.org/lab-blog/interviews",
+          "source_lang": "web",
+          "summarized_by": "sample-summariser@1",
+          "sources": [
+            {
+              "title": "Sample interview index (fixture)",
+              "url": "https://example.org/lab-blog/interviews"
+            },
+            {
+              "title": "Example Lab Blog about page (sample)",
+              "url": "https://example.org/lab-blog/about"
+            }
+          ]
+        }
       },
       "kind": "person",
       "sense_id": null
@@ -295,7 +313,25 @@
           "source_url": "https://example.org/lab-blog/sample-interview"
         }
       ],
-      "status": "unreviewed"
+      "status": "unreviewed",
+      "name_pinyin": "Lín Yī",
+      "background": {
+        "text_en": "Sample biography: Dr. Lin Yi is the invented Example Lab inference engineer this fixture quotes about the sparse-attention rewrite. The text is fixture content and describes no real person.",
+        "source_title": "Sample interview index (fixture)",
+        "source_url": "https://example.org/lab-blog/interviews",
+        "source_lang": "web",
+        "summarized_by": "sample-summariser@1",
+        "sources": [
+          {
+            "title": "Sample interview index (fixture)",
+            "url": "https://example.org/lab-blog/interviews"
+          },
+          {
+            "title": "Example Lab Blog about page (sample)",
+            "url": "https://example.org/lab-blog/about"
+          }
+        ]
+      }
     },
     {
       "id": "ent_example_lab",
@@ -311,7 +347,21 @@
           "source_url": null
         }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "name_pinyin": "Shìlì Shíyànshì",
+      "background": {
+        "text_en": "Sample biography: Example Lab is the fictional Beijing research lab this column is written about. The text is fixture content and describes no real organisation.",
+        "source_title": "Example Lab Blog about page (sample)",
+        "source_url": "https://example.org/lab-blog/about",
+        "source_lang": "web",
+        "summarized_by": "sample-summariser@1",
+        "sources": [
+          {
+            "title": "Example Lab Blog about page (sample)",
+            "url": "https://example.org/lab-blog/about"
+          }
+        ]
+      }
     }
   ],
   "provenance": {
@@ -577,6 +627,7 @@
           "url": "https://example.org/lab-blog/interviews"
         }
       ]
-    }
+    },
+    "name_pinyin": "Shìlì Zuòzhě"
   }
 }

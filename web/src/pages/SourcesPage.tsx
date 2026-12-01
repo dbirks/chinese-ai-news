@@ -253,6 +253,21 @@ export function SourcesPage() {
             </>
           ) : null}
         </FeedState>
+
+        {/* D-034: the honest notices left the footer and live here, at the bottom of the page that
+            explains what we publish. Static text — it shows even when the directory failed to load. */}
+        <section className={styles.notices} data-testid="source-notices" aria-labelledby="notices-heading">
+          <h2 className={styles.noticesHeading} id="notices-heading">Notices</h2>
+          <p className={styles.noticesText}>
+            Summaries and translations are machine-generated and reviewed by a second model.
+            Translation review is not fact-checking.
+          </p>
+          <p className={styles.noticesText}>
+            Chinese is set in KingHwa OldSong (<span lang="zh-Hant">京華老宋体</span>) by TerryWang,
+            used under the author&apos;s{' '}
+            <a className={styles.noticesLink} href="/fonts/LICENSE-KingHwaOldSong.txt">free-use licence</a>.
+          </p>
+        </section>
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
-/* Site footer (D-033 §2): dark full-bleed bar (Layout renders it as a sibling of the paper shell), inner content
-   centred on the 1280px column. Prototype line 260 (desktop) / 161 (phone). Tokens only. */
+/* Site footer (D-034): one slim dark row at every width — wordmark, then the Sources link inline to
+   its right on the same baseline. The notices that used to sit here moved to /sources. Tokens only. */
 .footer {
   background: var(--bar);
   color: var(--on-bar-muted);
@@ -9,10 +9,12 @@
   max-width: var(--maxw);
   margin: 0 auto;
   box-sizing: border-box;
-  padding: 28px 40px;
+  padding: 20px 40px;
   display: flex;
-  align-items: center;
-  gap: 28px;
+  /* baseline, not centre: the wordmark is serif 17px and the link is sans 13.5px, so centring them
+     leaves the small link sitting visibly below the wordmark's baseline (owner note, D-034). */
+  align-items: baseline;
+  gap: 24px;
   font-family: var(--font-sans);
   font-size: 13.5px;
 }
@@ -26,83 +28,28 @@
   white-space: nowrap;
 }
 
-.links {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-
-.links a {
-  color: var(--on-bar-muted);
-  text-decoration: none;
-}
-
-.links a:hover {
+.brand:hover {
   color: var(--on-bar-2);
 }
 
-.spacer {
-  flex: 1 1 auto;
-}
-
-/* The honest note sits on the right, mono, small. */
-.notes {
-  text-align: right;
-}
-
-.note {
-  margin: 0;
-  max-width: 60ch;
-  margin-left: auto;
-  font-family: var(--font-mono), var(--font-zh-serif);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--on-bar-faint);
-}
-
-.note + .note {
-  margin-top: 4px;
-}
-
-.note a {
+.link {
   color: var(--on-bar-muted);
-  /* A link inside running text must not rely on colour alone (axe link-in-text-block). */
+  /* Underlined rather than colour-only (axe link-in-text-block). */
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.note a:hover {
+.link:hover {
   color: var(--on-bar-2);
 }
 
-/* Phone (≤699px): column — wordmark, then the Sources/About row, then the note (prototype line 161). */
+/* Phone: the row stays one row; only the gutter shrinks. */
 @media (max-width: 699px) {
   .inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 20px 16px 28px;
+    padding: 20px var(--gutter);
   }
 
   .brand {
     font-size: 16px;
-  }
-
-  .links {
-    gap: 20px;
-  }
-
-  .spacer {
-    display: none;
-  }
-
-  .notes,
-  .note {
-    text-align: left;
-  }
-
-  .note {
-    margin-left: 0;
-    max-width: none;
   }
 }

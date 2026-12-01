@@ -185,6 +185,21 @@ describe('/latest list', () => {
     expect(row.querySelector('[title]')?.textContent).toMatch(/^\d{2}:10$/)
   })
 
+  it('makes the whole row the link: one control per row, no nesting (D-034 stretched link)', async () => {
+    renderAt()
+    const rows = await screen.findAllByTestId('story-row')
+    expect(rows.length).toBeGreaterThan(1)
+    for (const row of rows) {
+      // exactly one interactive element: the title link, whose ::after covers the row
+      expect(row.querySelectorAll('a, button, input, select, textarea')).toHaveLength(1)
+      const link = row.querySelector('a')!
+      expect(link.getAttribute('href')).toMatch(/^\/a\//)
+      expect(link.className).toContain('titleLink')
+    }
+    // the source line is plain text, so a click on it lands on the link's overlay, not a second control
+    expect(screen.getByTestId('row-src-a').tagName).toBe('P')
+  })
+
   it('marks a story we cannot publish in full (UX-01)', async () => {
     api.getLatest.mockResolvedValue(page([story('s', { mode: 'summary_only' })]))
     renderAt()

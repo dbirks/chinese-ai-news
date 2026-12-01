@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { FeaturedWord } from '../../api/types'
-import { ArrowRight } from './Icons'
+import { ArrowRight } from '../icons/ArrowRight'
 import styles from './WordOfDay.module.css'
 
 /** The first English sense, capitalised for the slot: "compute" → "Compute". */
@@ -42,19 +42,22 @@ export function WordOfDay({
     >
       {variant === 'compact' ? (
         <>
-          <span className={`${styles.zh} ${entry.simplified.length > 2 ? styles.zhLong : ''}`} lang="zh-Hans">
-            {entry.simplified}
+          {/* D-034: the hanzi with its pinyin directly underneath, then the tag and meaning. */}
+          <span className={styles.left}>
+            <span className={`${styles.zh} ${entry.simplified.length > 2 ? styles.zhLong : ''}`} lang="zh-Hans">
+              {entry.simplified}
+            </span>
+            {entry.pinyin ? (
+              <span className={styles.pinyin} lang="zh-Latn-pinyin">
+                {entry.pinyin}
+              </span>
+            ) : null}
           </span>
           <span className={styles.right}>
             <span className={styles.row1}>
               <span className={styles.tag} lang="en">
                 Word of the day
               </span>
-              {entry.pinyin ? (
-                <span className={styles.pinyin} lang="zh-Latn-pinyin">
-                  {entry.pinyin}
-                </span>
-              ) : null}
             </span>
             {sense ? (
               <span className={styles.sense} lang="en">

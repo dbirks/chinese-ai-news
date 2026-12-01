@@ -31,28 +31,32 @@ export function trendMetaLine(item: TrendItem): string {
   return bits.join(' · ')
 }
 
-/** What the block is, in one short line: fresh time, stale warning, or an honest "quiet". */
+/**
+ * What the block is, in one short line: the fresh update time, or a stale warning. The rail only
+ * renders when the API gave it items (D-034), so there is no "quiet" wording left to print here.
+ */
 export function trendStatusLine(trends: TrendBlock): string {
-  if (trends.status === 'never') return 'no trends yet'
-  if (trends.status === 'empty') return 'quiet: nothing is trending in monitored sources'
   if (trends.status === 'stale' || trends.stale) return `stale · last updated ${dateHHMM(trends.calculated_at)}`
-  if (trends.items.length === 0) return 'quiet: nothing is trending in monitored sources'
   return `updated ${hhmm(trends.calculated_at)}`
 }
 
 /**
- * Trends in the home page's right column (D-033): a mono header row with the update time over a 2px
- * rule, then up to four items where exactly one is open. Clicking a closed row opens it and closes
- * the other; clicking the open one closes it; the first is open on load. The open item is a black box
- * that bleeds past the column: title, one dot per independent source, the synthesis (only when the
- * pipeline made one) and up to three articles. `/trending` stays an unlinked URL (DECISIONS D-033).
+ * Trends in the home page's right column (D-033 home, D-034 polish): a mono header row with the update
+ * time over a 2px rule, then up to four collapsed rows. Nothing is open on load (D-034): clicking a row
+ * opens it and closes the other; clicking the open one closes it. The open item is a black panel that
+ * sits flush under the divider line above it and bleeds a little past the column: title, one dot per
+ * independent source, the synthesis (only when the pipeline made one) and up to three articles. When
+ * the API has no trends at all the rail is not rendered — a heading over a "quiet" line was a box of
+ * nothing. `/trending` stays an unlinked URL (DECISIONS D-033).
  */
 export function TrendingRail({ trends, className }: { trends: TrendBlock; className?: string }) {
   const items = (trends.items ?? []).slice(0, MAX_ITEMS)
   const stale = trends.status === 'stale' || trends.stale
-  // undefined = "untouched", which means the first item is open; null = the reader closed it.
-  const [picked, setPicked] = useState<string | null | undefined>(undefined)
-  const openId = picked === undefined ? (items[0]?.id ?? null) : picked
+  // D-034: every item starts collapsed; null = nothing open, an id = the reader opened that one.
+  const [picked, setPicked] = useState<string | null>(null)
+  const openId = picked
+
+  if (items.length === 0) return null
 
   return (
     <section
@@ -68,74 +72,70 @@ export function TrendingRail({ trends, className }: { trends: TrendBlock; classN
           {trendStatusLine(trends)}
         </span>
       </div>
-      {items.length > 0 ? (
-        <ul className={styles.items}>
-          {items.map((item) => {
-            const open = item.id === openId
-            const meta = trendMetaLine(item)
-            const panelId = `trend-panel-${item.id}`
-            return (
-              <li className={styles.item} key={item.id} data-testid="trending-item" data-open={open || undefined}>
-                {open ? (
-                  <div className={styles.box} data-testid="trending-open">
-                    <button
-                      type="button"
-                      className={styles.boxHead}
-                      aria-expanded="true"
-                      aria-controls={panelId}
-                      onClick={() => setPicked(null)}
-                    >
-                      <span className={styles.boxTitle}>{item.title_en}</span>
-                      <ChevronDown up className={styles.chevUp} />
-                    </button>
-                    <div id={panelId} className={styles.panel}>
-                      <span className={styles.dotsRow}>
-                        <span className={styles.dots} aria-hidden="true">
-                          {Array.from({ length: MAX_DOTS }, (_, i) => (
-                            <span
-                              key={i}
-                              data-testid="trend-dot"
-                              data-on={i < item.independent_sources || undefined}
-                              className={`${styles.dot} ${i < item.independent_sources ? styles.dotOn : ''}`}
-                            />
-                          ))}
-                        </span>
-                        <span className={styles.boxMeta} title={isoTitle(item.first_seen_at)}>
-                          {meta}
-                        </span>
-                      </span>
-                      {item.synthesis ? (
-                        <p className={styles.synthesis}>{item.synthesis}</p>
-                      ) : null}
-                      {(item.articles ?? []).slice(0, MAX_ARTICLES).map((art) => (
-                        <Link to={`/a/${art.id}`} className={styles.article} key={`${item.id}-${art.id}`}>
-                          <span className={styles.articleTitle}>{art.title_en}</span>
-                          <span className={styles.articleSource}>{art.source}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
+      <ul className={styles.items}>
+        {items.map((item) => {
+          const open = item.id === openId
+          const meta = trendMetaLine(item)
+          const panelId = `trend-panel-${item.id}`
+          return (
+            <li key={item.id} className={styles.item} data-testid="trending-item" data-open={open || undefined}>
+              {open ? (
+                <div className={styles.box} data-testid="trending-open">
                   <button
                     type="button"
-                    className={styles.row}
-                    aria-expanded="false"
-                    onClick={() => setPicked(item.id)}
+                    className={styles.boxHead}
+                    aria-expanded="true"
+                    aria-controls={panelId}
+                    onClick={() => setPicked(null)}
                   >
-                    <span className={styles.rowText}>
-                      <span className={styles.rowTitle}>{item.title_en}</span>
-                      <span className={styles.rowMeta} title={isoTitle(item.first_seen_at)}>
+                    <span className={styles.boxTitle}>{item.title_en}</span>
+                    <ChevronDown up className={styles.chevUp} />
+                  </button>
+                  <div id={panelId} className={styles.panel}>
+                    <span className={styles.dotsRow}>
+                      <span className={styles.dots} aria-hidden="true">
+                        {Array.from({ length: MAX_DOTS }, (_, i) => (
+                          <span
+                            key={i}
+                            data-testid="trend-dot"
+                            data-on={i < item.independent_sources || undefined}
+                            className={`${styles.dot} ${i < item.independent_sources ? styles.dotOn : ''}`}
+                          />
+                        ))}
+                      </span>
+                      <span className={styles.boxMeta} title={isoTitle(item.first_seen_at)}>
                         {meta}
                       </span>
                     </span>
-                    <ChevronDown className={styles.chev} />
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      ) : null}
+                    {item.synthesis ? <p className={styles.synthesis}>{item.synthesis}</p> : null}
+                    {(item.articles ?? []).slice(0, MAX_ARTICLES).map((art) => (
+                      <Link to={`/a/${art.id}`} className={styles.article} key={`${item.id}-${art.id}`}>
+                        <span className={styles.articleTitle}>{art.title_en}</span>
+                        <span className={styles.articleSource}>{art.source}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.row}
+                  aria-expanded="false"
+                  onClick={() => setPicked(item.id)}
+                >
+                  <span className={styles.rowText}>
+                    <span className={styles.rowTitle}>{item.title_en}</span>
+                    <span className={styles.rowMeta} title={isoTitle(item.first_seen_at)}>
+                      {meta}
+                    </span>
+                  </span>
+                  <ChevronDown className={styles.chev} />
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

@@ -132,6 +132,21 @@ describe('glossary page (VOC-03/04, D-033)', () => {
     expect(tile.textContent).toContain(featured.entry.senses[0].english)
     expect(tile.textContent).toContain('Word of the day')
     expect(tile.getAttribute('href')).toBe(`/glossary/${featured.entry.id}`)
+
+    // D-034: three stacked lines in reading order — Chinese, then pinyin, then meaning — never side
+    // by side. The DOM order is what the single-column layout prints, at every width.
+    const order = Array.from(tile.children).map((el) => el.className)
+    const line = (key: string) => order.findIndex((c) => c.includes(key))
+    expect(line('wodZh')).toBeGreaterThanOrEqual(0)
+    expect(line('wodZh')).toBeLessThan(line('wodPinyin'))
+    expect(line('wodPinyin')).toBeLessThan(line('wodSense'))
+
+    // D-034: "Open entry" carries the shared ArrowRight svg, not a text "→"
+    const open = Array.from(tile.children).find((el) => el.className.includes('wodOpen'))
+    expect(open?.textContent).toBe('Open entry ')
+    expect(open?.querySelector('svg')).toBeTruthy()
+    expect(tile.textContent).not.toContain('→')
+
     // the featured word appears once: not again as a card
     expect(screen.queryByTestId(`term-card-${featured.entry.id}`)).toBeNull()
     expect(cards().length).toBeGreaterThan(0)
@@ -139,6 +154,23 @@ describe('glossary page (VOC-03/04, D-033)', () => {
     const card = screen.getByTestId(`term-card-${glossaryItems[0].id}`)
     expect(card.textContent).toContain(glossaryItems[0].pinyin)
     expect(card.textContent).toContain(glossaryItems[0].senses[0].english)
+  })
+
+  it('keeps the stacked lines and the honest archive note in the reused word-of-the-day tile', async () => {
+    // the "not a new term" variant must keep the same three lines and the same padding box
+    api.getFeaturedWord.mockResolvedValue({ ...featured, reason: 'fallback_reuse' })
+    renderAt('/glossary', <GlossaryPage />)
+    const tile = await screen.findByTestId('word-of-day')
+    expect(within(tile).getByTestId('wod-reused').textContent).toBe('From the archive — not a new term')
+    const order = Array.from(tile.children).map((el) => el.className)
+    const line = (key: string) => order.findIndex((c) => c.includes(key))
+    expect(line('wodZh')).toBeLessThan(line('wodPinyin'))
+    expect(line('wodPinyin')).toBeLessThan(line('wodSense'))
+    // the note sits inside the tile, above the link line, not in a tighter box of its own
+    expect(line('wodReused')).toBeGreaterThan(line('wodSense'))
+    expect(line('wodReused')).toBeLessThan(line('wodOpen'))
+    // the reused tile stays one link with no nested control
+    expect(tile.querySelectorAll('a, button')).toHaveLength(0)
   })
 
   it('hides the word-of-the-day tile once the reader filters (prototype showWod)', async () => {
@@ -258,7 +290,7 @@ describe('glossary entry page (VOC-01/02, SAVE-05, D-033)', () => {
     expect(within(charsBox).getByTestId('entry-char-推').textContent).toContain('to push')
     expect(within(charsBox).getByTestId('entry-char-理').textContent).toContain('管理')
     expect(within(charsBox).getByText(chars.note!)).toBeTruthy()
-    expect(within(charsBox).getByTestId('entry-characters-made-by').textContent).toContain(chars.made_by)
+    expect(charsBox.textContent).not.toContain(chars.made_by)
 
     const { characters: _omit, ...noChars } = entry
     api.getEntry.mockResolvedValue(noChars)

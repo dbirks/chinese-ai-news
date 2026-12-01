@@ -359,9 +359,6 @@ export function GlossaryEntryPage() {
                 ))}
               </div>
               {chars.note ? <p className={styles.charNote}>{chars.note}</p> : null}
-              <p className={styles.madeBy} data-testid="entry-characters-made-by">
-                Written by {chars.made_by}
-              </p>
             </section>
           ) : null}
         </div>

@@ -7,8 +7,9 @@ import { BASE_URL } from '../global-setup'
 
 const SECTION_KEYS = ['models_research', 'voices', 'open_source', 'industry_society']
 
-/** What the rail must always print under its heading: a state, never a blank "Trending" band. */
-const STATUS_TEXT = /updated \d{1,2}:\d{2}|quiet: nothing is trending|stale · last updated|no trends yet/
+/** What the rail prints when it is there: the update time, or the stale warning. D-034: with no
+ *  trends at all the rail is not rendered, so there is no "quiet" line to match any more. */
+const STATUS_TEXT = /updated \d{1,2}:\d{2}|stale · last updated/
 
 interface HomeApi {
   top_pick: { id: string; title_en: string; mode: string; teaser?: string[] | null } | null
@@ -61,32 +62,60 @@ test('the home top pairs the lead story with a side column carrying the trending
   await expect(pick).toBeVisible()
   await expect(pick.locator('h1 a')).toBeVisible()
 
-  // The rail sits in the side column next to the top pick — not inside it, and not in a band of its own.
+  // The rail sits in the side column next to the top pick — not inside it, and not in a band of its
+  // own. D-034: when the API has no trends there is no rail at all, heading included.
   const side = sideColumn(page)
   await expect(side).toBeVisible()
   const rail = side.getByTestId('trending-rail')
-  await expect(rail).toBeVisible()
   await expect(pick.getByTestId('trending-rail')).toHaveCount(0)
   await expect(page.getByTestId('trending-strip')).toHaveCount(0)
-
-  const status = rail.locator('h2 + span')
-  await expect(status).toBeVisible()
-  await expect(status).toContainText(STATUS_TEXT)
 
   // Items say what they are: "N sources · kind".
   const home = await homeApi(page.request)
   const expected = Math.min(4, home.trending?.items.length ?? 0)
+  if (expected === 0) {
+    await expect(rail).toHaveCount(0)
+    await expect(side.getByRole('heading', { name: 'Trends' })).toHaveCount(0)
+    return
+  }
+  await expect(rail).toBeVisible()
+  const status = rail.locator('h2 + span')
+  await expect(status).toBeVisible()
+  await expect(status).toContainText(STATUS_TEXT)
+
   await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
   await expect(rail.getByRole('heading', { name: 'Trends' })).toBeVisible()
-  if (expected > 0) {
-    await expect(rail.getByTestId('trending-item').first().getByRole('button')).toHaveAttribute('aria-expanded', 'true')
-    if (expected > 1) {
-      await rail.getByTestId('trending-item').nth(1).getByRole('button').click()
-      await expect(rail.getByRole('button', { expanded: true })).toHaveCount(1)
-      await expect(rail.getByTestId('trending-item').nth(1).getByRole('button')).toHaveAttribute('aria-expanded', 'true')
-    }
-    await expect(rail.getByTestId('trending-item').first()).toContainText(/\d+ sources? · \w+/)
+  // D-034: nothing is open on load; the reader opens one row and it is the only open panel.
+  await expect(rail.getByRole('button', { expanded: true })).toHaveCount(0)
+  await rail.getByTestId('trending-item').first().getByRole('button').click()
+  await expect(rail.getByTestId('trending-item').first().getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+  if (expected > 1) {
+    await rail.getByTestId('trending-item').nth(1).getByRole('button').click()
+    await expect(rail.getByRole('button', { expanded: true })).toHaveCount(1)
+    await expect(rail.getByTestId('trending-item').nth(1).getByRole('button')).toHaveAttribute('aria-expanded', 'true')
   }
+  await expect(rail.getByTestId('trending-item').first()).toContainText(/\d+ sources? · \w+/)
+})
+
+test('an open trend panel sits flush under the line above it (D-034)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('trending-rail')).toBeVisible()
+  const rail = page.getByTestId('trending-rail')
+  const items = rail.getByTestId('trending-item')
+  const expected = await items.count()
+  expect(expected, 'the demo seed carries at least one theme').toBeGreaterThan(0)
+
+  // open the second row when there is one (a row divider above it), else the first (the heading rule)
+  await items.nth(expected > 1 ? 1 : 0).getByRole('button').click()
+  const gap = await page.evaluate(() => {
+    const open = document.querySelector('[data-testid="trending-open"]') as HTMLElement
+    const li = open.closest('li') as HTMLElement
+    const prev = li.previousElementSibling as HTMLElement | null
+    const above = prev ?? ((li.parentElement as HTMLElement).previousElementSibling as HTMLElement)
+    return { panelTop: open.getBoundingClientRect().top, aboveBottom: above.getBoundingClientRect().bottom }
+  })
+  // no gap above the panel (sub-pixel rounding allowed)
+  expect(gap.panelTop - gap.aboveBottom).toBeLessThan(1)
 })
 
 test('the top pick prints its teaser bullets in full and no Summary label', async ({ page }) => {
@@ -116,6 +145,22 @@ test('the top pick prints its teaser bullets in full and no Summary label', asyn
   await expect(page.locator('a[href="/trending"]')).toHaveCount(0)
   await expect(pick.getByText('Summary', { exact: true })).toHaveCount(0)
   await expect(pick).not.toContainText(/generated summary|tl;?dr/i)
+})
+
+test('the whole latest row is the link: clicking its source line opens the story (D-034)', async ({ page }) => {
+  await page.goto('/latest')
+  await expect(page.getByTestId('latest-page')).toBeVisible()
+
+  const row = page.getByTestId('story-row').first()
+  const link = row.locator('a')
+  await expect(link).toHaveCount(1) // the row has exactly one control
+  const href = (await link.first().getAttribute('href')) ?? ''
+  expect(href).toMatch(/^\/a\//)
+
+  // the source line is plain text: the click lands on the title link's stretched overlay, so
+  // Playwright's own actionability check reports the anchor as the hit target — click through it.
+  await row.locator('p[class*="src"]').click({ force: true })
+  await expect(page).toHaveURL(`${BASE_URL}${href}`)
 })
 
 test('the word of the day is the compact box beside the rail, showing its meaning', async ({ page, request }) => {

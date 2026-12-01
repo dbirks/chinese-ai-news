@@ -62,22 +62,27 @@
   padding: 0 2px;
 }
 
-.triggerUncertain {
-  border-bottom-style: dashed;
-}
-
-.trigger ruby {
+.trigger ruby,
+.ruby {
   ruby-align: center;
 }
 
 /* Pinyin over Chinese (D-032 metrics audit, Chromium): the rt box is sized from the font's own
-   metrics (~14px at 0.62em), so leading on the Chinese paragraph — not line-height on rt — is what
-   keeps a mid-line gloss clear of the descenders above; .pZh uses 1.9 for that. */
-.trigger rt {
-  font-family: var(--font-mono);
-  font-size: 0.62em;
+   metrics, so leading on the Chinese paragraph — not line-height on rt — is what keeps a mid-line
+   gloss clear of the descenders above; .pZh uses 1.9 for that. One size for the whole layer, so an
+   annotated word never shouts louder than its neighbours (D-034 glosses every word). */
+.trigger rt,
+.ruby rt {
+  font-family: var(--font-sans); /* narrower than mono, so syllables rarely widen their hanzi */
+  font-size: 0.5em;
   font-weight: 400;
   color: var(--muted);
+}
+
+/* D-034 glosses every word, not just the annotated ones: a syllable is often wider than its
+   character, so without a hair of air between the glosses the line reads as one long word. */
+.ruby {
+  margin-inline: 0.12em; /* a visible gap between neighbouring syllables */
 }
 
 /* ── context card shell (ANN-04/06, D-033 frame) ───────────────────────── */
@@ -167,6 +172,7 @@
 }
 
 /* The headword doubles as the term card's 28px hanzi and the name card's English title. */
+/* The term card's 28px hanzi; the name card's head is .nameHeading below (D-034). */
 .headword {
   margin: 0;
   font-family: var(--font-zh-serif);
@@ -174,12 +180,6 @@
   line-height: 1.15; /* KingHwa sits lower in its em box than Noto (D-032) */
   font-weight: 400; /* KingHwa has one weight (D-032) */
   color: var(--ink);
-}
-
-.cardEntity .headword {
-  font-family: var(--font-serif);
-  font-size: 21px;
-  line-height: 1.25;
 }
 
 .headword:focus-visible {
@@ -194,11 +194,44 @@
   color: var(--muted);
 }
 
-.headAlt {
-  font-size: 0.7em;
+/* ── name card head (D-034): English name / Chinese name / pinyin, one line each ── */
+.nameHeading {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nameHeading:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.nameEn {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+/* Chinese is KingHwa at weight 400 only (D-032); 20px keeps it under the Latin name. */
+.nameZh {
+  font-family: var(--font-zh-serif);
   font-weight: 400;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+.namePinyin {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.3;
   color: var(--muted);
 }
+
+/* The term card keeps its 28px hanzi; the name card replaced .headword. */
 
 .close {
   flex: none;
@@ -334,13 +367,6 @@
   color: var(--ink-2);
 }
 
-.uncertain {
-  margin: 0;
-  color: var(--warn);
-  font-style: italic;
-  font-size: var(--fs-teaser);
-}
-
 .senses {
   margin: 0;
   padding: 0;
@@ -384,22 +410,10 @@
   color: var(--ink-2);
 }
 
-/* Entity background summary (Wikipedia-derived, ANN-04). */
+/* Entity intro (web-sourced, ANN-04/D-031). */
 .bgText {
   margin: 0;
   color: var(--ink-2);
-}
-
-.bgMeta {
-  margin: var(--s2) 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  color: var(--muted);
-}
-
-.empty {
-  margin: 0;
-  color: var(--muted);
 }
 
 .roles {
@@ -429,23 +443,84 @@
 
 .sourceLink:focus-visible,
 .more:focus-visible,
-.save:focus-visible {
+.save:focus-visible,
+.sourcesToggle:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.more {
-  display: inline-block;
+/* The intro's sources, folded away under one line (D-034): the card reads as an intro, not a
+   bibliography, until the reader asks. */
+.sources {
+  margin-top: var(--s3);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s2);
+}
+
+.sourcesToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font: inherit;
+  font-size: var(--fs-teaser);
+  font-family: var(--font-mono);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sourcesToggle:hover {
+  color: var(--ink);
+}
+
+/* A CSS chevron, so the card adds no icon dependency; it turns when the list opens. */
+.chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform 0.15s ease;
+  flex: none;
+}
+
+.chevron[data-open] {
+  transform: rotate(-135deg) translateY(-1px);
+}
+
+.sourceList {
+  margin: var(--s1) 0 0;
+  padding: 0 0 0 var(--s4);
+  list-style: none;
+  display: grid;
+  gap: var(--s1);
+}
+
+.sourceList li {
+  font-size: var(--fs-teaser);
+}
+
+/* "Full profile" gets its own row, pushed right, with the site's one arrow (D-034). */
+.moreFoot {
+  display: flex;
+  justify-content: flex-end;
   margin-top: var(--s4);
 }
 
-.warn {
-  margin: var(--s3) 0 0;
-  padding: var(--s2);
-  border-left: 2px solid var(--warn);
-  background: var(--paper-2);
-  color: var(--ink-2);
-  font-size: var(--fs-teaser);
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+}
+
+.linkArrow {
+  font-size: 0.85em;
 }
 
 /* ── save control (SAVE-01/03) ─────────────────────────────────────────── */

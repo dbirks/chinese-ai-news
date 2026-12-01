@@ -18,12 +18,14 @@
 
 /* ── word of the day: 2×2 black tile (cards) / full-width strip (list) ───── */
 .wod {
+  --wod-pad: 20px; /* D-034: the same inset on all four sides (phone steps it to 16px) */
+
   display: flex;
   grid-column: span 2;
   grid-row: span 2;
   flex-direction: column;
   gap: var(--s2);
-  padding: var(--s5);
+  padding: var(--wod-pad);
   background: var(--bar);
   color: var(--on-bar);
   cursor: pointer;
@@ -636,42 +638,32 @@
     display: none; /* phone: icon-only switch (prototype) */
   }
 
-  /* word of the day: full-width black strip inside the 2-column card grid */
+  /* word of the day (D-034): still three stacked lines — Chinese, pinyin, meaning — never the old
+     side-by-side split, with the same 16px inset on all four sides. "Open entry" and the archive
+     note drop out, as in the phone prototype. */
   .wod {
+    --wod-pad: 16px;
+
     grid-column: span 2;
     grid-row: auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    align-items: center;
-    gap: 5px var(--s3);
-    padding: var(--s4);
+    gap: 5px;
   }
 
   .wodTag {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: start;
+    align-self: flex-start;
     font-size: 9.5px;
   }
 
   .wodZh {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    align-self: center;
     padding-top: 0;
-    font-size: 56px;
+    font-size: 44px;
   }
 
   .wodPinyin {
-    grid-column: 2;
-    grid-row: 2;
     font-size: 13.5px;
   }
 
   .wodSense {
-    grid-column: 2;
-    grid-row: 3;
     font-size: 14.5px;
     line-height: 1.35;
   }

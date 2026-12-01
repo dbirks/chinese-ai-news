@@ -1,6 +1,6 @@
 // /sources (D-033 §3): band health counts derived from the list, humanised types, rights chips, checked labels.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import sourcesJson from '../api/fixtures/sources.json'
 import type { SourceInfo, SourcesResponse } from '../api/feeds'
@@ -91,6 +91,29 @@ describe('SourcesPage', () => {
 
     // Honest empty value for a source with no Chinese name (Sample Engineer Notes) still lists English name.
     expect(screen.getAllByText(/Sample Engineer Notes/).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says the honest notices at the bottom of the page (D-034, moved out of the footer)', async () => {
+    api.getSources.mockResolvedValue(data)
+    render(
+      <MemoryRouter>
+        <SourcesPage />
+      </MemoryRouter>,
+    )
+    const notices = await waitFor(() => screen.getByTestId('source-notices'))
+    // an h2 section, two short paragraphs
+    expect(within(notices).getByRole('heading', { level: 2, name: 'Notices' })).toBeTruthy()
+    expect(within(notices).getAllByRole('paragraph')).toHaveLength(2)
+    expect(notices.textContent).toContain(
+      'Summaries and translations are machine-generated and reviewed by a second model. Translation review is not fact-checking.',
+    )
+    // the KingHwa credit came over from the footer with its licence link
+    expect(notices.textContent).toContain('KingHwa OldSong')
+    const licence = within(notices).getByRole('link', { name: 'free-use licence' })
+    expect(licence.getAttribute('href')).toBe('/fonts/LICENSE-KingHwaOldSong.txt')
+    expect(notices.querySelector('[lang="zh-Hant"]')?.textContent).toBe('京華老宋体')
+    // and the page is not an about-anchor any more
+    expect(notices.querySelector('[id="about"], [name="about"]')).toBeNull()
   })
 
   it('keeps untrusted names as plain text (no raw HTML rendering)', async () => {

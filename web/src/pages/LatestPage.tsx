@@ -254,7 +254,9 @@ export function LatestPage() {
                             </span>
                           </div>
                           <h3 className={styles.title}>
-                            <Link to={`/a/${story.id}`}>{story.title_en}</Link>
+                            <Link to={`/a/${story.id}`} className={styles.titleLink}>
+                              {story.title_en}
+                            </Link>
                           </h3>
                           {story.teaser?.[0] ? <p className={styles.tease}>{story.teaser[0]}</p> : null}
                           <p className={styles.src} data-testid={`row-src-${story.id}`}>

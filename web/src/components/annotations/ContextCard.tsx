@@ -1,7 +1,9 @@
 // Context card that opens from an annotation trigger (ANN-03/04/06, AC-13) in the D-033 card frame.
 // One frame for both shapes: a white card with a 1px ink rule and an arrow that points down at the
 // word it came from — the compact glossary term card (290px) and the D-031 person/organization
-// name card (340px, intro + sources + "Written by").
+// name card (340px, English name / Chinese name / pinyin, intro, collapsed sources, "Full profile").
+// D-034: a card is only ever opened from something it can actually say, and it never names the
+// model that wrote the text (provenance lives in the article's "How this was made" block).
 // The card is always a small anchored popover, on desktop and on phones (NFR-02): never modal, no
 // backdrop, no focus trap — the article stays readable and scrollable behind it.
 // Exactly one card may be open at a time — `AnnotationCardProvider` holds the open id and trigger.
@@ -12,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -25,8 +28,8 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Annotation, EntityCard, GlossaryEntry } from '../../api/types'
 import { SaveWordButton, SaveWordLimitation } from './SaveWordButton'
+import { ArrowRight } from '../icons/ArrowRight'
 import styles from './annotations.module.css'
-import { modelName } from '../../lib/models'
 
 /**
  * ARCHITECTURE §8's `Annotation` has no `sense_id`, but the storage layer does
@@ -399,6 +402,44 @@ function isEntityCard(annotation: AnnotationWithSense): boolean {
   return (kind === 'person' || kind === 'organization') && annotation.entity !== null && annotation.entity !== undefined
 }
 
+/** The card this annotation would open is the name card, i.e. it needs a profiled intro to say anything. */
+function showsNameCard(annotation: AnnotationWithSense): boolean {
+  return annotation.entity !== null && annotation.entity !== undefined && !annotation.glossary
+}
+
+/** A profiled intro is an English background summary with text in it (D-034: the only thing a name card leads with). */
+export function hasProfiledIntro(entity: EntityCard | null | undefined): boolean {
+  const text = entity?.background?.text_en
+  return typeof text === 'string' && text.trim() !== ''
+}
+
+/** Does the glossary card for this annotation have a meaning or a note to show? */
+function termCardHasCopy(annotation: AnnotationWithSense): boolean {
+  const entry = annotation.glossary
+  if (!entry) return false
+  if (annotation.note?.trim()) return true
+  const used = entry.senses.find((s) => s.id === pickUsedSenseId(entry, annotation.sense_id)) ?? entry.senses[0]
+  return Boolean(used?.english.trim() || used?.note?.trim())
+}
+
+/**
+ * Whether an annotation deserves a trigger at all (D-034): the projection drops what it cannot
+ * explain, and this is the same rule applied again in the browser, so an annotation that arrives
+ * from an older snapshot or a hand-edited fixture still never underlines a word whose card would
+ * be empty. An annotation is showable when its card would carry copy:
+ *
+ * - `uncertain` picks are never shown — a guess is not context;
+ * - a name (person/organization) needs its profiled English intro;
+ * - a glossary term needs its sense or its note;
+ * - anything else needs its own contextual note.
+ */
+export function isShowable(annotation: AnnotationWithSense): boolean {
+  if (annotation.uncertain) return false
+  if (showsNameCard(annotation)) return hasProfiledIntro(annotation.entity)
+  if (annotation.glossary) return termCardHasCopy(annotation)
+  return Boolean(annotation.note?.trim())
+}
+
 function entryOf(annotation: AnnotationWithSense): GlossaryEntry | null {
   return annotation.glossary ?? null
 }
@@ -428,26 +469,36 @@ function CardHeading({
 }) {
   const entry = annotation.glossary
   const entity = entry ? null : annotation.entity
-  // Entities lead with the English name and show the Chinese name beside it (ANN-04).
-  const text = entry?.simplified ?? entity?.name_en ?? entity?.name_zh ?? annotation.surface
-  const lang = entry || (entity && !entity.name_en) ? 'zh-Hans' : undefined
-  // A term card shows the one form the reader looked up; the traditional form belongs on the entry
-  // page, where a second spelling does not read as the same word typed twice.
-  const alt = entry
-    ? null
-    : entity?.name_en && entity.name_zh && entity.name_zh.trim() !== entity.name_en.trim()
-      ? entity.name_zh
-      : null
-  const altLang = entity?.name_zh ? 'zh-Hans' : 'zh-Hant'
+  if (entry) {
+    return (
+      <h2 ref={headingRef} id={headingId} tabIndex={-1} className={styles.headword} lang="zh-Hans">
+        {entry.simplified}
+      </h2>
+    )
+  }
+  // D-034 name card: English name, Chinese name and pinyin on their own lines. A name the record
+  // only has in one language gets one line; nothing is invented to fill the others.
+  const nameZh = entity?.name_zh?.trim() || null
+  const nameEn = entity?.name_en?.trim() || null
+  const first = nameEn ?? nameZh ?? annotation.surface
+  const pinyin = nameZh && entity?.name_pinyin?.trim() ? entity.name_pinyin.trim() : null
   return (
-    <h2 ref={headingRef} id={headingId} tabIndex={-1} className={styles.headword} lang={lang}>
-      {text}
-      {alt && (
-        <span className={styles.headAlt} lang={altLang}>
-          {' '}
-          {alt}
+    <h2
+      ref={headingRef}
+      id={headingId}
+      tabIndex={-1}
+      className={styles.nameHeading}
+      data-testid="card-name-heading"
+    >
+      <span className={styles.nameEn} lang={nameEn ? 'en' : 'zh-Hans'}>
+        {first}
+      </span>
+      {nameZh && nameEn && nameEn !== nameZh ? (
+        <span className={styles.nameZh} lang="zh-Hans">
+          {nameZh}
         </span>
-      )}
+      ) : null}
+      {pinyin ? <span className={styles.namePinyin}>{pinyin}</span> : null}
     </h2>
   )
 }
@@ -455,6 +506,7 @@ function CardHeading({
 function CardBody({ annotation }: { annotation: AnnotationWithSense }) {
   if (annotation.entity && !annotation.glossary) return <EntityBody entity={annotation.entity} annotation={annotation} />
   if (annotation.glossary) return <GlossaryBody entry={annotation.glossary} annotation={annotation} />
+  // Only a contextual note is left; `isShowable` has already refused to open a card without one.
   return (
     <div className={styles.body}>
       {annotation.note ? (
@@ -464,10 +516,7 @@ function CardBody({ annotation }: { annotation: AnnotationWithSense }) {
           </p>
           <p className={styles.note}>{annotation.note}</p>
         </>
-      ) : (
-        <p className={styles.note}>No context is available for “{annotation.surface}” in this article yet.</p>
-      )}
-      {annotation.uncertain && <p className={styles.uncertain}>Sense uncertain in this context.</p>}
+      ) : null}
     </div>
   )
 }
@@ -494,8 +543,6 @@ function GlossaryBody({ entry, annotation }: { entry: GlossaryEntry; annotation:
         </p>
       ) : null}
 
-      {annotation.uncertain && <p className={styles.uncertain}>Sense uncertain in this context.</p>}
-
       {others.length > 0 && (
         <p className={styles.termOther} data-testid="term-other">
           <span className={styles.label}>Also</span>
@@ -507,10 +554,75 @@ function GlossaryBody({ entry, annotation }: { entry: GlossaryEntry; annotation:
 
       <div className={styles.termFoot}>
         <Link to={`/glossary/${entry.id}`} className={styles.termLink} data-testid="card-glossary-link">
-          Glossary entry <span aria-hidden="true">→</span>
+          Glossary entry <ArrowRight className={styles.linkArrow} />
         </Link>
       </div>
     </div>
+  )
+}
+
+/** The host a source lives on, with Wikipedia told apart from its mirrors (D-031). */
+function sourceHost(url: string): string {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase()
+    return hostname === 'wikipedia.org' || hostname.endsWith('.wikipedia.org') ? 'wikipedia.org' : hostname
+  } catch {
+    return url
+  }
+}
+
+/** Reader-facing source label: `Wikipedia` for any *.wikipedia.org page, else the bare hostname (D-031). */
+function sourceLabel(url: string, title: string): string {
+  const host = sourceHost(url)
+  if (host === 'wikipedia.org') return 'Wikipedia'
+  if (host === url) return title.trim() || url // unparseable: the title, else the string we were given
+  return host.replace(/^www\./, '')
+}
+
+/**
+ * The intro's sources, behind one collapsed line (D-034): most readers want the intro, not the
+ * bibliography, but the links stay one click away and are read in place when opened. Two sources on
+ * one host are told apart by their titles, never by a duplicated hostname (D-031).
+ */
+function SourcesDisclosure({ sources }: { sources: { title: string; url: string }[] }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  if (sources.length === 0) return null
+  const labelFor = (src: { title: string; url: string }): string =>
+    sources.filter((other) => sourceHost(other.url) === sourceHost(src.url)).length > 1
+      ? src.title.trim() || sourceLabel(src.url, src.title)
+      : sourceLabel(src.url, src.title)
+  return (
+    <section className={styles.sources} data-testid="entity-sources">
+      <button
+        type="button"
+        className={styles.sourcesToggle}
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={() => setOpen((prev) => !prev)}
+        data-testid="entity-sources-toggle"
+      >
+        {`Sources (${sources.length})`}
+        <span className={styles.chevron} aria-hidden="true" data-open={open || undefined} />
+      </button>
+      {open ? (
+        <ul className={styles.sourceList} id={listId}>
+          {sources.map((src, index) => (
+            <li key={`${src.url}-${index}`}>
+              <a
+                className={styles.sourceLink}
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={index === 0 ? 'entity-source' : undefined}
+              >
+                {`${labelFor(src)} ↗`}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   )
 }
 
@@ -518,60 +630,22 @@ function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: An
   const roles = entity.roles ?? []
   const kind = annotation.kind === 'person' || annotation.kind === 'organization' ? annotation.kind : entity.kind
   const summary = kind === 'person' || kind === 'organization' ? (entity.background ?? null) : null
-  // An empty summary is no background at all — say so instead of showing a blank block.
+  // An empty summary is no intro at all; `isShowable` already refused to underline such a name.
   const background = summary && summary.text_en.trim() ? summary : null
   const note = entity.context_note ?? annotation.note
 
-  /** Reader-facing source label: `Wikipedia` for any *.wikipedia.org page, else the bare hostname (D-031). */
-  function sourceLabel(url: string, title: string): string {
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-    } catch {
-      return title.trim() || url
-    }
-    const host = parsed.hostname.toLowerCase()
-    if (host === 'wikipedia.org' || host.endsWith('.wikipedia.org')) return 'Wikipedia'
-    return host.replace(/^www\./, '')
-  }
-
-  // One joined source line, capped at three links; the legacy single-source fields are the fallback.
-  const sourceItems = (background
+  // The legacy single-source fields are the fallback for older snapshots.
+  const sourceItems = background
     ? background.sources && background.sources.length > 0
       ? background.sources
       : [{ title: background.source_title, url: background.source_url }]
     : []
-  ).slice(0, 3)
-  const sourceNodes = sourceItems.map((src, index) => [
-    index > 0 ? ' · ' : null,
-    <a
-      key={`${src.url}-${index}`}
-      className={styles.sourceLink}
-      href={src.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-testid={index === 0 ? 'entity-source' : undefined}
-    >
-      {`${sourceLabel(src.url, src.title)} ↗`}
-    </a>,
-  ])
 
   return (
     <div className={styles.body}>
       {background && (
         <section className={styles.block} data-testid="entity-background">
           <p className={styles.bgText}>{background.text_en}</p>
-          {sourceNodes.length > 0 && (
-            <p className={styles.bgMeta} data-testid="entity-sources">
-              {'Sources: '}
-              {sourceNodes}
-            </p>
-          )}
-          {background.summarized_by ? (
-            <p className={styles.bgMeta} data-testid="entity-attribution">
-              {`Written by ${modelName(background.summarized_by) ?? background.summarized_by}`}
-            </p>
-          ) : null}
         </section>
       )}
 
@@ -584,8 +658,6 @@ function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: An
           <p className={styles.note}>{note}</p>
         </section>
       ) : null}
-
-      {!background && !note && <p className={styles.empty}>No background available yet.</p>}
 
       {roles.length > 0 && (
         <section className={styles.block}>
@@ -610,14 +682,14 @@ function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: An
         </section>
       )}
 
-      {entity.status !== 'reviewed' && <p className={styles.warn}>Profile not yet reviewed.</p>}
-      {entity.id === null && (
-        <p className={styles.warn}>We haven’t confirmed who this is beyond what the article says.</p>
-      )}
+      {background ? <SourcesDisclosure sources={sourceItems} /> : null}
+
       {entity.id !== null && (
-        <Link to={`/people/${entity.id}`} className={styles.more} data-testid="card-person-link">
-          Full profile →
-        </Link>
+        <div className={styles.moreFoot}>
+          <Link to={`/people/${entity.id}`} className={styles.more} data-testid="card-person-link">
+            Full profile <ArrowRight className={styles.linkArrow} />
+          </Link>
+        </div>
       )}
     </div>
   )

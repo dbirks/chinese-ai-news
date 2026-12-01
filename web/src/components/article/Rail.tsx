@@ -5,7 +5,7 @@ import { bylineName } from '../../lib/byline'
 import { Link } from 'react-router'
 import type { Annotation, ArticleView, GlossaryEntry } from '../../api/types'
 import { isAvailable, VOCAB_UNAVAILABLE_MESSAGE } from '../../lib/vocab'
-import { modelName } from '../../lib/models'
+import { ArrowRight } from '../icons/ArrowRight'
 import { SaveWordButton } from '../annotations/SaveWordButton'
 import { pickUsedSenseId } from '../annotations/ContextCard'
 import styles from './article.module.css'
@@ -90,17 +90,15 @@ export function AuthorBox({ article }: AuthorBoxProps) {
         </p>
       ) : null}
 
-      {background?.summarized_by ? (
+      {background ? (
         <p className={styles.authorMeta} data-testid="author-attribution">
-          {`Intro researched from the sources above and written by ${
-            modelName(background.summarized_by) ?? 'our pipeline'
-          }.`}
+          {'Intro researched from the sources above.'}
         </p>
       ) : null}
 
       {profile?.id ? (
         <Link className={styles.authorProfile} to={`/people/${profile.id}`} data-testid="author-profile-link">
-          Profile <span aria-hidden="true">→</span>
+          Profile <ArrowRight className={styles.linkArrow} />
         </Link>
       ) : null}
     </section>

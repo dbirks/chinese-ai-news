@@ -33,6 +33,8 @@ export interface Annotation { id: string; sense_id: string | null; segment_id: s
   kind: 'term'|'vocab'|'cultural'|'person'|'organization'|'contested'; learning_only: boolean; uncertain: boolean
   note: string | null; glossary: GlossaryEntry | null; entity: EntityCard | null }
 export interface EntityCard { id: string | null; kind: string; name_en: string | null; name_zh: string | null
+  /** D-034: tone-marked pinyin of name_zh (absent on older docs). */
+  name_pinyin?: string | null
   context_note: string | null; roles: { role: string; org: string | null; as_of: string | null; source_url: string | null }[]; status: string
   /** English summary of the entity's Wikipedia article (null/absent until the pipeline has one). */
   background?: { text_en: string; source_title: string; source_url: string; source_lang: 'zh' | 'en' | 'web'; summarized_by: string; sources?: { title: string; url: string }[] } | null }

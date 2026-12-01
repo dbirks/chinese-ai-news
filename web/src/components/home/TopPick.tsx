@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import type { StoryCard } from '../../api/types'
 import { formLabel } from '../../api/feeds'
+import { ArrowRight } from '../icons/ArrowRight'
 import { isoTitle, storyAge } from '../../lib/time'
-import { ArrowRight } from './Icons'
 import styles from './TopPick.module.css'
 
 /**

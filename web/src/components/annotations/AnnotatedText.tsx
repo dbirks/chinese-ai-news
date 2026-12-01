@@ -7,9 +7,11 @@ import { useCallback, useMemo, useRef } from 'react'
 import type { Annotation } from '../../api/types'
 import { splitByAnnotations } from '../../lib/codepoints'
 import { useReadingPrefs } from '../../lib/prefs'
+import { annotateWithPinyin, usePinyinSegmenter, type PinyinToken } from '../../lib/pinyin'
 import {
   ContextCard,
   cardIdFor,
+  isShowable,
   useAnnotationCards,
   useCanHover,
   type AnnotationWithSense,
@@ -31,6 +33,12 @@ export interface AnnotatedTextProps {
   pinyin?: boolean
 }
 
+/** Ruby over one run of Chinese: the word with its pinyin above it, or plain text when unknown. */
+function Ruby({ token }: { token: PinyinToken }) {
+  if (!token.pinyin) return <>{token.text}</>
+  return <ruby className={styles.ruby}>{token.text}<rt>{token.pinyin}</rt></ruby>
+}
+
 export function AnnotatedText({
   text,
   annotations,
@@ -42,14 +50,21 @@ export function AnnotatedText({
   pinyin,
 }: AnnotatedTextProps) {
   const prefs = useReadingPrefs()
-  const showPinyin = pinyin ?? prefs.pinyin
+  const showPinyin = (pinyin ?? prefs.pinyin) && layer === 'zh'
+  // D-034: the chunk is fetched on the first switch on; until it lands the text shows without ruby.
+  const segmenter = usePinyinSegmenter(showPinyin)
   const canHover = useCanHover()
   const { openId, source, triggerEl, setOpen, scheduleClose, cancelClose } = useAnnotationCards()
 
   const mine = useMemo(
     () =>
       annotations.filter(
-        (ann) => ann.segment_id === segmentId && ann.layer === layer && (learning || !ann.learning_only),
+        (ann) =>
+          ann.segment_id === segmentId &&
+          ann.layer === layer &&
+          (learning || !ann.learning_only) &&
+          // D-034: never underline a word whose card would open empty (the server filters too).
+          isShowable(ann),
       ),
     [annotations, segmentId, layer, learning],
   )
@@ -85,10 +100,30 @@ export function AnnotatedText({
     [openId, source, scheduleClose],
   )
 
+  // Chinese with pinyin on: the whole run — inside and outside the triggers — carries ruby over its
+  // words (D-034). A curated glossary reading wins over the library's for the annotated word.
+  const rubyOf = useCallback(
+    (surface: string, curated?: string | null) => {
+      if (!showPinyin) return surface
+      if (curated) {
+        return (
+          <ruby className={styles.ruby}>
+            {surface}
+            <rt>{curated}</rt>
+          </ruby>
+        )
+      }
+      const tokens = annotateWithPinyin(surface, segmenter)
+      if (!tokens) return surface
+      return tokens.map((token, i) => <Ruby key={`${token.text}-${i}`} token={token} />)
+    },
+    [showPinyin, segmenter],
+  )
+
   return (
     <span className={styles.text} data-segment-id={segmentId} lang={lang}>
       {chunks.map((chunk, index) => {
-        if (!chunk.ann) return chunk.text
+        if (!chunk.ann) return <span key={`t-${index}`}>{rubyOf(chunk.text)}</span>
         const ann = chunk.ann
         const isOpen = openId === ann.id
         const person = ann.kind === 'person' || ann.kind === 'organization'
@@ -96,12 +131,11 @@ export function AnnotatedText({
           styles.trigger,
           person ? styles.triggerPerson : styles.triggerTerm,
           ann.learning_only ? styles.triggerLearning : '',
-          ann.uncertain ? styles.triggerUncertain : '',
           isOpen ? styles.triggerOpen : '',
         ]
           .filter(Boolean)
           .join(' ')
-        const pinyinText = showPinyin && layer === 'zh' ? ann.glossary?.pinyin : undefined
+        const curated = showPinyin && ann.glossary?.simplified === chunk.text ? ann.glossary.pinyin : null
         return (
           <button
             key={`${ann.id}-${index}`}
@@ -116,14 +150,7 @@ export function AnnotatedText({
             onPointerEnter={(event) => onPointerEnter(ann, event.currentTarget, event.pointerType)}
             onPointerLeave={() => onPointerLeave(ann)}
           >
-            {pinyinText ? (
-              <ruby>
-                {chunk.text}
-                <rt>{pinyinText}</rt>
-              </ruby>
-            ) : (
-              chunk.text
-            )}
+            {rubyOf(chunk.text, curated)}
           </button>
         )
       })}

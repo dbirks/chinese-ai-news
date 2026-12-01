@@ -169,6 +169,7 @@
 }
 
 .row {
+  position: relative; /* anchor for the title link's stretched ::after */
   display: grid;
   grid-template-columns: minmax(0, 1fr) 64px;
   gap: 24px;
@@ -177,8 +178,15 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* D-034: the whole row is the link (see .titleLink::after), so the row itself carries the hover and
+   the keyboard focus ring. */
 .row:hover {
   background: var(--paper-2);
+}
+
+.row:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .rowMain {
@@ -228,9 +236,30 @@
   color: inherit;
 }
 
-.title a:hover {
+/* The row's only interactive element: a stretched pseudo-element turns the whole row into the link
+   (D-034), so the source line and the time read as part of the target. The row must stay free of
+   any other control. */
+.titleLink {
+  color: inherit;
   text-decoration: none;
+}
+
+.titleLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The row carries the keyboard ring (.row:focus-within), so the link inside it must not draw a second
+   one inside the same box. */
+.titleLink:focus-visible {
+  outline: none;
+}
+
+/* Global `a:hover` underlines; here the whole row lights up, so the title keeps the D-033 look. */
+.row:hover .titleLink {
   color: var(--accent);
+  text-decoration: none;
 }
 
 .tease {

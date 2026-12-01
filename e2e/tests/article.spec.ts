@@ -1,4 +1,6 @@
-// AC-13 / AC-17: annotation cards, article provenance and reading position under D-033.
+// AC-13 / AC-17: annotation cards, article provenance and reading position under D-033, plus the
+// D-034 owner polish: nothing underlined that opens an empty card, no model names in the reader's
+// face, a reading-time-only meta line, and a Pinyin switch that glosses the whole Chinese layer.
 import { expect, test, type Page } from '@playwright/test'
 import { demoLabArticles, showChineseHighlights } from '../global-setup'
 
@@ -55,7 +57,7 @@ test('no annotation trigger is a bare Latin acronym such as VRAM', async ({ page
   }
 })
 
-test('the summary is headed "In short" with no generated label and no paragraph citations', async ({ page }) => {
+test('the summary is headed "In short" with no generated label, no caveat and no paragraph citations', async ({ page }) => {
   const { article } = await openDemoLabArticle(page)
   const tldr = page.getByTestId('tldr')
   await expect(tldr).toBeVisible()
@@ -63,11 +65,51 @@ test('the summary is headed "In short" with no generated label and no paragraph 
 
   const text = (await tldr.innerText())
   expect(text).not.toMatch(/generated summary|tl;?dr/i)
+  // D-034: the summary's own caveats are not printed to readers
+  expect(text).not.toMatch(/\bcaveat\b/i)
   // Paragraph provenance moved out of the body copy into the box under the text (D-023).
   expect(text).not.toContain('¶')
   await expect(tldr.locator('[data-testid^="tldr-claim-"]').first()).toBeVisible()
 
   await expect(page.getByTestId('article-title')).toContainText(article.title_en)
+})
+
+test('the page shows no model name in the reader’s face, and the meta line is reading time only', async ({ page }) => {
+  await openDemoLabArticle(page)
+  const pageText = await page.locator('main').innerText()
+  // friendly names belong to the provenance block alone
+  expect(pageText).not.toMatch(/written by|word split by|made by|profile not yet reviewed/i)
+
+  const facts = page.getByTestId('reading-facts')
+  if (await facts.count()) {
+    // publication is full translation under a passed review already (ADR 0005): the line only times it
+    await expect(facts).toHaveText(/^\d+ min read$/)
+  }
+})
+
+test('the Pinyin switch puts ruby over the Chinese original, and reveals it when it was hidden', async ({ page }) => {
+  const labs = await demoLabArticles(page.request)
+  await page.goto(`/a/${labs[0].id}`)
+  const view = page.getByTestId('reading-view')
+  const pinyin = page.getByTestId('toggle-pinyin')
+  await expect(pinyin).toBeVisible()
+
+  // the Chinese layer is off: switching pinyin on turns it on too, so the control is never a no-op
+  await expect(view.locator('[data-testid^="original-"]')).toHaveCount(0)
+  await pinyin.click()
+  await expect(page.getByTestId('toggle-zh')).toHaveAttribute('aria-checked', 'true')
+  const original = view.locator('[data-testid^="original-"]').first()
+  await expect(original).toBeVisible()
+
+  // the lazy pinyin chunk lands and glosses the Han words, not just the annotated ones
+  await expect.poll(async () => original.locator('rt').count(), 'ruby pinyin over the original').toBeGreaterThan(0)
+  const withRuby = await original.locator('ruby').count()
+  const triggers = await view.locator('[data-segment-id] button[aria-haspopup="dialog"]').count()
+  expect(withRuby, 'more words are glossed than the few that carry a card').toBeGreaterThan(triggers)
+
+  // switching it off takes the ruby away again
+  await pinyin.click()
+  await expect(original.locator('rt')).toHaveCount(0)
 })
 
 test('the headline includes its Chinese title and the page shows no mode badge', async ({ page }) => {
@@ -162,12 +204,23 @@ test.describe('phone width (390x844)', () => {
 
 test('opening a related story starts the new page at the top', async ({ page }) => {
   const labs = await demoLabArticles(page.request)
-  await page.goto(`/a/${labs[0].id}`)
+  // The demo corpus is small and its related list is genuinely empty for some stories (the empty
+  // state has its own unit test), so the scroll check runs on one that does have a related piece.
+  let relatedOf: { id: string; related: { id: string }[] } | null = null
+  for (const lab of labs) {
+    const res = await page.request.get(`/api/articles/${lab.id}`)
+    if (!res.ok()) continue
+    const body = (await res.json()) as { id: string; related?: { id: string }[] }
+    if ((body.related ?? []).length > 0) relatedOf = { id: body.id, related: body.related ?? [] }
+  }
+  expect(relatedOf, 'at least one demo story carries a related piece').not.toBeNull()
+
+  await page.goto(`/a/${relatedOf!.id}`)
   const related = page.getByTestId('related').getByRole('link').first()
   await related.scrollIntoViewIfNeeded()
   expect(await page.evaluate(() => window.scrollY), 'the related list sits below the fold').toBeGreaterThan(200)
   await related.click()
-  await expect(page).not.toHaveURL(new RegExp(`/a/${labs[0].id}$`))
+  await expect(page).not.toHaveURL(new RegExp(`/a/${relatedOf!.id}$`))
   await expect(page.getByTestId('article-page')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })

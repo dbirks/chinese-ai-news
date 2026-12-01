@@ -131,16 +131,19 @@ describe('home page', () => {
     expect(ids).toEqual(['section-models_research', 'section-voices', 'section-open_source', 'section-industry_society'])
   })
 
-  it('gives only the first story of a column its teaser, clamped', async () => {
+  it('gives the section columns titles only — no teaser on any item (D-034)', async () => {
     renderHome(fixture)
     const col = await screen.findByTestId('section-models_research')
     const items = within(col).getAllByTestId('story-item')
     expect(items.length).toBeGreaterThan(1)
     const first = fixture.sections.find((s) => s.key === 'models_research')!.items[0]
-    expect(within(items[0]).getByTestId('story-teaser').textContent).toBe(first.teaser.join(' '))
-    for (const rest of items.slice(1)) {
-      expect(within(rest).queryByTestId('story-teaser')).toBeNull()
+    expect(first.teaser.length, 'the fixture does carry teaser text').toBeGreaterThan(0)
+    for (const item of items) {
+      expect(within(item).queryByTestId('story-teaser')).toBeNull()
     }
+    // the headline and the source/meta line stay
+    expect(items[0].textContent).toContain(first.title_en)
+    expect(items[0].textContent).toContain(first.source.name)
   })
 
   it('keeps the dithered band on every section column', async () => {
@@ -150,7 +153,17 @@ describe('home page', () => {
   })
 
   it('marks link-only stories and shows a found-time when there is no publish date', async () => {
-    renderHome(fixture)
+    // The fixture dates are fixed, so an "N hours ago" assertion would age out (it did on 2026-12-01).
+    // Re-stamp the undated sample relative to now; the point of the test is the shape of the line.
+    const timed = structuredClone(fixture)
+    for (const section of timed.sections) {
+      for (const item of section.items) {
+        if (item.published_at === null) {
+          item.discovered_at = new Date(Date.now() - 5 * 3_600_000).toISOString()
+        }
+      }
+    }
+    renderHome(timed)
     await screen.findByTestId('top-pick')
     expect(screen.getAllByText(/· link only$/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/found \d+[mhd]/).length).toBeGreaterThan(0)
@@ -196,24 +209,23 @@ describe('home page', () => {
     expect(rail.textContent).toContain('1 source · Single source · ')
   })
 
-  it('opens the first trend on load with dots, synthesis and its articles', async () => {
+  it('starts with every trend collapsed and opens the one the reader clicks', async () => {
     renderHome(fixture)
     const rail = await screen.findByTestId('trending-rail')
-    const [first, second] = within(rail).getAllByTestId('trending-item')
+    const closed = within(rail).getAllByTestId('trending-item')
+    // D-034: nothing is open on load
+    expect(within(rail).queryAllByTestId('trending-open')).toHaveLength(0)
+    expect(within(rail).getAllByRole('button', { expanded: false })).toHaveLength(closed.length)
+
     const item = fixture.trending.items[0]
+    await userEvent.click(within(rail).getByRole('button', { name: new RegExp(item.title_en) }))
 
-    expect(within(first).getByRole('button', { expanded: true })).toBeTruthy()
-    expect(within(second).getByRole('button', { expanded: false })).toBeTruthy()
-
-    // one dot per independent source, six at most
-    const dots = within(first).getAllByTestId('trend-dot')
-    expect(dots).toHaveLength(6)
-    expect(dots.filter((d) => d.getAttribute('data-on'))).toHaveLength(6)
-
-    expect(first.textContent).toContain(item.synthesis!)
-
-    // the open item lists up to three of its articles, linking to the story pages
-    const links = within(first).getAllByRole('link')
+    const open = within(rail).getAllByTestId('trending-item')[0]
+    expect(within(open).getByRole('button', { expanded: true })).toBeTruthy()
+    expect(within(open).getAllByTestId('trend-dot')).toHaveLength(6)
+    expect(within(open).queryAllByTestId('trend-dot').every((d) => d.getAttribute('data-on'))).toBe(true)
+    expect(open.textContent).toContain(item.synthesis!)
+    const links = within(open).getAllByRole('link')
     expect(links).toHaveLength(Math.min(3, item.articles.length))
     expect(links[0].getAttribute('href')).toBe(`/a/${item.articles[0].id}`)
     expect(links[0].textContent).toContain(item.articles[0].title_en)
@@ -230,9 +242,13 @@ describe('home page', () => {
     }))
     renderHome(big)
     const rail = await screen.findByTestId('trending-rail')
+    await userEvent.click(
+      within(rail).getByRole('button', { name: new RegExp(big.trending.items[0].title_en) }),
+    )
     const open = within(rail).getAllByTestId('trending-item')[0]
-    expect(within(open).getAllByTestId('trend-dot')).toHaveLength(6)
-    expect(within(open).getAllByTestId('trend-dot').every((d) => d.getAttribute('data-on'))).toBe(true)
+    const dots = within(open).getAllByTestId('trend-dot')
+    expect(dots).toHaveLength(6)
+    expect(dots.every((d) => d.getAttribute('data-on'))).toBe(true)
     expect(within(open).getAllByRole('link')).toHaveLength(3)
   })
 
@@ -241,6 +257,9 @@ describe('home page', () => {
     bare.trending.items[0].synthesis = null
     renderHome(bare)
     const rail = await screen.findByTestId('trending-rail')
+    await userEvent.click(
+      within(rail).getByRole('button', { name: new RegExp(bare.trending.items[0].title_en) }),
+    )
     const open = within(rail).getAllByTestId('trending-item')[0]
     expect(open.querySelector('[class*="synthesis"]')).toBeNull()
     expect(open.textContent).toContain(bare.trending.items[0].title_en)
@@ -271,15 +290,14 @@ describe('home page', () => {
     renderHome(fixture)
     const rail = await screen.findByTestId('trending-rail')
     const first = fixture.trending.items[0]
+    await userEvent.click(within(rail).getByRole('button', { name: new RegExp(first.title_en) }))
+    expect(within(rail).getAllByTestId('trending-open')).toHaveLength(1)
+
     await userEvent.click(
       within(rail).getByRole('button', { name: new RegExp(first.title_en), expanded: true }),
     )
     expect(within(rail).queryAllByTestId('trending-open')).toHaveLength(0)
     expect(within(rail).getAllByRole('button', { expanded: false }).length).toBeGreaterThan(0)
-
-    // and clicking a closed one now opens it
-    await userEvent.click(within(rail).getByRole('button', { name: new RegExp(first.title_en) }))
-    expect(within(rail).getAllByTestId('trending-open')).toHaveLength(1)
   })
 
   it('says when the trend block is stale', async () => {
@@ -288,11 +306,17 @@ describe('home page', () => {
     expect(rail.textContent).toContain('stale · last updated')
   })
 
-  it('says it is quiet when nothing is trending', async () => {
+  it('hides the whole rail when the API has no trends (D-034)', async () => {
     renderHome({ ...fixture, trending: { ...fixture.trending, status: 'empty', items: [] } })
-    const rail = await screen.findByTestId('trending-rail')
-    expect(rail.textContent).toContain('quiet: nothing is trending in monitored sources')
+    await screen.findByTestId('top-pick')
+    // no heading, no status line, no empty black box
+    expect(screen.queryByTestId('trending-rail')).toBeNull()
     expect(screen.queryAllByTestId('trending-item')).toHaveLength(0)
+    // a null trend block stays hidden too
+    cleanup()
+    renderHome({ ...fixture, trending: null as unknown as typeof fixture.trending })
+    await screen.findByTestId('top-pick')
+    expect(screen.queryByTestId('trending-rail')).toBeNull()
   })
 
   it('shows the update time when the block is fresh', async () => {
@@ -308,6 +332,8 @@ describe('home page', () => {
     expect(screen.queryByTestId('top-pick')).toBeNull()
     expect(within(top).getByTestId('word-of-day-compact')).toBeTruthy()
     expect(within(rail).getAllByTestId('trending-item').length).toBeGreaterThan(0)
+    // D-034: the collapsed rail is all rows, no open panel until the reader clicks one
+    expect(within(rail).queryAllByTestId('trending-open')).toHaveLength(0)
     // the replacement for the missing lead is the link to the weekly top list, not a fake pick
     expect(screen.queryByTestId('top-pick')).toBeNull()
   })

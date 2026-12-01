@@ -2,31 +2,19 @@ import { Link } from 'react-router'
 import styles from './Footer.module.css'
 
 /**
- * Site footer (D-033 §2): dark full-bleed bar. Left — wordmark and the Sources / About links; right — the honest
- * note (machine-generated disclaimer + the KingHwa OldSong credit and licence). There is no /about route yet
- * (routes.tsx), so About points at the About anchor on /sources.
+ * Site footer (D-034 owner polish): one slim dark row at every width — the wordmark on the left and
+ * the Sources link inline to its right. There is no About page and no font notice here; both the
+ * machine-generated disclaimer and the KingHwa OldSong credit now live in the Notices section on
+ * /sources, so the bar stays one line on a phone as well as on a desktop.
  */
 export function Footer() {
   return (
     <footer className={styles.footer} data-testid="site-footer">
       <div className={styles.inner}>
         <Link to="/" className={styles.brand}>Chinese AI News</Link>
-        <span className={styles.links}>
-          <Link to="/sources">Sources</Link>
-          <Link to="/sources#about">About</Link>
-        </span>
-        <span className={styles.spacer} aria-hidden="true" />
-        <div className={styles.notes}>
-          <p className={styles.note}>
-            Summaries and translations are machine-generated and reviewed by a second model.
-            Translation review is not fact-checking.
-          </p>
-          <p className={styles.note}>
-            Chinese is set in KingHwa OldSong (<span lang="zh-Hant">京華老宋体</span>) by TerryWang,
-            used under the author&apos;s{' '}
-            <a href="/fonts/LICENSE-KingHwaOldSong.txt">free-use licence</a>.
-          </p>
-        </div>
+        {/* Underlined: two links side by side on a dark block is exactly where axe's
+            link-in-text-block wants more than colour to mark the link. */}
+        <Link to="/sources" className={styles.link}>Sources</Link>
       </div>
     </footer>
   )

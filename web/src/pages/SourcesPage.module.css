@@ -241,6 +241,37 @@
   color: var(--ink-3);
 }
 
+/* --- notices (D-034): the machine-generated disclaimer and the font licence, moved out of the footer --- */
+.notices {
+  max-width: 74ch;
+  margin-top: var(--s6);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--rule);
+}
+
+.noticesHeading {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: var(--fs-h2);
+  color: var(--ink);
+}
+
+.noticesText {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.noticesLink {
+  /* Underlined, not colour-only: a link inside running text (axe link-in-text-block). */
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* --- tablet (700–1099px): the dense 6-column table only has room at desktop, so this blend drops to the
    same cards the phone uses (band counts + NOTE label stay), with a slightly larger gutter than phone. */
 @media (max-width: 1099px) {
@@ -319,5 +350,11 @@
 
   .methodology {
     max-width: none;
+  }
+
+  .notices {
+    max-width: none;
+    margin-top: var(--s5);
+    padding-top: var(--s3);
   }
 }
