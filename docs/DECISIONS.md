@@ -190,4 +190,7 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   stale dates.
 - 13 personal AI/tech blogs added for Voices (researched by a pi worker, every feed curl-verified, robots allows `*`;
   see docs/SOURCES.md). echovic.com stays off: its feed is 9.4 MB, over the 5 MB fetch cap.
+- Owner asked for the Chinese "Hacker News" sites: Solidot and V2EX's openai node added. Not added: Readhub (an
+  aggregator of outlets we already read), 36Kr (anti-bot on the main feed; only 2-line newsflashes work), 机器之心
+  (no feed), Jike and Zhihu (login/anti-bot), Juejin (short user posts). QbitAI and OSChina were already in.
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.

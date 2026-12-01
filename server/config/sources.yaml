@@ -874,3 +874,52 @@ sources:
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
+
+  # ── D-035 (2026-12-01, owner request): Chinese "Hacker News" community sources ──
+  - id: solidot
+    name: Solidot
+    name_zh: 奇客资讯网
+    homepage: https://www.solidot.org/
+    languages: [zh-Hans]
+    region: null
+    source_type: community
+    topics: [open_source, research, technology_culture]
+    section_hint: industry_society
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.solidot.org/index.rss
+    poll_interval_s: 3600
+    priority: 55
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© solidot.org"
+    license_url: null
+    terms_notes: "Community-edited science/tech news (Slashdot model). robots.txt 'User-agent: * Allow: /' (blocks only YisouSpider/Sogou/Yahoo). Feed: 20 items, excerpts. Deferred on 2026-11-28 as a backup to oschina/hellogithub; added 2026-12-01 at the owner's request. Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {status: 200, items: 20, full_content: false, robots: allowed}
+
+  - id: v2ex_ai
+    name: V2EX (OpenAI / AI node)
+    name_zh: V2EX
+    homepage: https://www.v2ex.com/go/openai
+    languages: [zh-Hans]
+    region: null
+    source_type: community
+    topics: [agents, developer_tools, model_releases]
+    section_hint: open_source
+    adapter: rss
+    adapter_config:
+      feed_url: https://www.v2ex.com/feed/openai.xml
+    poll_interval_s: 3600
+    priority: 50
+    rights_mode: full
+    rights_basis: owner_private_tailnet
+    max_excerpt_chars: 0
+    attribution: "© V2EX and the post's author"
+    license_url: null
+    terms_notes: "Developer forum; the openai node is where Chinese developers discuss AI models, tools and pricing. robots.txt disallows only /backstage, /signin, /signout, /settings for '*'. Forum rules forbid users posting AI-generated content and full reposts (a rule for members; we link every story back). Opening posts only, excerpts in the feed. The screener drops low-substance threads (below_threshold). Full translation on the owner's private tailnet (ADR 0005)."
+    enabled: true
+    verified_at: "2026-12-01"
+    verification: {status: 200, items: 50, full_content: false, robots: allowed}
