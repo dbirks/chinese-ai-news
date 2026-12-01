@@ -30,8 +30,8 @@
 
 .featuredZh {
   font-family: var(--font-zh-serif);
-  font-weight: 900;
-  font-size: 32px;
+  font-weight: 400; /* KingHwa has one weight (D-032) */
+  font-size: 34px;
   line-height: 1.2;
   color: var(--ink);
 }
@@ -75,6 +75,7 @@
 
 .featuredExampleZh {
   font-family: var(--font-zh-serif);
+  font-size: var(--fs-body);
   color: var(--ink-2);
 }
 
@@ -486,9 +487,9 @@
 
 .deckZh {
   font-family: var(--font-zh-serif);
-  font-weight: 900;
+  font-weight: 400; /* KingHwa has one weight (D-032) */
   font-size: 40px;
-  line-height: 1.15;
+  line-height: 1.25;
   color: var(--ink);
 }
 

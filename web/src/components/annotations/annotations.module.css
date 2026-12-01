@@ -49,6 +49,9 @@
   ruby-align: center;
 }
 
+/* Pinyin over Chinese (D-032 metrics audit, Chromium): the rt box is sized from the font's own
+   metrics (~14px at 0.62em), so leading on the Chinese paragraph — not line-height on rt — is what
+   keeps a mid-line gloss clear of the descenders above; .pZh/.quote use 1.8 for that. */
 .trigger rt {
   font-family: var(--font-mono);
   font-size: 0.62em;
@@ -89,6 +92,11 @@
   font-size: 1.4rem;
 }
 
+/* Same reason for the Chinese example line: 17px is desktop body size, the phone card is tighter. */
+.card.cardPhone .exampleZh {
+  font-size: 16px;
+}
+
 .card.cardPhone .close {
   width: 32px;
   height: 32px;
@@ -106,7 +114,7 @@
   margin: 0;
   font-family: var(--font-zh-serif);
   font-size: 28px;
-  line-height: 1.15;
+  line-height: 1.3; /* KingHwa sits lower in its em box than Noto: 1.15 crowded the rule above (D-032) */
   font-weight: 400; /* KingHwa has one weight (D-032) */
   color: var(--ink);
 }
@@ -230,7 +238,8 @@
 .exampleZh {
   margin: 0;
   font-family: var(--font-zh-serif);
-  font-size: var(--fs-body);
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--ink);
 }
 

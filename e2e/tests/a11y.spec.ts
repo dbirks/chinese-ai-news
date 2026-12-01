@@ -26,6 +26,9 @@ const PAGES: { name: string; path: string; ready: string }[] = [
   { name: 'glossary', path: '/glossary', ready: 'glossary-page' },
   { name: 'saved', path: '/saved', ready: 'saved-page' },
   { name: 'sources', path: '/sources', ready: 'sources-page' },
+  // D-032: the "see all results" page that the masthead field hands off to, filled with a seeded term
+  // so the audited DOM carries both glossary and story rows.
+  { name: 'search', path: `/search?q=${encodeURIComponent('算力')}`, ready: 'search-results' },
 ]
 
 async function open(page: Page, target: (typeof PAGES)[number]): Promise<void> {
@@ -67,6 +70,13 @@ for (const size of [
 
       test(`${label}: Tab reaches the main nav within 5 presses`, async ({ page }) => {
         await open(page, target)
+        // Start the walk where a keyboard reader entering the document starts: at the first tab stop
+        // (the skip link). Some pages take focus themselves — the search page lands in its own box —
+        // and blur() alone is not enough, because Chromium then resumes tabbing from where focus was.
+        await page.evaluate(() => {
+          const first = document.querySelector<HTMLElement>('a[href], button, input, [tabindex]')
+          first?.focus()
+        })
         const trail: string[] = []
         for (let press = 1; press <= 5; press += 1) {
           await page.keyboard.press('Tab')
@@ -82,5 +92,46 @@ for (const size of [
         expect(false, `main nav never focused (focus order: ${trail.join(' → ')})`).toBe(true)
       })
     }
+
+    // The D-032 masthead is a dark bar with small light text: exactly where contrast problems hide,
+    // so the bar gets its own audit at both widths (it is also inside every page audit above).
+    test(`masthead bar @ ${size.width}: no serious or critical violations`, async ({ page }, testInfo: TestInfo) => {
+      await page.goto('/')
+      await expect(page.getByTestId('trending-rail')).toBeVisible()
+      const results = await new AxeBuilder({ page }).include('[data-testid="masthead"]').analyze()
+      for (const v of results.violations.filter((x) => !BLOCKING.has(x.impact ?? ''))) {
+        testInfo.annotations.push({ type: `axe-${v.impact}`, description: describeViolations([v]).join('; ') })
+      }
+      expect(describeViolations(results.violations.filter((v) => BLOCKING.has(v.impact ?? '')))).toEqual([])
+    })
+
+    // Regression guard: the listbox owns only option rows (chips, headings and the footer sit outside it).
+    test(
+      `masthead with an open search dropdown @ ${size.width}: no serious or critical violations`,
+      async ({ page }, testInfo: TestInfo) => {
+        await page.goto('/')
+        await expect(page.getByTestId('trending-rail')).toBeVisible()
+        const input = page.getByTestId('inline-search-input')
+        await input.click()
+        await input.fill('算力') // fill, not per-key CJK insertion (see search.spec.ts)
+        await expect(page.getByTestId('inline-search-dropdown').getByRole('option').first()).toBeVisible()
+
+        const results = await new AxeBuilder({ page }).analyze()
+        const minor = results.violations.filter((v) => !BLOCKING.has(v.impact ?? ''))
+        for (const v of minor) {
+          testInfo.annotations.push({ type: `axe-${v.impact}`, description: describeViolations([v]).join('; ') })
+        }
+        expect(describeViolations(results.violations.filter((v) => BLOCKING.has(v.impact ?? '')))).toEqual([])
+      },
+    )
+
+    test(`masthead nav and search are labelled @ ${size.width}`, async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByTestId('trending-rail')).toBeVisible()
+      const nav = page.getByRole('navigation', { name: 'Main' })
+      await expect(nav.getByRole('link')).toHaveCount(6)
+      await expect(nav.getByRole('link', { name: 'Top', exact: true })).toHaveAttribute('aria-current', 'page')
+      await expect(page.getByRole('search').getByRole('combobox')).toBeVisible()
+    })
   })
 }

@@ -1,50 +1,46 @@
 import { Link } from 'react-router'
-import type { StoryCard, TrendBlock } from '../../api/types'
-import { MetaLine } from './MetaLine'
-import { TrendingRail } from './TrendingRail'
+import type { StoryCard } from '../../api/types'
+import { formLabel } from '../../api/feeds'
+import { isoTitle, storyAge } from '../../lib/time'
 import styles from './TopPick.module.css'
 
 /**
- * The lead story block of design 10d: kicker + headline, the generated summary bullets, and the
- * trending rail in the freed third column. No decorative image block — the rail carries it.
+ * The lead story block of the new home top (handoff D-032 §3): kicker, big serif headline, one mono
+ * meta line (source · age · form), then the summary points under a rule — every teaser bullet in
+ * full, no clamp, no "Summary" label. The trending rail and the word of the day live in the right
+ * column next to this block (see HomePage), not inside it.
  */
 export function TopPick({
   story,
   sectionName,
-  trends,
 }: {
   story: StoryCard
   sectionName: string | null
-  trends: TrendBlock | null
 }) {
   const bullets = story.teaser ?? []
+  const form = (story.forms ?? [])[0]
   return (
     <section className={styles.top} data-testid="top-pick">
-      <div className={styles.lead}>
-        <p className={styles.kicker}>Top pick{sectionName ? ` · ${sectionName}` : ''}</p>
-        <h1 className={styles.title}>
-          <Link to={`/a/${story.id}`}>{story.title_en}</Link>
-        </h1>
-        <MetaLine story={story} variant="lead" />
-      </div>
-      <div className={styles.bullets}>
-        <p className={styles.label}>
-          Summary
-        </p>
-        {bullets.length > 0 ? (
-          <ul className={styles.list}>
-            {bullets.map((bullet, i) => (
-              <li className={styles.bullet} key={i}>
-                <span className={styles.dot} aria-hidden="true">•</span>
-                <span>{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.none}>This story is linked only, so there is no summary.</p>
-        )}
-      </div>
-      {trends ? <TrendingRail trends={trends} className={styles.rail} /> : null}
+      <p className={styles.kicker}>Top pick{sectionName ? ` · ${sectionName}` : ''}</p>
+      <h1 className={styles.title}>
+        <Link to={`/a/${story.id}`}>{story.title_en}</Link>
+      </h1>
+      <p className={styles.meta} title={isoTitle(story.published_at ?? story.discovered_at)}>
+        {story.source?.name ?? 'Unknown source'} · {storyAge(story)}
+        {form ? ` · ${formLabel(form)}` : ''}
+      </p>
+      {bullets.length > 0 ? (
+        <ul className={styles.list}>
+          {bullets.map((bullet, i) => (
+            <li className={styles.bullet} key={i}>
+              <span className={styles.marker} aria-hidden="true" />
+              <span>{bullet}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.none}>This story is linked only, so there is no summary.</p>
+      )}
     </section>
   )
 }

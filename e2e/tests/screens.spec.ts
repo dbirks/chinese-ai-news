@@ -26,8 +26,29 @@ test.beforeAll(async ({ playwright }) => {
 })
 
 /** Each visit is repeatable: it navigates from wherever the page is and lands on the shot target. */
+/** Seeded demo term used to populate the search frames (see `cain glossary seed` + `cain demo seed`). */
+const TERM = '算力'
+
 const SHOTS: { name: string; ready: string; visit: (page: Page) => Promise<unknown> }[] = [
   { name: 'home', ready: 'trending-rail', visit: (p) => p.goto('/') },
+  {
+    // D-032 §2: the masthead field with its live dropdown — the empty-query state, which is what the
+    // design frames (14b desktop / 14d phone) show.
+    name: 'search-open',
+    ready: 'inline-search-dropdown',
+    visit: async (p) => {
+      await p.goto('/')
+      await expect(p.getByTestId('trending-rail')).toBeVisible()
+      await p.getByTestId('inline-search-input').click()
+      await expect(p.getByTestId('inline-search-chip-suanli')).toBeVisible()
+    },
+  },
+  {
+    // The "see all results" page, filled so the frame is not an empty state.
+    name: 'search',
+    ready: 'search-results',
+    visit: (p) => p.goto(`/search?q=${encodeURIComponent(TERM)}`),
+  },
   { name: 'latest', ready: 'latest-page', visit: (p) => p.goto('/latest') },
   { name: 'top', ready: 'top-page', visit: (p) => p.goto('/top') },
   { name: 'voices', ready: 'voices-page', visit: (p) => p.goto('/voices') },

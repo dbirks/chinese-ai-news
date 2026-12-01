@@ -8,6 +8,27 @@
   color: var(--ink-2);
 }
 
+/* --- home top (handoff D-032 §3): lead story beside a 340px side column --- */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 44px;
+  padding: 32px 40px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+/* The compact box serves desktop and tablet, the tall one only phones; CSS, not JS, chooses. */
+.side .wordTall {
+  display: none;
+}
+
 .sections {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -53,17 +74,46 @@
 
 .loadTop {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px;
-  gap: var(--s6);
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 44px;
 }
 
 .leadCol,
-.bulletCol,
 .loadCol {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.sideCol {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+/* The dark word-of-the-day box, hinted at with slightly lighter bars. */
+.wordBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  background: var(--bar);
+}
+
+.wordBox .bar {
+  background: var(--bar-2);
 }
 
 .railCol {
@@ -86,55 +136,50 @@
   border-bottom: 1px solid var(--rule);
 }
 
-/* No lead story: the trending rail stands on its own under the masthead. */
-.trendingAlone {
-  padding: 16px var(--gutter) 18px;
-  border-bottom: 1px solid var(--rule-strong);
+/* No top pick: the side column takes the whole row, word box left, trending right (the old
+   trendingAlone band, now in the same shape as the tablet layout). */
+@media (min-width: 700px) {
+  .topSolo .side {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
 }
 
-.bar {
-  height: 12px;
-  background: var(--paper-2);
-}
+/* Tablet: top pick full width, then word box and trending side by side under it. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 28px var(--gutter);
+  }
 
-.h1 {
-  height: 30px;
-}
-
-.bandBar {
-  height: 34px;
-  background: var(--paper-2);
-}
-
-.loadRow {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gap-col);
-}
-
-@media (max-width: 1099px) {
-  .sections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--s5);
+  .side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
   }
 
   .loadTop {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
   }
 
-  .railCol {
-    grid-column: 1 / -1;
+  .sideCol {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .sections {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--s6);
-  }
-
-  .railHead {
-    grid-column: 1 / -1;
-  }
-
-  .railRow {
-    border-bottom: 1px solid var(--rule);
+    row-gap: var(--s5);
   }
 
   .loadRow {
@@ -143,7 +188,29 @@
   }
 }
 
+/* Phone: one column — top pick, trending, then the tall word box. */
 @media (max-width: 699px) {
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 20px 16px 28px;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .side .wordCompact {
+    display: none;
+  }
+
+  .side .wordTall {
+    display: flex;
+  }
+
   .sections {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -156,13 +223,15 @@
   }
 
   .loadTop {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     gap: var(--s4);
   }
 
-
-  .railCol {
-    grid-template-columns: minmax(0, 1fr);
+  .sideCol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
   }
 
   .loadRow {

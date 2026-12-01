@@ -290,7 +290,17 @@
 .pZh {
   font-family: var(--font-zh-serif);
   font-size: 17px;
-  line-height: 1.75;
+  line-height: 1.8; /* 17px x 1.8: a mid-line pinyin rt box (14px tall) cleared the descenders of
+                       the line above by only ~0.4px at 1.75 in the D-032 metrics audit */
+}
+
+/* KingHwa quotes read smaller and tighter than the Latin quote they sit beside in the
+   bilingual grid, so the Chinese layer gets the same face, size and leading as Chinese
+   body text (D-032 §5). Font-size is on the line box, never on a Latin rule. */
+.quote > span:lang(zh-Hans) {
+  font-family: var(--font-zh-serif);
+  font-size: 17px;
+  line-height: 1.8;
 }
 
 .sub {

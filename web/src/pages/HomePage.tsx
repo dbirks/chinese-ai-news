@@ -3,6 +3,8 @@ import { getHome } from '../api/client'
 import type { HomeResponse, SectionKey } from '../api/types'
 import { TopPick } from '../components/home/TopPick'
 import { TrendingRail } from '../components/home/TrendingRail'
+import { WordOfDay } from '../components/home/WordOfDay'
+import { useWordOfDay } from '../components/home/useWordOfDay'
 import { SectionColumn } from '../components/home/SectionColumn'
 import { dateHHMM } from '../lib/time'
 import styles from './HomePage.module.css'
@@ -11,30 +13,37 @@ type Result =
   | { attempt: number; status: 'ok'; home: HomeResponse }
   | { attempt: number; status: 'error' }
 
+/** Skeleton for the new top: a wide lead column and the 340px side column (word box + rail). */
 function LoadingHome() {
   return (
     <div className={styles.loading} data-testid="home-loading" aria-busy="true">
       <span className="visually-hidden">Loading the front page…</span>
       <div className={styles.loadTop}>
         <div className={styles.leadCol}>
-          <div className={styles.bar} style={{ width: '38%' }} />
+          <div className={styles.bar} style={{ width: '22%' }} />
           <div className={`${styles.bar} ${styles.h1}`} />
           <div className={`${styles.bar} ${styles.h1}`} style={{ width: '72%' }} />
-          <div className={styles.bar} style={{ width: '46%' }} />
+          <div className={styles.bar} style={{ width: '34%' }} />
+          <div className={styles.points}>
+            <div className={styles.bar} style={{ width: '92%' }} />
+            <div className={styles.bar} style={{ width: '84%' }} />
+            <div className={styles.bar} style={{ width: '60%' }} />
+          </div>
         </div>
-        <div className={styles.bulletCol}>
-          <div className={styles.bar} style={{ width: '92%' }} />
-          <div className={styles.bar} style={{ width: '84%' }} />
-          <div className={styles.bar} style={{ width: '60%' }} />
-        </div>
-        <div className={styles.railCol}>
-          <div className={`${styles.bar} ${styles.railHead}`} />
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div className={styles.railRow} key={row}>
-              <div className={styles.bar} style={{ width: '90%' }} />
-              <div className={styles.bar} style={{ width: '45%' }} />
-            </div>
-          ))}
+        <div className={styles.sideCol}>
+          <div className={styles.wordBox}>
+            <div className={styles.bar} style={{ width: '40%' }} />
+            <div className={styles.bar} style={{ width: '88%' }} />
+          </div>
+          <div className={styles.railCol}>
+            <div className={`${styles.bar} ${styles.railHead}`} />
+            {[0, 1, 2, 3].map((row) => (
+              <div className={styles.railRow} key={row}>
+                <div className={styles.bar} style={{ width: '90%' }} />
+                <div className={styles.bar} style={{ width: '45%' }} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
       <div className={styles.loadRow}>
@@ -52,7 +61,11 @@ function LoadingHome() {
   )
 }
 
-/** Home page (design 10d): top pick with the trending rail beside it, then four section columns. */
+/**
+ * Home page (handoff D-032 §3–4): the top pick beside a 340px side column that holds the word of the
+ * day (compact box above the trending rail on desktop and tablet, tall box below it on phones), then
+ * four section columns. With no top pick the side column still fills the row.
+ */
 export function HomePage() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
@@ -67,6 +80,11 @@ export function HomePage() {
 
   // loading is derived (also covers an in-flight retry), so no setState inside the effect.
   const settled = result !== null && result.attempt === attempt ? result : null
+  const loaded = settled?.status === 'ok' ? settled.home : null
+
+  // Hooks run before the loading/error returns: the slot keeps yesterday's word on screen while the
+  // reader's local-day word loads, then the CSS picks which of the two boxes shows.
+  const word = useWordOfDay(loaded?.featured_word ?? null)
 
   if (!settled) return <LoadingHome />
 
@@ -96,17 +114,19 @@ export function HomePage() {
           Stories may be out of date.
         </p>
       ) : null}
-      {home.top_pick ? (
-        <TopPick
-          story={home.top_pick}
-          sectionName={sectionName(home.top_pick.section)}
-          trends={home.trending}
-        />
-      ) : home.trending ? (
-        <div className={styles.trendingAlone}>
-          <TrendingRail trends={home.trending} />
-        </div>
-      ) : null}
+      <div
+        className={`${styles.top} ${home.top_pick ? '' : styles.topSolo}`}
+        data-testid="home-top"
+      >
+        {home.top_pick ? (
+          <TopPick story={home.top_pick} sectionName={sectionName(home.top_pick.section)} />
+        ) : null}
+        <aside className={styles.side} aria-label="Word of the day and trending">
+          <WordOfDay word={word} variant="compact" className={styles.wordCompact} />
+          {home.trending ? <TrendingRail trends={home.trending} /> : null}
+          <WordOfDay word={word} variant="tall" className={styles.wordTall} />
+        </aside>
+      </div>
       <div className={styles.sections}>
         {home.sections.map((section) => <SectionColumn key={section.key} section={section} />)}
       </div>

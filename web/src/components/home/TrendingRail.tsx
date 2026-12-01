@@ -3,7 +3,8 @@ import type { TrendBlock } from '../../api/types'
 import { dateHHMM, hhmm, isoTitle } from '../../lib/time'
 import styles from './TrendingRail.module.css'
 
-const MAX_ITEMS = 5
+/** Four on desktop and tablet; the phone CSS hides the fourth, so the column stays short (D-032 §3–4). */
+const MAX_ITEMS = 4
 
 /** What the block is, in one short line: fresh time, stale warning, or an honest "quiet". */
 export function trendStatusLine(trends: TrendBlock): string {
@@ -15,9 +16,9 @@ export function trendStatusLine(trends: TrendBlock): string {
 }
 
 /**
- * Trending rail (design 6b right column): mono header with the status on the line below, then up
- * to five plain items. A count and a kind say what the block is — no "single source" /
- * "emerging signal" badges, which the owner took out.
+ * Trending rail in the home page's right column (handoff D-032 §3): a mono header row with the
+ * status on the same line, over a 2px rule, then up to four plain items. A count and a kind say what
+ * the block is — no "single source" / "emerging signal" badges, which the owner took out.
  */
 export function TrendingRail({ trends, className }: { trends: TrendBlock; className?: string }) {
   const items = (trends.items ?? []).slice(0, MAX_ITEMS)

@@ -51,9 +51,9 @@
 
 .zh {
   font-family: var(--font-zh-serif);
-  font-weight: 900;
+  font-weight: 400; /* KingHwa has one weight (D-032) */
   font-size: var(--fs-lead);
-  line-height: 1.15;
+  line-height: 1.2;
   color: var(--ink);
 }
 
@@ -177,8 +177,8 @@
 .exampleZh {
   margin: 0;
   font-family: var(--font-zh-serif);
-  font-size: var(--fs-body);
-  line-height: 1.55;
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--ink);
 }
 
@@ -400,7 +400,8 @@
   }
 
   .zh {
-    font-size: 30px;
+    /* KingHwa fills ~0.9 of its em: one step up keeps the headword leader of the page. */
+    font-size: 32px;
   }
 
   .senseEnglish {

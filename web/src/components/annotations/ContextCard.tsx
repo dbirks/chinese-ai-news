@@ -163,7 +163,11 @@ export function ContextCard({ annotation, triggerEl, articleId, onClose }: Conte
       const h = cardRef.current?.offsetHeight || 240
       const fitsBelow = rect.bottom + gap + h <= vh
       const fitsAbove = rect.top - gap - h >= 0
-      const y = !fitsBelow && fitsAbove ? rect.top - gap - h : Math.max(gap, rect.bottom + gap)
+      // Neither side fits (a tall card on a short phone screen): keep the whole card on screen, even if it
+      // then covers the word.
+      const y = fitsBelow ? Math.max(gap, rect.bottom + gap)
+        : fitsAbove ? rect.top - gap - h
+          : Math.max(gap, vh - h - gap)
       const x = Math.min(Math.max(rect.left, edge), Math.max(edge, vw - width - edge))
       setPos({ top: y + window.scrollY, left: x + window.scrollX })
     }

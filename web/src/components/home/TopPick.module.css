@@ -1,15 +1,10 @@
-.top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px;
-  gap: var(--s6);
-  padding: 26px var(--gutter) 24px;
-  border-bottom: 1px solid var(--rule-strong);
-}
+/* Top pick inside the home top grid (handoff D-032 §3): the page owns the container padding,
+   border and the 340px right column — this block is just the lead column itself. */
 
-.lead {
+.top {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: 14px;
   min-width: 0;
 }
 
@@ -17,19 +12,20 @@
   margin: 0;
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: var(--fs-kicker);
-  letter-spacing: 0.1em;
+  font-size: 12px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
 }
 
 .title {
   margin: 0;
+  max-width: 760px;
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: var(--fs-lead);
-  line-height: 1.08;
-  letter-spacing: -0.015em;
+  font-size: 54px;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   color: var(--ink);
 }
@@ -38,82 +34,72 @@
   color: inherit;
 }
 
-.bullets {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: var(--s5);
-  min-width: 0;
-}
-
-.label {
-  margin: 0 0 var(--s1);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.gen {
+.meta {
+  margin: 0;
+  /* mono first, but Chinese source names need the CJK family: Plex Mono has no glyphs for them */
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 13px;
   color: var(--muted);
 }
 
 .list {
-  margin: 0;
-  padding: 0;
+  margin: 8px 0 0;
+  padding: 16px 0 0;
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 680px;
+  border-top: 1px solid var(--rule);
 }
 
 .bullet {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.5;
+  font-size: 16.5px;
+  line-height: 1.45;
   color: var(--ink-2);
 }
 
-.dot {
-  color: var(--accent);
+.marker {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  transform: translateY(-2px);
 }
 
 .none {
-  margin: 0;
+  margin: 8px 0 0;
+  padding: 16px 0 0;
+  max-width: 680px;
+  border-top: 1px solid var(--rule);
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
+  font-size: 16.5px;
+  line-height: 1.45;
   color: var(--muted);
 }
 
-/* Tablet: no third column — the trending rail goes under the top pick, full width. */
-@media (max-width: 1099px) {
-  .top {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--gap-col) var(--s6);
-  }
-
-  .rail {
-    grid-column: 1 / -1;
-    margin-top: var(--s4);
+/* Tablet: the lead spans the full width, so the headline steps down. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .title {
+    font-size: 42px;
   }
 }
 
 @media (max-width: 699px) {
-  .top {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s3);
-    padding: var(--s4) var(--gutter);
+  .kicker {
+    font-size: 11px;
   }
 
-  .bullets {
-    padding-top: 0;
+  .title {
+    font-size: 30px;
   }
 
-  .rail {
-    margin-top: var(--s4);
+  .bullet,
+  .none {
+    font-size: 15px;
   }
 }

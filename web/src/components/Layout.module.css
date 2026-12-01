@@ -1,21 +1,34 @@
+/* Paper column under the full-bleed masthead. The masthead is not inside this box (Layout renders it as a
+   sibling), so the dark bar can span the window while page content stays on the 1280px column. */
 .shell {
   position: relative;
   max-width: var(--maxw);
   margin: 0 auto;
-  min-height: 100vh;
+  /* The masthead is a sibling now, so subtract its real height (bar + stripe; two rows under 1100px) to keep the
+     frame exactly one viewport tall on short pages instead of always overflowing. */
+  --masthead-h: calc(var(--bar-h) + 3px);
+  min-height: calc(100vh - var(--masthead-h));
   background: var(--paper);
   color: var(--ink);
+}
+
+@media (max-width: 1099px) {
+  .shell {
+    --masthead-h: calc(var(--bar-h) + 40px + 3px);
+  }
 }
 
 .main {
   display: block;
 }
 
+/* Fixed, not absolute: the masthead is a page-level sibling now, and the skip link should land in the
+   viewport top-left whatever the scroll position. It stays first in the DOM, so it still precedes the bar. */
 .skip {
-  position: absolute;
+  position: fixed;
   left: -9999px;
   top: 0;
-  z-index: 1;
+  z-index: 40;
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--rule-strong);

@@ -1,86 +1,121 @@
+/* Masthead bar (D-032 handoff §1). Rendered full-bleed by Layout, so the dark bar spans the window and the
+   content inside .bar is centred on the 1280px paper column. z-index keeps the search dropdown above page content;
+   no overflow:hidden here or the dropdown would be clipped. */
 .masthead {
+  position: relative;
+  z-index: 30;
+  background: var(--bar);
+}
+
+.bar {
   display: flex;
-  flex-wrap: wrap;
-  /* Centre every item on one line (title, nav, word of the day, search): baseline alignment let the 30px title ride
-     ~6px above the 14px links. */
   align-items: center;
   gap: 28px;
-  padding: 18px var(--gutter);
-  border-bottom: 2px solid var(--rule-strong);
+  height: var(--bar-h);
+  padding: 0 40px;
+  max-width: var(--maxw);
+  margin: 0 auto;
 }
 
 .title {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: var(--fs-masthead);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  color: var(--on-bar);
   white-space: nowrap;
 }
 
+/* Nav items stretch the full bar height so the active inset underline sits flush with the bar bottom. */
 .nav {
   display: flex;
-  align-items: center;
-  gap: 20px;
+  align-self: stretch;
+  gap: 22px;
   font-family: var(--font-sans);
-  font-size: 14px;
   font-weight: 500;
-  color: var(--ink-2);
+  font-size: 13.5px;
 }
 
 .nav a {
-  color: inherit;
+  display: flex;
+  align-items: center;
+  color: var(--on-bar-muted);
 }
 
-.active {
-  color: var(--accent);
-  font-weight: 600;
+.nav a:hover {
+  color: var(--on-bar-2);
+}
+
+.nav a:focus-visible {
+  outline: 2px solid var(--on-bar);
+  outline-offset: -2px;
+}
+
+/* No font-weight change: the 3px inset underline is the only active signal, so the row doesn't reflow.
+   `.nav .active` (not a bare `.active`) so it outranks the `._nav a` muted colour above. */
+.nav .active {
+  color: var(--on-bar);
+  box-shadow: inset 0 -3px 0 var(--nav-active);
 }
 
 .spacer {
   flex: 1 1 auto;
 }
 
-.wordSlot {
+/* InlineSearch fills this slot and aligns its field to the end; we only position the slot. */
+.searchSlot {
   display: flex;
   justify-content: flex-end;
-  min-width: 0;
 }
 
-.search {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--muted);
-  white-space: nowrap;
+.stripe {
+  height: 3px;
+  background: var(--stripe);
 }
 
-/* Tablet: title + word of the day on the first row, nav below. */
+/* Tablet (700–1099px): row 1 title + search, row 2 the nav under a rule. */
 @media (max-width: 1099px) {
-  .masthead {
-    gap: var(--s3) 20px;
+  .bar {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 0;
+    padding: 0 var(--gutter);
+  }
+
+  /* The two row-1 items set the row height themselves; align-self:stretch would span both wrapped rows. */
+  .title,
+  .searchSlot {
+    height: var(--bar-h);
+    display: flex;
+    align-items: center;
   }
 
   .nav {
     order: 3;
     flex: 1 0 100%;
+    height: 40px;
+    border-top: 1px solid var(--bar-rule);
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
   }
 }
 
-/* Phone: title + search, scrolling nav row, then the word of the day bar. */
+/* Phone (≤699px): search field floats over row 1, nav scrolls horizontally. */
 @media (max-width: 699px) {
-  .masthead {
-    align-items: center;
-    gap: var(--s2) var(--s3);
-    padding: 10px var(--gutter);
+  .bar {
+    position: relative;
+    padding: 0 16px;
+  }
+
+  .title {
+    font-size: 19px;
   }
 
   .nav {
-    order: 3;
-    flex: 1 0 100%;
-    gap: 0;
-    margin: var(--s1) calc(-1 * var(--gutter)) 0;
-    padding: 0 var(--gutter);
+    height: 40px;
+    gap: 20px;
+    font-size: 14px;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -91,33 +126,18 @@
   }
 
   .nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: 0 12px;
     white-space: nowrap;
   }
 
-  .spacer {
-    display: none;
-  }
-
-  .search {
-    order: 2;
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-  }
-
-  .wordSlot {
-    order: 4;
-    flex: 1 0 100%;
-    justify-content: flex-start;
-    text-align: left;
-    margin: 0 calc(-1 * var(--gutter)) -10px;
-    padding: 10px var(--gutter) 12px;
-    background: var(--paper-2);
-    border-bottom: 1px solid var(--rule);
+  /* InlineSearch fills this box: closed = 32px icon at the right end, open = the field covers the whole box (and
+     therefore the title). The box itself lets taps through to the title; InlineSearch's field and dropdown take
+     them back. */
+  .searchSlot {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 8px;
+    height: 32px;
+    pointer-events: none;
   }
 }

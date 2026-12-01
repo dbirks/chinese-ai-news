@@ -238,6 +238,7 @@
 
 .exampleZh {
   font-family: var(--font-zh-serif);
+  font-size: var(--fs-body); /* Chinese needs a step up from the 13.5px Latin example line */
   color: var(--ink-2);
 }
 

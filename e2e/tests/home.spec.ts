@@ -1,7 +1,8 @@
-// AC-22/AC-27 (front page shape, design 10d as the owner redrew it) — the four section columns, the
-// trending rail sitting *in the top-pick row* (the old TrendingStrip band is gone), the word of the
-// day saying what the word means, and no horizontal overflow on a 390px phone.
-import { expect, test } from '@playwright/test'
+// AC-22/AC-27 (front page shape, D-032 handoff §3–4): the home top is a lead column beside a 340px
+// side column that holds the word of the day and the trending rail; the top pick prints its teaser
+// bullets in full with no "Summary" label; the four section columns follow. Phones get one column
+// (top pick → trending → tall word box) and must not scroll sideways.
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { BASE_URL } from '../global-setup'
 
 const SECTION_KEYS = ['models_research', 'voices', 'open_source', 'industry_society']
@@ -9,9 +10,21 @@ const SECTION_KEYS = ['models_research', 'voices', 'open_source', 'industry_soci
 /** What the rail must always print under its heading: a state, never a blank "Trending" band. */
 const STATUS_TEXT = /updated \d{1,2}:\d{2}|quiet: nothing is trending|stale · last updated|no trends yet/
 
-/** The first English sense of the featured word, as WordOfDay capitalises/truncates it. */
-async function featuredNote(request: import('@playwright/test').APIRequestContext): Promise<string> {
-  // The slot follows the reader's local calendar day (owner, 2026-11-30), so ask for the browser's day.
+interface HomeApi {
+  top_pick: { id: string; title_en: string; mode: string; teaser?: string[] | null } | null
+  trending: { items: { id: string; independent_sources: number; kind: string }[] } | null
+  featured_word: unknown
+  sections: { key: string; items: { id: string; mode: string }[] }[]
+}
+
+async function homeApi(request: APIRequestContext): Promise<HomeApi> {
+  const res = await request.get(`${BASE_URL}/api/home`)
+  return (await res.json()) as HomeApi
+}
+
+/** The first English sense of the featured word, as WordOfDay capitalises it. */
+async function featuredNote(request: APIRequestContext): Promise<string> {
+  // The slot follows the reader's local calendar day, so ask for the browser's day.
   const now = new Date()
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const featured = await (await request.get(`/api/featured-word?day=${day}`)).json()
@@ -20,6 +33,11 @@ async function featuredNote(request: import('@playwright/test').APIRequestContex
   const sense = String(entry.senses[0]?.english ?? '').trim()
   expect(sense, 'the seeded glossary has a featured word with an English sense').not.toBe('')
   return sense.charAt(0).toUpperCase() + sense.slice(1)
+}
+
+/** The side column of the home top: word of the day above the trending rail (handoff §3). */
+function sideColumn(page: Page): Locator {
+  return page.getByTestId('home-top').getByRole('complementary')
 }
 
 test('the four section columns are visible on the front page', async ({ page }) => {
@@ -32,55 +50,92 @@ test('the four section columns are visible on the front page', async ({ page }) 
   await expect(page.getByTestId(/^section-/)).toHaveCount(4)
 })
 
-test('the top-pick row carries the trending rail and its status line', async ({ page }) => {
+test('the home top pairs the lead story with a side column carrying the trending rail', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('home-loading')).toBeHidden()
 
-  const top = page.getByTestId('top-pick')
+  const top = page.getByTestId('home-top')
   await expect(top).toBeVisible()
-  await expect(top.locator('h1 a')).toBeVisible()
 
-  // The rail lives in the top-pick row (design 10d's freed third column).
-  const rail = top.getByTestId('trending-rail')
+  const pick = top.getByTestId('top-pick')
+  await expect(pick).toBeVisible()
+  await expect(pick.locator('h1 a')).toBeVisible()
+
+  // The rail sits in the side column next to the top pick — not inside it, and not in a band of its own.
+  const side = sideColumn(page)
+  await expect(side).toBeVisible()
+  const rail = side.getByTestId('trending-rail')
   await expect(rail).toBeVisible()
+  await expect(pick.getByTestId('trending-rail')).toHaveCount(0)
+  await expect(page.getByTestId('trending-strip')).toHaveCount(0)
+
   const status = rail.locator('h2 + span')
   await expect(status).toBeVisible()
   await expect(status).toContainText(STATUS_TEXT)
 
-  // The separate trending band the old design had is gone.
-  await expect(page.getByTestId('trending-strip')).toHaveCount(0)
+  // Items say what they are: "N sources · kind".
+  const home = await homeApi(page.request)
+  const expected = Math.min(4, home.trending?.items.length ?? 0)
+  await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
+  if (expected > 0) {
+    await expect(rail.getByTestId('trending-item').first()).toContainText(/\d+ sources? · \w+/)
+  }
 })
 
-test('the top pick publishes a Summary block and no generated-summary label', async ({ page }) => {
-  const home = await (await page.request.get('/api/home')).json()
+test('the top pick prints its teaser bullets in full and no Summary label', async ({ page }) => {
+  const home = await homeApi(page.request)
+  expect(home.top_pick, 'the demo seed publishes a top pick').not.toBeNull()
+
   await page.goto('/')
   await expect(page.getByTestId('home-loading')).toBeHidden()
 
-  const top = page.getByTestId('top-pick')
-  await expect(top.getByRole('heading', { level: 1 })).toContainText(home.top_pick.title_en)
-  await expect(top.getByText('Summary', { exact: true })).toBeVisible()
-  await expect(top).not.toContainText(/generated summary|tl;?dr/i)
+  const pick = page.getByTestId('top-pick')
+  await expect(pick.getByRole('heading', { level: 1 })).toContainText(home.top_pick!.title_en)
+  await expect(pick.getByText(/^Top pick/)).toBeVisible()
+
+  // The points are the teaser bullets, in full — the owner took out both the "Summary" heading and
+  // any shortening, so every bullet must read exactly as the API returned it.
+  const bullets = home.top_pick!.teaser ?? []
+  expect(bullets.length, 'the demo top pick carries teaser bullets').toBeGreaterThan(0)
+  const items = pick.locator('li')
+  await expect(items).toHaveCount(bullets.length)
+  const shown = (await items.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+  expect(shown).toEqual(bullets.map((b) => b.replace(/\s+/g, ' ').trim()))
+  for (const [i, text] of shown.entries()) {
+    expect(text, `bullet ${i + 1} is truncated`).toBe(bullets[i].replace(/\s+/g, ' ').trim())
+  }
+
+  await expect(pick.getByText('Summary', { exact: true })).toHaveCount(0)
+  await expect(pick).not.toContainText(/generated summary|tl;?dr/i)
 })
 
-test('the word of the day shows what the word means and links to its entry', async ({ page, request }) => {
+test('the word of the day is the compact box beside the rail, showing its meaning', async ({ page, request }) => {
   const note = await featuredNote(request)
   await page.goto('/')
-  const word = page.getByTestId('word-of-day')
-  await expect(word).toBeVisible()
-  await expect(word).toHaveAttribute('href', /^\/glossary\/.+/)
 
-  // The owner asked for the meaning in the slot, not just pinyin: the first English sense is on screen.
-  const shown = (await word.innerText()).replace(/\s+/g, ' ')
+  const compact = page.getByTestId('word-of-day-compact')
+  await expect(compact).toBeVisible()
+  await expect(compact).toHaveAttribute('href', /^\/glossary\/.+/)
+  await expect(sideColumn(page).getByTestId('trending-rail')).toBeVisible()
+
+  // The owner asked for the meaning in the box, not just pinyin.
+  const shown = (await compact.innerText()).replace(/\s+/g, ' ')
   expect(shown.toLowerCase()).toContain(note.slice(0, 12).toLowerCase())
 
-  await word.click()
+  // The phone variant is in the DOM but CSS hides it at this width.
+  await expect(page.getByTestId('word-of-day-tall')).toBeHidden()
+
+  await compact.click()
   await expect(page).toHaveURL(/\/glossary\//)
   await expect(page.getByTestId('glossary-entry')).toBeVisible()
 })
 
 test('every front-page link points at a published story (no half-processed items)', async ({ request }) => {
-  const home = await (await request.get(`${BASE_URL}/api/home`)).json()
-  const cards = [home.top_pick, ...home.sections.flatMap((s: { items: unknown[] }) => s.items)].filter(Boolean)
+  const home = (await homeApi(request)) as HomeApi
+  const cards = [home.top_pick, ...home.sections.flatMap((s) => s.items)].filter(Boolean) as {
+    id: string
+    mode: string
+  }[]
   expect(cards.length, 'the demo corpus publishes stories').toBeGreaterThan(0)
   for (const card of cards) {
     expect(card.mode, `${card.id} published below full mode (ADR 0005)`).toBe('full')
@@ -89,6 +144,38 @@ test('every front-page link points at a published story (no half-processed items
 
 test.describe('phone width (390x844)', () => {
   test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the top pick, then the rail, then the tall word box, in one column', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('home-loading')).toBeHidden()
+
+    const pick = page.getByTestId('top-pick')
+    const rail = page.getByTestId('trending-rail')
+    const tall = page.getByTestId('word-of-day-tall')
+
+    await expect(pick).toBeVisible()
+    await expect(rail).toBeVisible()
+    await expect(tall).toBeVisible()
+    await expect(tall).toHaveAttribute('href', /^\/glossary\/.+/)
+    await expect(page.getByTestId('word-of-day-compact')).toBeHidden()
+
+    const order = await page.evaluate(() => {
+      const rect = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top
+      return { pick: rect('top-pick'), rail: rect('trending-rail'), tall: rect('word-of-day-tall') }
+    })
+    expect(order.rail).toBeGreaterThan(order.pick)
+    expect(order.tall).toBeGreaterThan(order.rail)
+
+    // Three rail items on a phone; the fourth would push the word box too far down.
+    const home = await homeApi(page.request)
+    const expected = Math.min(3, home.trending?.items.length ?? 0)
+    await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
+
+    // The whole box is the link: tapping it opens the entry.
+    await tall.click()
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:9700\/glossary\//)
+    await expect(page.getByTestId('glossary-entry')).toBeVisible()
+  })
 
   test('the front page does not scroll sideways', async ({ page }) => {
     await page.goto('/')
@@ -123,6 +210,15 @@ test.describe('phone width (390x844)', () => {
 
 test.describe('tablet width (768x1024)', () => {
   test.use({ viewport: { width: 768, height: 1024 } })
+
+  test('the home top stacks the pick above the side column', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('home-loading')).toBeHidden()
+    await expect(page.getByTestId('top-pick')).toBeVisible()
+    await expect(page.getByTestId('word-of-day-compact')).toBeVisible()
+    await expect(page.getByTestId('word-of-day-tall')).toBeHidden()
+    await expect(page.getByTestId('trending-rail')).toBeVisible()
+  })
 
   // Regression guard: the feed filter selects used to overflow sideways at 768px.
   test('the latest feed does not scroll sideways', async ({ page }) => {

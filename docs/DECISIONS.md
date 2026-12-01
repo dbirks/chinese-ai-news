@@ -111,3 +111,9 @@ Implements the Claude Design handoff "masthead + home top" (frames 15d, 15f, 14b
   separate stylesheet so it does not block first paint. Only weight 400 exists, so Chinese is never set bold and the
   site turns off synthesized bold (`font-synthesis: style`). Dropping the bundled Noto faces cut the main CSS from
   450 KB to 89 KB.
+- Licence (researched 2026-11-30): the author's statement allows free commercial use, web design and embedding,
+  forbids selling the font file and distributing modified files. Web subsets keep the glyphs unmodified; the licence
+  text ships at `/fonts/LICENSE-KingHwaOldSong.txt` and the footer credits the font. Caveat for the owner: clause ④
+  asks that the font not be used for education or other settings where character forms matter, because its glyphs
+  are old-style letterpress forms. The glossary is a learning aid, so a standard face for glossary headwords is the
+  fallback if that matters.

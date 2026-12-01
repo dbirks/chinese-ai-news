@@ -1,13 +1,14 @@
 // Home frame + front page behaviour on synthetic fixture data (no pixels tested here).
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import type { FeaturedWord, HomeResponse } from '../../api/types'
+import type { FeaturedWord, HomeResponse, TrendItem } from '../../api/types'
+import { formLabel } from '../../api/feeds'
 import homeFixtureJson from '../../api/fixtures/home.json'
 import { Layout } from '../Layout'
 import { HomePage } from '../../pages/HomePage'
 import { WordOfDay } from './WordOfDay'
-import { localDay, msUntilLocalMidnight } from './useWordOfDay'
+import { localDay, msUntilLocalMidnight, useWordOfDay } from './useWordOfDay'
 
 const api = vi.hoisted(() => ({
   getHome: vi.fn(),
@@ -36,8 +37,19 @@ function renderHome(home: HomeResponse) {
   )
 }
 
+/** The word slot on its own, so a test can drive the local-day fetch without the whole page. */
+function WordSlot({ word }: { word: FeaturedWord | null }) {
+  const current = useWordOfDay(word)
+  return (
+    <MemoryRouter initialEntries={['/']}>
+      <WordOfDay word={current} variant="compact" />
+    </MemoryRouter>
+  )
+}
+
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
 })
 
@@ -52,12 +64,56 @@ describe('home page', () => {
     expect(lead.getAttribute('href')).toBe(`/a/${fixture.top_pick!.id}`)
   })
 
+  it('shows the source, age and form as the lead meta line', async () => {
+    renderHome(fixture)
+    const pick = await screen.findByTestId('top-pick')
+    const meta = pick.querySelector('[class*="meta"]')
+    expect(meta?.textContent).toContain(fixture.top_pick!.source.name)
+    expect(meta?.textContent).toMatch(/\d+[mhdw]/)
+    expect(meta?.textContent).toContain(formLabel(fixture.top_pick!.forms[0]))
+  })
+
+  it('names an interview top pick in its meta line (OPN-02)', async () => {
+    const voiced = structuredClone(fixture)
+    voiced.top_pick!.forms = ['interview', 'opinion']
+    renderHome(voiced)
+    const pick = await screen.findByTestId('top-pick')
+    expect(pick.querySelector('[class*="meta"]')?.textContent).toContain('· Interview')
+  })
+
   it('drops the Chinese headline and the dithered stack from the lead block', async () => {
     renderHome(fixture)
     const pick = await screen.findByTestId('top-pick')
     expect(pick.textContent).not.toContain(fixture.top_pick!.title_zh!)
     expect(pick.querySelector('[class*="stack"]')).toBeNull()
     expect(within(pick).queryByTestId('dither-band')).toBeNull()
+  })
+
+  it('lists every summary point in full, with no "Summary" label', async () => {
+    const long = structuredClone(fixture)
+    long.top_pick!.teaser = [
+      'The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs, and that the effect grows with context length.',
+      'Their rewrite keeps two percent of the key/value cache resident and streams the rest from host memory.',
+      'Reported cost per million tokens drops by roughly a third on the demo cluster, though the sample cluster is not public.',
+    ]
+    renderHome(long)
+    const pick = await screen.findByTestId('top-pick')
+    for (const bullet of long.top_pick!.teaser) {
+      expect(pick.textContent).toContain(bullet)
+    }
+    expect(within(pick).getAllByRole('listitem')).toHaveLength(3)
+    expect(pick.textContent).not.toContain('Summary')
+    // the honest line only appears when there really is no summary
+    expect(pick.textContent).not.toContain('linked only, so there is no summary')
+  })
+
+  it('says so when the link-only top pick has no summary', async () => {
+    const linked = structuredClone(fixture)
+    linked.top_pick!.teaser = []
+    linked.top_pick!.mode = 'link_only'
+    renderHome(linked)
+    const pick = await screen.findByTestId('top-pick')
+    expect(pick.textContent).toContain('This story is linked only, so there is no summary.')
   })
 
   it('renders the four sections in the order the API sent them', async () => {
@@ -80,16 +136,24 @@ describe('home page', () => {
     expect(screen.getAllByText(/found \d+[mhd]/).length).toBeGreaterThan(0)
   })
 
-  it('puts the trending rail beside the top pick, capped at five plain items', async () => {
-    renderHome(fixture)
-    const pick = await screen.findByTestId('top-pick')
-    const rail = within(pick).getByTestId('trending-rail')
+  it('puts the trending rail in the home top beside the top pick, capped at four items', async () => {
+    const many = structuredClone(fixture)
+    many.trending.items = Array.from({ length: 6 }, (_, i): TrendItem => ({
+      ...many.trending.items[0],
+      id: `sample-trend-${i + 1}`,
+      title_en: `Sample trending item ${i + 1}`,
+    }))
+    renderHome(many)
+    const top = await screen.findByTestId('home-top')
+    const pick = within(top).getByTestId('top-pick')
+    const rail = within(top).getByTestId('trending-rail')
+    // the rail moved out of the lead block into the side column
+    expect(within(pick).queryByTestId('trending-rail')).toBeNull()
     expect(within(rail).getByRole('heading', { name: 'Trending' })).toBeTruthy()
-    const items = within(rail).getAllByTestId('trending-item')
-    expect(items.length).toBeGreaterThan(0)
-    expect(items.length).toBeLessThanOrEqual(5)
 
-    const first = fixture.trending.items[0]
+    const items = within(rail).getAllByTestId('trending-item')
+    expect(items).toHaveLength(4)
+    const first = many.trending.items[0]
     const link = within(items[0]).getByRole('link', { name: first.title_en })
     expect(link.getAttribute('href')).toBe(`/trending#${first.id}`)
     expect(items[0].textContent).toContain(`${first.independent_sources} sources · ${first.kind}`)
@@ -117,10 +181,12 @@ describe('home page', () => {
     expect(rail.textContent).toMatch(/updated \d{2}:\d{2}/)
   })
 
-  it('keeps the rail when there is no lead story at all', async () => {
+  it('keeps the side column when there is no lead story at all', async () => {
     renderHome({ ...fixture, top_pick: null })
     const rail = await screen.findByTestId('trending-rail')
+    const top = await screen.findByTestId('home-top')
     expect(screen.queryByTestId('top-pick')).toBeNull()
+    expect(within(top).getByTestId('word-of-day-compact')).toBeTruthy()
     expect(within(rail).getAllByTestId('trending-item').length).toBeGreaterThan(0)
   })
 
@@ -158,40 +224,38 @@ describe('home page', () => {
   })
 })
 
-describe('word of the day (masthead)', () => {
-  /** The slot on its own, so a test can control the local-day fetch timing. */
-  function renderWord(word: FeaturedWord | null) {
-    return render(
-      <MemoryRouter initialEntries={['/']}>
-        <WordOfDay word={word} />
-      </MemoryRouter>,
-    )
-  }
-
-  it('renders the label, headword line, full sense and chevron', async () => {
+describe('word of the day (home)', () => {
+  it('renders the compact box above trending and the tall one below it', async () => {
     renderHome(fixture)
-    const word = await screen.findByTestId('word-of-day')
+    const top = await screen.findByTestId('home-top')
     const entry = fixture.featured_word!.entry
-    expect(word.getAttribute('href')).toBe(`/glossary/${entry.id}`)
-    expect(word.getAttribute('title')).toBe(fixture.featured_word!.reason)
-    expect(word.querySelector('[class*="label"]')?.textContent).toBe('Word of the day')
-    // Headword and pinyin share one baseline-aligned line (a .head wrapper).
-    expect(word.querySelector('[class*="head"]')?.textContent).toBe(
-      `${entry.simplified}${entry.pinyin}`,
-    )
-    expect(word.querySelector('[class*="sense"]')?.textContent).toBe('Compute')
-    const chevron = word.querySelector('[class*="chevron"]')
-    expect(chevron?.textContent).toBe('›')
-    expect(chevron?.getAttribute('aria-hidden')).toBe('true')
+    for (const variant of ['compact', 'tall'] as const) {
+      const box = within(top).getByTestId(`word-of-day-${variant}`)
+      expect(box.getAttribute('href')).toBe(`/glossary/${entry.id}`)
+      expect(box.getAttribute('title')).toBe(fixture.featured_word!.reason)
+      expect(box.textContent).toContain(entry.simplified)
+      expect(box.textContent).toContain(entry.pinyin)
+      expect(box.textContent).toContain('Word of the day')
+      expect(box.querySelector('[class*="sense"]')?.textContent).toBe('Compute')
+    }
+    const side = within(top).getByRole('complementary')
+    expect(within(side).getAllByTestId(/^word-of-day-/)).toHaveLength(2)
+    // order inside the side column: compact box, trending rail, tall box
+    expect(
+      Array.from(side.children)
+        .map((el) => el.getAttribute('data-testid') ?? el.querySelector('[data-testid]')?.getAttribute('data-testid'))
+        .filter((id): id is string => typeof id === 'string'),
+    ).toEqual(['word-of-day-compact', 'trending-rail', 'word-of-day-tall'])
   })
 
-  it('leaves a long English sense whole for CSS to clip', async () => {
+  it('labels the tall box with the tab and leaves its meaning unclipped in the text', async () => {
     const long = structuredClone(fixture)
     long.featured_word!.entry.senses[0].english =
       'computing power; the hardware capacity a model needs in order to run at all'
     renderHome(long)
-    const word = await screen.findByTestId('word-of-day')
-    const sense = word.querySelector('[class*="sense"]')
+    const tall = await screen.findByTestId('word-of-day-tall')
+    expect(tall.querySelector('[class*="tab"]')?.textContent).toBe('Word of the day')
+    const sense = tall.querySelector('[class*="sense"]')
     expect(sense?.textContent).toBe(
       'Computing power; the hardware capacity a model needs in order to run at all',
     )
@@ -200,34 +264,62 @@ describe('word of the day (masthead)', () => {
 
   it('asks the API for the reader\u2019s local calendar day', async () => {
     renderHome(fixture)
-    await screen.findByTestId('word-of-day')
+    await screen.findByTestId('word-of-day-compact')
     expect(api.getJSON).toHaveBeenCalledWith(`/api/featured-word?day=${localDay()}`)
+  })
+
+  it('renders neither box when there is no featured word', async () => {
+    renderHome({ ...fixture, featured_word: null })
+    await screen.findByTestId('top-pick')
+    expect(screen.queryByTestId('word-of-day-compact')).toBeNull()
+    expect(screen.queryByTestId('word-of-day-tall')).toBeNull()
   })
 
   it('keeps the word it already has while the local-day fetch is in flight', async () => {
     api.getJSON.mockReturnValue(new Promise<FeaturedWord | null>(() => {})) // never settles
-    renderWord(fixture.featured_word)
-    const word = await screen.findByTestId('word-of-day')
+    render(<WordSlot word={fixture.featured_word} />)
+    const word = await screen.findByTestId('word-of-day-compact')
     expect(word.textContent).toContain(fixture.featured_word!.entry.simplified)
   })
 
   it('keeps the word it already has when the local-day fetch fails', async () => {
     api.getJSON.mockRejectedValue(new Error('offline'))
-    renderWord(fixture.featured_word)
-    const word = await screen.findByTestId('word-of-day')
+    render(<WordSlot word={fixture.featured_word} />)
+    const word = await screen.findByTestId('word-of-day-compact')
     expect(word.textContent).toContain(fixture.featured_word!.entry.pinyin)
   })
 
-  it('stays out of the masthead when there is no featured word', async () => {
-    renderHome({ ...fixture, featured_word: null })
-    await screen.findByTestId('top-pick')
-    expect(screen.queryByTestId('word-of-day')).toBeNull()
+  it('switches to the next day\u2019s word at the reader\u2019s local midnight', async () => {
+    const yesterday: FeaturedWord = {
+      ...fixture.featured_word!,
+      day: '2026-05-09',
+      entry: { ...fixture.featured_word!.entry, simplified: '昨日', pinyin: 'zuórì' },
+    }
+    const today: FeaturedWord = {
+      ...fixture.featured_word!,
+      day: '2026-05-10',
+      entry: { ...fixture.featured_word!.entry, simplified: '今日', pinyin: 'jīnrì' },
+    }
+    api.getJSON.mockImplementation((url: string) =>
+      Promise.resolve(url.endsWith('2026-05-10') ? today : yesterday),
+    )
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 4, 9, 23, 59, 0))
+    render(<WordSlot word={yesterday} />)
+    expect(screen.getByTestId('word-of-day-compact').textContent).toContain('昨日')
+
+    // the slot refetches a couple of seconds after midnight (here: 62s later)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(62_000 + 5_000)
+    })
+    expect(screen.getByTestId('word-of-day-compact').textContent).toContain('今日')
+    expect(api.getJSON).toHaveBeenCalledWith('/api/featured-word?day=2026-05-10')
   })
 })
 
 describe('word of the day clock', () => {
   it('formats the reader\u2019s local date, not the UTC one', () => {
-    // A Date whose UTC form is 1970-01-01 but whose local fields say 2026-12-31: proves the
+    // A Date whose UTC form is 1970-0-01 but whose local fields say 2026-12-31: proves the
     // formatter reads local getFullYear/getMonth/getDate rather than toISOString().
     const fake = { getFullYear: () => 2026, getMonth: () => 11, getDate: () => 31 } as unknown as Date
     expect(localDay(fake)).toBe('2026-12-31')

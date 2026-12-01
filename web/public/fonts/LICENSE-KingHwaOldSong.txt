@@ -1,0 +1,17 @@
+京華老宋体 KingHwa OldSong v2.002
+Copyright 2022 TerryWang (特里王 / 王廷瑞). KingHwa_OldSong is a trademark of TerryWang.
+
+This site serves the font, unmodified in glyph shape, as unicode-range web subsets from the npm package
+@chinese-fonts/jhlst@3.0.0 (the package's MIT licence covers only its splitting and packaging). The font itself is
+used under the author's own statement (三、版权声明), https://xianzhuangshu.cn/blog/jinghualaosongti20 :
+
+① 本字体免费商用，可随意用于各类平面、包装、宣传、影视、网页等美术设计中，也可以嵌入电子产品、软件应用之中。
+② 本字体可随意复制传播，但不可单独作为字体文件出售、盈利
+③ 本字体非开源字体，请勿随意修改本字体文件，更不许传播修改版文件。
+④ 本字体字形不符合任何地区的现有文字规范，切勿将本字体用于教育或其他用字讲究的正规场合。
+⑤ 切不可将本字体用于违法犯罪活动。
+
+English summary: free for commercial use, including web design and embedding in software; may be copied and
+shared but not sold as a font file; not open source, do not modify or distribute modified files; the glyph forms
+follow no regional standard, so do not use it for education or other formal settings where character forms matter;
+no illegal use. The author's licence page: https://huozi.cool/ (字体授权: 免费商用，不允许修改字体).
