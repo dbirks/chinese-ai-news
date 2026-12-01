@@ -24,9 +24,13 @@ _trie_cache: dict[str, Any] = {
 }
 
 
-def as_api(entry_row_with_senses: dict[str, Any]) -> dict[str, Any]:
-    """Shape a glossary entry row + senses list into ARCHITECTURE §8 GlossaryEntry."""
-    return {
+def as_api(entry_row_with_senses: dict[str, Any], seen_in: int | None = None) -> dict[str, Any]:
+    """Shape a glossary entry row + senses list into ARCHITECTURE §8 GlossaryEntry.
+
+    ``seen_in`` (D-033) is only added where it was actually computed, so stored publication snapshots
+    keep their existing shape (annotations carry the entry without a count).
+    """
+    out = {
         "id": entry_row_with_senses["id"],
         "simplified": entry_row_with_senses["simplified"],
         "traditional": entry_row_with_senses.get("traditional"),
@@ -46,6 +50,145 @@ def as_api(entry_row_with_senses: dict[str, Any]) -> dict[str, Any]:
         "status": entry_row_with_senses["status"],
         "redirect_to": entry_row_with_senses.get("redirect_to"),
     }
+    if seen_in is not None:
+        out["seen_in"] = seen_in
+    return out
+
+
+# ─────────────── seen_in (D-033) ───────────────
+
+_SEEN_IN_SQL = """
+    SELECT el->'glossary'->>'id' AS entry_id, count(DISTINCT s.article_id) AS n
+    FROM publication_snapshots s
+    JOIN articles a ON a.current_snapshot_id = s.id
+    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.public_doc->'annotations', '[]'::jsonb)) AS el
+    WHERE s.withdrawn_at IS NULL AND NOT a.suppressed
+      AND el->'glossary'->>'id' = ANY(%s)
+    GROUP BY 1
+"""
+
+
+def seen_in_map(c: Any, entry_ids: list[str]) -> dict[str, int]:
+    """One grouped query: how many CURRENT published articles annotate each entry (no N+1)."""
+    ids = [i for i in dict.fromkeys(entry_ids) if i]
+    if not ids:
+        return {}
+    rows = c.execute(_SEEN_IN_SQL, (ids,)).fetchall()
+    return {r["entry_id"]: int(r["n"]) for r in rows}
+
+
+# ─────────────── exact match (D-033) ───────────────
+
+_EXACT_SQL = """
+    SELECT e.id, e.simplified, e.traditional, e.pinyin, e.category, e.status, e.redirect_to
+    FROM glossary_entries e
+    WHERE e.status = 'approved'
+      AND (e.simplified = %s OR COALESCE(e.traditional, '') = %s
+           OR (%s <> '' AND e.pinyin_plain = %s)
+           OR EXISTS (
+                SELECT 1 FROM glossary_senses se,
+                       unnest(regexp_split_to_array(se.english, '[;,]')) AS part
+                WHERE se.entry_id = e.id AND trim(lower(part)) = lower(%s)))
+    ORDER BY CASE WHEN e.simplified = %s OR COALESCE(e.traditional, '') = %s THEN 0
+                  WHEN %s <> '' AND e.pinyin_plain = %s THEN 1
+                  ELSE 2 END,
+             char_length(e.simplified) ASC, e.simplified ASC, e.id ASC
+    LIMIT 1
+"""
+
+
+def exact_match(q: str) -> dict[str, Any] | None:
+    """The approved entry the query names exactly: the hanzi, the toneless pinyin (no spaces),
+    or one English sense of the definition (ARCHITECTURE §8.1). None when nothing matches."""
+    q_clean = (q or "").strip()
+    if not q_clean:
+        return None
+    q_plain = pinyin_utils.plain(q_clean)
+    with db.conn() as c:
+        row = c.execute(_EXACT_SQL, (q_clean, q_clean, q_plain, q_plain, q_clean,
+                                     q_clean, q_clean, q_plain, q_plain)).fetchone()
+        if row is None:
+            return None
+        senses = c.execute(
+            "SELECT id, english, note, example_zh, example_en, example_kind FROM glossary_senses "
+            "WHERE entry_id = %s ORDER BY ordinal ASC", (row["id"],)).fetchall()
+        counts = seen_in_map(c, [row["id"]])
+    return as_api({**row, "senses": senses}, seen_in=counts.get(row["id"], 0))
+
+
+# ─────────────── related terms + characters (D-033) ───────────────
+
+_RELATED_SQL = """
+    SELECT e2.id, e2.simplified, e2.traditional, e2.pinyin, e2.category, e2.status, e2.redirect_to,
+           (e2.category = src.category) AS same_category,
+           EXISTS (
+             SELECT 1 FROM unnest(string_to_array(
+                 src.simplified || COALESCE(' ' || src.traditional, ''), NULL)) AS ch
+             WHERE trim(ch) <> ''
+               AND (position(ch IN e2.simplified) > 0 OR position(ch IN COALESCE(e2.traditional, '')) > 0)
+           ) AS shares_character
+    FROM glossary_entries src
+    JOIN glossary_entries e2 ON e2.status = 'approved' AND e2.id <> src.id
+    WHERE src.id = %s
+      AND (e2.category = src.category
+           OR EXISTS (
+                SELECT 1 FROM unnest(string_to_array(
+                    src.simplified || COALESCE(' ' || src.traditional, ''), NULL)) AS ch
+                WHERE trim(ch) <> ''
+                  AND (position(ch IN e2.simplified) > 0 OR position(ch IN COALESCE(e2.traditional, '')) > 0)))
+    ORDER BY same_category DESC, shares_character DESC,
+             char_length(e2.simplified) ASC, e2.simplified ASC, e2.id ASC
+    LIMIT %s
+"""
+
+
+def related_terms(entry_id: str, limit: int = 6) -> list[dict[str, Any]]:
+    """Approved entries worth reading next: same category first, then ones sharing a character."""
+    with db.conn() as c:
+        rows = c.execute(_RELATED_SQL, (entry_id, max(1, int(limit)))).fetchall()
+        if not rows:
+            return []
+        ids = [r["id"] for r in rows]
+        senses_map = _fetch_senses_map(c, ids)
+        counts = seen_in_map(c, ids)
+    return [as_api({**r, "senses": senses_map.get(r["id"], [])}, seen_in=counts.get(r["id"], 0))
+            for r in rows]
+
+
+_CHARACTERS_SQL = """
+    SELECT x.data, COALESCE(NULLIF(r.resolved_model, ''), NULLIF(r.requested_model, ''), '') AS made_by
+    FROM glossary_extras x
+    LEFT JOIN processing_runs r ON r.id = x.run_id
+    WHERE x.entry_id = %s AND x.kind = 'characters'
+"""
+
+
+def characters(entry_id: str) -> dict[str, Any] | None:
+    """The stored character-by-character breakdown for one entry, with the model that wrote it.
+
+    ``made_by`` is empty when the extras row carries no run (the schema types it as a string).
+    """
+    with db.conn() as c:
+        row = c.execute(_CHARACTERS_SQL, (entry_id,)).fetchone()
+    if row is None or not isinstance(row["data"], dict):
+        return None
+    chars: list[dict[str, Any]] = []
+    for item in row["data"].get("characters") or []:
+        if not isinstance(item, dict):
+            continue
+        char = str(item.get("char") or "").strip()
+        if not char:
+            continue
+        words = [{"zh": str(w.get("zh") or "").strip(), "en": str(w.get("en") or "").strip()}
+                 for w in (item.get("words") or []) if isinstance(w, dict)
+                 and (w.get("zh") or w.get("en"))]
+        chars.append({"char": char, "pinyin": str(item.get("pinyin") or ""),
+                      "english": str(item.get("english") or ""), "words": words})
+    if not chars:
+        return None
+    note = row["data"].get("note")
+    return {"characters": chars, "note": str(note).strip() or None if isinstance(note, str) else None,
+            "made_by": row["made_by"] or ""}
 
 
 def _fetch_senses_map(c: Any, entry_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
@@ -105,8 +248,9 @@ def get_entry(entry_id: str) -> dict[str, Any] | None:
             """,
             (row["id"],),
         ).fetchall()
+        counts = seen_in_map(c, [row["id"]])
 
-    return as_api({**row, "senses": senses})
+    return as_api({**row, "senses": senses}, seen_in=counts.get(row["id"], 0))
 
 
 def _encode_cursor(offset: int) -> str:
@@ -181,9 +325,8 @@ def search(
             f"CASE WHEN ({' OR '.join(exact_parts)}) THEN 0 ELSE 1 END ASC, "
             "char_length(e.simplified) ASC, e.simplified ASC, e.id ASC"
         )
+        # Parameter order follows the SQL text: WHERE, then the ORDER BY expression, then LIMIT/OFFSET.
         select_params = [*where_params, *exact_params, limit + 1, offset]
-        # Wait: exact_params appear in ORDER BY, which comes AFTER WHERE!
-        # Let's keep WHERE params first, then ORDER BY params, then LIMIT/OFFSET.
     else:
         order_expr = "char_length(e.simplified) ASC, e.simplified ASC, e.id ASC"
         select_params = [*where_params, limit + 1, offset]
@@ -201,8 +344,10 @@ def search(
         has_more = len(rows) > limit
         page_rows = rows[:limit]
         senses_map = _fetch_senses_map(c, [r["id"] for r in page_rows])
+        counts = seen_in_map(c, [r["id"] for r in page_rows])
 
-    items = [as_api({**r, "senses": senses_map.get(r["id"], [])}) for r in page_rows]
+    items = [as_api({**r, "senses": senses_map.get(r["id"], [])},
+                    seen_in=counts.get(r["id"], 0)) for r in page_rows]
     next_cursor = _encode_cursor(offset + limit) if has_more else None
     return items, next_cursor
 

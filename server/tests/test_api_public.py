@@ -362,7 +362,7 @@ def test_search_chinese_and_english(client):
     body = r.json()
     assert [i["id"] for i in body["items"]] == ["art_zh"]
     assert "开源" in body["items"][0]["snippet"]
-    assert body["glossary"] and body["glossary"][0]["id"] == entry
+    assert body["exact"]["id"] == entry and body["glossary"] == []  # D-033: the exact term is not repeated
     assert r.headers["cache-control"] == "no-store"
 
     r = client.get("/api/search", params={"q": "weights"})

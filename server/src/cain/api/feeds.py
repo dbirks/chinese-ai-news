@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import base64
 import binascii
+import re
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from cain import db
 from cain.api import schemas
@@ -420,49 +421,235 @@ def _snippet(text: str, q: str, width: int = 120) -> str:
     return f"{prefix}{text[start:end]}{suffix}"
 
 
-def search(q: str, *, cursor: str | None = None, limit: int | None = None
-           ) -> tuple[schemas.Page[schemas.SearchHit], list[dict[str, Any]]]:
-    """StoryCard hits over snapshot search_text (current, non-withdrawn only, AC-27) + glossary hits."""
+def _story_match(q: str) -> tuple[str, list[Any]]:
+    """The story-text condition (search_text / search_tsv of a current snapshot) and its parameters."""
+    like = f"%{_escape_like(q)}%"
+    if has_cjk(q):
+        return "s.search_text ILIKE %s ESCAPE '\\'", [like]
+    text = "(s.search_tsv @@ websearch_to_tsquery('simple', %s) OR s.search_text ILIKE %s ESCAPE '\\')"
+    return text, [q, like]
+
+
+_ANNOTATED_BY = ("EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(s.public_doc->'annotations', "
+                "'[]'::jsonb)) el WHERE el->'glossary'->>'id' = %s)")
+
+
+class SearchResults(NamedTuple):
+    """One search answer: the story page, the glossary hits, and the D-033 extras."""
+
+    page: schemas.Page[schemas.SearchHit]
+    glossary: list[dict[str, Any]]
+    exact: dict[str, Any] | None
+    people: list[schemas.PersonHit]
+    story_count: int
+
+
+def _story_total(where: str, cond: str, cond_params: list[Any]) -> int:
+    sql = f"SELECT count(*) AS n {_CURRENT_FROM}{where} AND {cond}"
+    with db.conn() as c:
+        return int(c.execute(sql, cond_params).fetchone()["n"])
+
+
+def _annotated_only_count(where: str, cond: str, cond_params: list[Any], exact_id: str) -> int:
+    """Stories that annotate the exact term without containing the query text (they join the hits)."""
+    sql = (f"SELECT count(*) AS n {_CURRENT_FROM}{where} AND {_ANNOTATED_BY} AND NOT ({cond})")
+    with db.conn() as c:
+        return int(c.execute(sql, [exact_id, *cond_params]).fetchone()["n"])
+
+
+def _annotation_rows(entry_id: str, limit: int) -> list[dict[str, Any]]:
+    """Current stories that annotate this glossary entry (the exact term's own appearances)."""
+    sql = (f"{_select_rows()}, s.search_text AS search_text {_CURRENT_FROM} AND {_ANNOTATED_BY} "
+           f"ORDER BY {_SORT_TS} DESC, s.id DESC LIMIT %s")
+    with db.conn() as c:
+        return c.execute(sql, [entry_id, limit]).fetchall()
+
+
+def search(q: str, *, cursor: str | None = None, limit: int | None = None) -> SearchResults:
+    """Search over CURRENT snapshots (AC-27): stories, glossary hits, the exact term, and people.
+
+    Stories come from snapshot search_text; when the query names a glossary entry exactly, the stories
+    that annotate that entry join the list after the text matches (deduped), and their total is
+    reported as ``story_count``. The first two result fields stay ``(page, glossary)`` so callers
+    written before D-033 keep working.
+    """
     q = (q or "").strip()
-    glossary_hits: list[dict[str, Any]] = []
-    page = schemas.Page[schemas.SearchHit]
     if not q:
-        return page(items=[], next_cursor=None), []
+        return SearchResults(schemas.Page[schemas.SearchHit](items=[], next_cursor=None), [], None, [], 0)
+
+    glossary_hits: list[dict[str, Any]] = []
+    exact: dict[str, Any] | None = None
     try:
-        from cain.glossary.lookup import search as glossary_search
-        glossary_hits, _ = glossary_search(q, limit=5)
+        from cain.glossary import lookup as glossary_lookup
+        glossary_hits, _ = glossary_lookup.search(q, limit=5)
+        exact = glossary_lookup.exact_match(q)
     except Exception:  # noqa: BLE001 - search must work even if the glossary module is unavailable
-        glossary_hits = []
+        glossary_hits, exact = [], None
+    if exact:
+        glossary_hits = [h for h in glossary_hits if h["id"] != exact["id"]]
+    exact_id = exact["id"] if exact else None
 
     limit = _clamp_limit(limit)
     offset = decode_offset_cursor(cursor)
-    like = f"%{_escape_like(q)}%"
-    where, params = _filter_clause(form=None, topic=None, source=None, section=None)
+    where, _ = _filter_clause(form=None, topic=None, source=None, section=None)
+    cond, cond_params = _story_match(q)
     if has_cjk(q):
-        where += " AND s.search_text ILIKE %s ESCAPE '\\'"
-        params.append(like)
-        order = (f"similarity(s.search_text, %s) DESC, {_SORT_TS} DESC, s.id ASC")
-        params.append(q)
+        order = f"similarity(s.search_text, %s) DESC, {_SORT_TS} DESC, s.id ASC"
+        order_params: list[Any] = [q]
     else:
-        where += " AND (s.search_tsv @@ websearch_to_tsquery('simple', %s) " \
-                 "OR s.search_text ILIKE %s ESCAPE '\\')"
-        params.extend([q, like])
-        order = (f"(s.search_tsv @@ websearch_to_tsquery('simple', %s)) DESC, "
+        order = ("(s.search_tsv @@ websearch_to_tsquery('simple', %s)) DESC, "
                  f"ts_rank(s.search_tsv, websearch_to_tsquery('simple', %s)) DESC NULLS LAST, "
                  f"{_SORT_TS} DESC, s.id ASC")
-        params.extend([q, q])
-    sql = (f"{_select_rows()}, s.search_text AS search_text {_CURRENT_FROM}{where} "
+        order_params = [q, q]
+    sql = (f"{_select_rows()}, s.search_text AS search_text {_CURRENT_FROM}{where} AND {cond} "
            f"ORDER BY {order} LIMIT %s OFFSET %s")
     with db.conn() as c:
-        rows = c.execute(sql, params + [limit + 1, offset]).fetchall()
+        rows = c.execute(sql, cond_params + order_params + [limit + 1, offset]).fetchall()
     has_more = len(rows) > limit
     page_rows = rows[:limit]
-    items = []
-    for r in page_rows:
-        hit = schemas.SearchHit.model_validate({**r["doc"], "snippet": _snippet(r["search_text"], q)})
-        items.append(hit)
+
+    items = [schemas.SearchHit.model_validate({**r["doc"], "snippet": _snippet(r["search_text"], q)})
+             for r in page_rows]
+    if exact_id:
+        seen = {hit.id for hit in items}
+        for r in _annotation_rows(exact_id, limit * 2):
+            if len(items) >= limit:
+                break
+            if r["doc"]["id"] in seen:
+                continue
+            seen.add(r["doc"]["id"])
+            items.append(schemas.SearchHit.model_validate(
+                {**r["doc"], "snippet": _snippet(r["search_text"], q)}))
+
+    if has_more:
+        story_count = _story_total(where, cond, cond_params)
+    else:
+        story_count = offset + len(page_rows)
+    if exact_id:
+        story_count += _annotated_only_count(where, cond, cond_params, exact_id)
+
     next_cursor = encode_offset_cursor(offset + len(page_rows)) if has_more and page_rows else None
-    return page(items=items, next_cursor=next_cursor), glossary_hits
+    return SearchResults(
+        schemas.Page[schemas.SearchHit](items=items, next_cursor=next_cursor),
+        glossary_hits,
+        exact,
+        people_matching(q),
+        story_count,
+    )
+
+
+# ─────────────── latest counts (D-033) ───────────────
+
+def latest_counts(*, days: int = 7) -> schemas.FeedCounts:
+    """Stories published (or found) in the last `days` days, in total and per section / form."""
+    where, params = _filter_clause(form=None, topic=None, source=None, section=None)
+    where += f" AND {_SORT_TS} >= now() - make_interval(days => %s)"
+    params.append(days)
+    sql = (f"SELECT s.public_doc->>'section' AS section, s.public_doc->'forms' AS forms, "
+           f"count(*) AS n {_CURRENT_FROM}{where} GROUP BY 1, 2")
+    with db.conn() as c:
+        rows = c.execute(sql, params).fetchall()
+    by_section: dict[str, int] = {}
+    by_form: dict[str, int] = {}
+    total = 0
+    for r in rows:
+        n = int(r["n"])
+        total += n
+        if r["section"]:
+            by_section[r["section"]] = by_section.get(r["section"], 0) + n
+        for form in (r["forms"] or []):
+            if isinstance(form, str) and form:
+                by_form[form] = by_form.get(form, 0) + n
+    return schemas.FeedCounts(week_total=total, by_section=by_section, by_form=by_form)
+
+
+# ─────────────── people matching a query (D-033) ───────────────
+
+PERSON_LIMIT = 4
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])|(?<=[。！？；])\s*")
+_ROLE_MAX_CHARS = 80
+_ABBREVIATION_MIN_CHARS = 12
+
+_PERSON_IN_PUBLIC = (
+    "EXISTS (SELECT 1 FROM publication_snapshots s "
+    "JOIN articles a ON a.current_snapshot_id = s.id "
+    "WHERE s.withdrawn_at IS NULL AND NOT a.suppressed "
+    "AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(s.public_doc->'entities', "
+    "'[]'::jsonb)) el WHERE el->>'id' = e.id))"
+)
+
+_PERSON_LAST_SEEN = (
+    "(SELECT max(COALESCE((s.public_doc->>'published_at')::timestamptz, a.discovered_at)) "
+    "FROM publication_snapshots s JOIN articles a ON a.current_snapshot_id = s.id "
+    "WHERE s.withdrawn_at IS NULL AND NOT a.suppressed "
+    "AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(s.public_doc->'entities', "
+    "'[]'::jsonb)) el WHERE el->>'id' = e.id))"
+)
+
+
+def _first_sentence(text: str, *, limit: int = _ROLE_MAX_CHARS) -> str | None:
+    """The first sentence of an intro, capped at `limit` characters (ellipsis when it is cut).
+
+    A leading fragment shorter than ``_ABBREVIATION_MIN_CHARS`` ("Dr.", "Ph.D.") is an abbreviation,
+    not a sentence, so the next fragment joins it.
+    """
+    parts = [p.strip() for p in _SENTENCE_SPLIT.split(text or "") if p.strip()]
+    if not parts:
+        return None
+    sentence = parts[0]
+    idx = 1
+    while len(sentence) < _ABBREVIATION_MIN_CHARS and idx < len(parts):
+        sentence = f"{sentence} {parts[idx]}"
+        idx += 1
+    if len(sentence) > limit:
+        cut = sentence[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:")
+        sentence = f"{(cut or sentence[: limit - 1]).rstrip()}…"
+    return sentence or None
+
+
+def _role_from_profile(profile: dict[str, Any]) -> str | None:
+    """The newest role as "role, org"; else the first sentence of the sourced intro; else nothing."""
+    roles = [r for r in (profile.get("roles") or []) if isinstance(r, dict)]
+    if roles:
+        newest = max(roles, key=lambda r: str(r.get("as_of") or ""))
+        role = str(newest.get("role") or "").strip()
+        org = str(newest.get("org") or "").strip()
+        label = ", ".join(x for x in (role, org) if x)
+        if label:
+            return label
+    background = profile.get("background")
+    if isinstance(background, dict):
+        return _first_sentence(str(background.get("text_en") or ""))
+    return None
+
+
+def people_matching(q: str, *, limit: int = PERSON_LIMIT) -> list[schemas.PersonHit]:
+    """Up to `limit` people whose name matches the query and who appear in a current published story.
+
+    Only registry-approved people, or ones the pipeline profiled (they carry a sourced intro), are
+    offered — an unreviewed name we know nothing about is not a search result.
+    """
+    like = f"%{_escape_like(q)}%"
+    sql = f"""
+        SELECT e.id, e.name_en, e.name_zh, e.profile, {_PERSON_LAST_SEEN} AS last_seen
+        FROM entities e
+        WHERE e.kind = 'person'
+          AND (e.status = 'approved' OR jsonb_typeof(e.profile->'background') = 'object')
+          AND (e.name_en ILIKE %s ESCAPE '\\' OR e.name_zh ILIKE %s ESCAPE '\\')
+          AND {_PERSON_IN_PUBLIC}
+        ORDER BY last_seen DESC NULLS LAST, e.name_en ASC NULLS LAST, e.id ASC
+        LIMIT %s
+    """
+    with db.conn() as c:
+        rows = c.execute(sql, [like, like, max(1, int(limit))]).fetchall()
+    hits = []
+    for r in rows:
+        hits.append(schemas.PersonHit(
+            id=r["id"], name_en=r["name_en"], name_zh=r["name_zh"],
+            role=_role_from_profile(r["profile"] or {}),
+        ))
+    return hits
 
 
 # ─────────────── people / related ───────────────
@@ -492,3 +679,21 @@ def articles_for_entity(entity_id: str, *, limit: int = 30) -> list[schemas.Stor
 
 def articles_for_glossary(entry_id: str, *, limit: int = 6) -> list[schemas.StoryCard]:
     return _cards_where_glossary(entry_id, limit=limit)
+
+
+# ─────────────── people photos (D-033) ───────────────
+
+def person_photo(c: Any, entity_id: str) -> schemas.PersonPhoto | None:
+    """The licence metadata of a stored Commons photo, or None. The bytes stay behind the /photo URL."""
+    row = c.execute(
+        "SELECT license, credit, file_page_url FROM entity_photos WHERE entity_id = %s", (entity_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return schemas.PersonPhoto(url=f"/api/people/{entity_id}/photo", license=row["license"],
+                               credit=row["credit"], file_page_url=row["file_page_url"])
+
+
+def person_photo_bytes(c: Any, entity_id: str) -> dict[str, Any] | None:
+    """The stored photo itself with its mime type (for /api/people/{id}/photo)."""
+    return c.execute("SELECT bytes, mime FROM entity_photos WHERE entity_id = %s", (entity_id,)).fetchone()

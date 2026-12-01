@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ConfigDict
 
@@ -56,6 +56,12 @@ def latest(cursor: str | None = None, limit: int | None = None, form: str | None
            topic: str | None = None, source: str | None = None,
            section: str | None = None) -> schemas.Page[schemas.StoryCard]:
     return _page(feeds.latest, cursor, limit, form, topic, source, section)
+
+
+@router.get("/latest/counts", response_model=schemas.FeedCounts)
+def latest_counts() -> schemas.FeedCounts:
+    """D-033 Latest sidebar: how much we published this week, per section and per form."""
+    return feeds.latest_counts()
 
 
 @router.get("/ranked", response_model=schemas.Page[schemas.StoryCard])
@@ -135,14 +141,19 @@ def glossary(q: str = Query(default=""), category: str | None = None,
 @router.get("/glossary/{entry_id}")
 def glossary_entry(entry_id: str = Path(min_length=1)):
     try:
-        from cain.glossary.lookup import get_entry
+        from cain.glossary import lookup
     except ImportError as exc:
         raise _err(503, "unavailable", "Glossary module unavailable.") from exc
-    entry = get_entry(entry_id)
+    entry = lookup.get_entry(entry_id)
     if entry is None:
         raise _err(404, "not_found", "Glossary entry not found.")
     related = feeds.articles_for_glossary(entry["id"], limit=6)
-    detail = GlossaryDetail.model_validate({**entry, "related_articles": [c.model_dump() for c in related]})
+    detail = GlossaryDetail.model_validate({
+        **entry,
+        "related_articles": [c.model_dump() for c in related],
+        "related_terms": lookup.related_terms(entry["id"], limit=6),
+        "characters": lookup.characters(entry["id"]),
+    })
     return JSONResponse(content=detail.model_dump(mode="json"))
 
 
@@ -233,6 +244,7 @@ def sources() -> schemas.SourcesResponse:
 def person(entity_id: str = Path(min_length=1)) -> schemas.PersonResponse:
     with db.conn() as c:
         row = c.execute("SELECT * FROM entities WHERE id = %s", (entity_id,)).fetchone()
+        photo = feeds.person_photo(c, entity_id)
     if row is None or row["status"] not in ("approved", "unreviewed"):
         raise _err(404, "not_found", "Person not found.")
     profile = row["profile"] or {}
@@ -243,8 +255,20 @@ def person(entity_id: str = Path(min_length=1)) -> schemas.PersonResponse:
         roles=[r for r in (schemas.EntityRole.model_validate(x) for x in roles if isinstance(x, dict))],
         status=row["status"],
         articles=feeds.articles_for_entity(entity_id, limit=30),
+        photo=photo,
     )
     return person
+
+
+@router.get("/people/{entity_id}/photo")
+def person_photo(entity_id: str = Path(min_length=1)) -> Response:
+    """The stored Commons photo, served by us so the reader never asks a third party (PRIV-01)."""
+    with db.conn() as c:
+        row = feeds.person_photo_bytes(c, entity_id)
+    if row is None:
+        raise _err(404, "not_found", "No photo for this person.")
+    return Response(content=bytes(row["bytes"]), media_type=row["mime"],
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 # ─────────────── search ───────────────
@@ -253,11 +277,12 @@ def person(entity_id: str = Path(min_length=1)) -> schemas.PersonResponse:
 def search(q: str = Query(min_length=1, max_length=200), cursor: str | None = None,
            limit: int | None = Query(default=None, ge=1, le=50)):
     try:
-        page, glossary_hits = feeds.search(q, cursor=cursor, limit=limit)
+        page, glossary_hits, exact, people, story_count = feeds.search(q, cursor=cursor, limit=limit)
     except ValueError as exc:
         raise _err(400, "invalid_cursor", str(exc)) from exc
     return schemas.SearchResponse(items=page.items, next_cursor=page.next_cursor,
-                                  glossary=glossary_hits)
+                                  glossary=glossary_hits, exact=exact, people=people,
+                                  story_count=story_count)
 
 
 # ─────────────── corrections ───────────────
