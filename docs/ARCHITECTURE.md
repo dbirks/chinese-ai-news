@@ -251,6 +251,13 @@ ids and full timestamps in the payload, and admin shows them; the reader page re
 `trending` items keep `label` (`emerging`/`single_source`/…) and `confirmation` in the API; `/trending` cards render only
 the `renewed_discussion` chip plus the confirmation words, and the home `TrendingRail` is plain titles + source counts —
 the owner took the "emerging signal" / "single source" badges out of the reader surfaces.
+D-034: a trend needs `[trends].min_independent_sources` (2) distinct sources and `min_articles` (3) articles, a
+cluster that is one product release and nothing else is dropped (`trends/cluster.py:single_release_only`), and
+`trend_synthesis` v2 may answer `is_trend: false`; with no qualifying cluster the home rail is hidden. The home top
+pick must carry a `[ranking].top_pick_topics` topic (or be untagged in a `top_pick_sections` column) and is never a
+Voice. Voices (`/api/voices`, the home column, `section=voices`) = personal writing from `independent_blog` sources.
+Annotations ship only when they have something to show (D-034): the projection drops uncertain rows, empty notes and
+people/organizations without a profiled intro, and keeps one person/organization underline per layer (first mention).
 
 Admin (`/api/admin/*`): `POST /api/admin/login {token}` sets an HttpOnly SameSite=Strict session cookie; all other admin routes require it plus header `X-CSRF: 1` on writes. Routes: sources (list/create/update/enable/disable/poll-now/rights), articles (list by status, detail with revisions/segments/runs/reviews/translations, approve/hold/reject, reprocess, withdraw, pin/suppress, reclassify, **rollback** `{snapshot_id, reason}`), entity registry (**list/create/update/approve/retire** — `admin/entities.py`; approval requires a dated role with an https source), **retention/prune** (POST, applies `[retention]` windows), review queue, rights change, trends (merge/split/pin/rumor/recompute), glossary CRUD + feature word, corrections (list/resolve), jobs (stats/list/retry/cancel), budget (today/usage), submit-url, article annotations (`GET /articles/{id}/annotations`, `POST /annotations/{id}/suppress {reason}` → invalidates and republishes), and overview health (`stale_reviews`, `spend` anomaly, `content_mix`, publish `lag`). The admin article page is where a held-back story is diagnosed: status + `status_reason`, snapshots with `withdrawn_at` (plus the automatic `withdraw` row in the actions list, whose reason says "Still being translated and checked."), runs with exact model ids, and the rollback form.
 

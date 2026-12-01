@@ -476,6 +476,17 @@ local only, `ci.yml` does not run them).
 | Saved (Cards/List, swipe review deck) | `pages/SavedPage.tsx`, `components/glossary/ReviewDeck.tsx`, `lib/vocab.ts` | `pages/saved.test.tsx`, `e2e/tests/vocab.spec.ts` |
 | People (licence-checked Commons photo, intro, roles), Sources | `pages/PeoplePage.tsx`, `pages/SourcesPage.tsx`; `entities/photos.py`, `/api/people/{id}/photo` | `pages/people.test.tsx`, `pages/sources.test.tsx`, `tests/acceptance/test_ac_d033_people.py` |
 
+## D-034 owner polish pass (2026-12-01)
+
+| Change | Code | Tests |
+| --- | --- | --- |
+| Only showable annotations (no uncertain/empty/unprofiled), people at first mention only, `name_pinyin` | `publish/projection.py` `_annotations`, `pipeline/annotate.py`, prompt `annotate.v2` | `tests/test_d034_annotations.py`, `components/annotations/annotations.test.tsx` |
+| Profiles for notable names only (pseudonyms, given-name-only, private people skipped) | `pipeline/profile_entities.py`, prompt `entity_profile.v4`, migration `0005_entity_profile_status.sql` | `tests/test_d034_annotations.py` |
+| Fewer caveats; TL;DR shows none; meta line is reading time only; no model names to readers | prompt `summarize.v4`, `components/article/*`, `pages/PeoplePage.tsx`, `pages/GlossaryEntryPage.tsx` | `components/article/article.test.tsx`, `pages/people.test.tsx`, `components/glossary/glossary.test.tsx` |
+| Pinyin toggle (ruby over all Chinese text, lazy pinyin-pro) | `components/annotations/AnnotatedText.tsx`, `lib/pinyin.ts` | `components/annotations/annotations.test.tsx` |
+| AI-development top pick; themed trends (≥2 sources, ≥3 articles, `is_trend`); Voices = personal blogs | `api/feeds.py`, `trends/*`, prompt `trend_synthesis.v2`, `config/pipeline.toml` `[ranking]`/`[trends]`, `config/sources.yaml` | `tests/test_d034_home.py`, `tests/test_trends.py`, `components/home/home.test.tsx` |
+| One-row footer, Notices on /sources, whole-row Latest links, WOD pinyin under the hanzi | `components/Footer.tsx`, `pages/SourcesPage.tsx`, `pages/LatestPage.tsx`, `components/home/WordOfDay.tsx`, `components/glossary/Cells.tsx` | `components/footer.test.tsx`, `pages/sources.test.tsx`, `pages/latest.test.tsx`, `components/home/home.test.tsx` |
+
 ## Known gaps (P0 MUST)
 
 Closed since the first traceability pass: AC-28 and NFR-05 (nightly backups plus an automated restore test). RNK-03, CLS-01 and SRC-05 now have tests (`server/tests/test_final_gaps.py`).

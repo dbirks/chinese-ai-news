@@ -145,3 +145,32 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   - Photos are fetched at 330px (Wikimedia serves only standard thumbnail widths), stored, and shown dithered.
   - Tablet (700–1099px) has no reference render; it uses the desktop layouts with two-column grids where the desktop
     has three or more columns, and the phone masthead's two rows.
+
+## D-034: Owner polish pass — only useful annotations, notable people only, real trends, Voices = personal blogs (owner, 2026-12-01)
+
+- No model names are shown to readers (word card, person card, People page, glossary character breakdown).
+  Provenance stays in the article's "How this was made" block, the API and the admin.
+- An annotation is shown only when it has something to say: uncertain picks, empty notes and people or
+  organizations without a profiled intro are dropped in the projection (and in the annotate stage, prompt v2), so
+  nothing is underlined that opens an empty card. People and organizations are underlined at their first mention
+  per layer only.
+- Profiles are written only for people and organizations that help a reader understand the Chinese AI and tech
+  world (entity_profile v4 `notable`). Pseudonymous or anonymous interviewees, people named without a surname and
+  private individuals get no profile and no underline.
+- The TL;DR no longer shows caveats; summarize v4 records one only when the author states a limitation that changes
+  how the main claim reads.
+- The person card reads English name / Chinese name / pinyin, keeps its sources in a collapsed "Sources" disclosure
+  and links "Full profile" on the right. An automatic profile carries no "not yet reviewed" notice (supersedes the
+  D-033 deviation for the People page).
+- Publication was already full translation + passed second-model review only (ADR 0005); the article meta line now
+  shows just the reading time. Production check on 2026-12-01: 195 live, 0 partial, 0 without a passed review.
+- The Pinyin toggle puts ruby pinyin over all Chinese text (pinyin-pro, loaded only when switched on).
+- Top pick: AI development first ([ranking] top_pick_sections / top_pick_topics); policy and society stories stay in
+  their columns. Section columns on the home page show titles only.
+- Trends are themes across at least two sources and three articles, titled and described by trend_synthesis v2,
+  which can reject a cluster that has no real theme; with none, the rail is hidden. All trends start collapsed.
+- Voices is personal writing only: sources with `source_type: independent_blog`. China Digital Times and Sspai move
+  to Industry & society; opinion pieces from outlets stay in their own section.
+- Footer is one row (wordmark + Sources); About is gone (there was no About page). The font licence notice and the
+  "machine-generated and reviewed by a second model; translation review is not fact-checking" notice live in a
+  Notices section at the bottom of /sources.
