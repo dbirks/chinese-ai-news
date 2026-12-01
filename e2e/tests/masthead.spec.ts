@@ -1,4 +1,4 @@
-// Masthead (D-032 handoff §1): a dark 48px bar carrying the title, the six main tabs and the inline
+// Masthead (D-032 handoff §1): a dark 48px bar carrying the title, the five main tabs (D-033) and the inline
 // search combobox, with the 3px section stripe underneath it. The word of the day has left the
 // masthead for the home page, and the old "Search" link is the live search field now.
 // Desktop measures the optical centre line of the title/nav text (what the eye sees, not box edges);
@@ -85,12 +85,12 @@ async function geometry(page: Page): Promise<Geometry> {
   })
 }
 
-const NAV_LABELS = ['Top', 'Latest', 'Voices', 'Trending', 'Glossary', 'Saved']
+const NAV_LABELS = ['Top', 'Latest', 'Voices', 'Glossary', 'Saved'] // D-033: Trending left the nav
 
 test.describe('desktop (1280x900)', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('a 48px dark bar over a 3px stripe, with six tabs and no word of the day', async ({ page }) => {
+  test('a 48px dark bar over a 3px stripe, with five tabs and no word of the day', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByTestId('masthead')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)

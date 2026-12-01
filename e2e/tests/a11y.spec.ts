@@ -129,7 +129,7 @@ for (const size of [
       await page.goto('/')
       await expect(page.getByTestId('trending-rail')).toBeVisible()
       const nav = page.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link')).toHaveCount(6)
+      await expect(nav.getByRole('link')).toHaveCount(5)
       await expect(nav.getByRole('link', { name: 'Top', exact: true })).toHaveAttribute('aria-current', 'page')
       await expect(page.getByRole('search').getByRole('combobox')).toBeVisible()
     })
