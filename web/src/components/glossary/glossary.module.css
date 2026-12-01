@@ -151,7 +151,8 @@
   flex-direction: column;
   gap: 6px;
   min-height: 150px;
-  padding: var(--s4);
+  /* owner: tighter top/right; the swatch and bookmark sit in the corners on one 14px inset */
+  padding: 14px 14px 16px;
   background: var(--card-white, #fff);
   border: 1px solid var(--rule);
 }
@@ -162,15 +163,31 @@
 
 .cardHead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  /* the 30px tap target is pulled 6px into the corner below, so the row is 24px tall */
+  height: 24px;
 }
 
-/* the bookmark sits above the card's stretched link (see .cardLink::after) */
+.cardHead .swatch {
+  /* level with the top of the bookmark glyph (18px icon drawn from y≈3 of its 24 box) */
+  margin-top: 2px;
+}
+
+/* the bookmark sits above the card's stretched link (see .cardLink::after); the button keeps its 30px
+   tap target but is pulled 6px up and right, so the visible 18px glyph meets the 14px corner inset */
 .saveWrap {
   position: relative;
   z-index: 1;
   display: flex;
+  margin: -6px -6px 0 0;
+}
+
+@media (max-width: 699px) {
+  /* phones give the icon a 44px tap target (annotations.module.css), so the glyph sits 13px in */
+  .saveWrap {
+    margin: -13px -13px 0 0;
+  }
 }
 
 .cardLink {
