@@ -259,7 +259,7 @@ function CardHeading({
     ? entry.traditional && entry.traditional !== entry.simplified
       ? entry.traditional
       : null
-    : entity?.name_en && entity.name_zh
+    : entity?.name_en && entity.name_zh && entity.name_zh.trim() !== entity.name_en.trim()
       ? entity.name_zh
       : null
   const altLang = entry?.traditional ? 'zh-Hant' : 'zh-Hans'

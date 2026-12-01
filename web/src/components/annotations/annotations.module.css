@@ -79,8 +79,14 @@
    the article stays scrollable behind it. Width/clamp also computed in JS for placement. */
 .card.cardPhone {
   width: min(320px, calc(100vw - 24px));
-  max-height: min(50vh, 360px);
+  max-height: min(60vh, 440px);
   padding: var(--s3);
+  font-size: 15px;
+}
+
+/* A name heading at article-headline size crowded the intro out of the small phone card. */
+.card.cardPhone .headword {
+  font-size: 1.4rem;
 }
 
 .card.cardPhone .close {
