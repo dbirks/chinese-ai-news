@@ -240,20 +240,33 @@ def sources() -> schemas.SourcesResponse:
 
 # ─────────────── people ───────────────
 
+def _background(profile: dict) -> schemas.EntityBackground | None:
+    bg = profile.get("background")
+    if not isinstance(bg, dict) or not bg.get("text_en"):
+        return None
+    try:
+        return schemas.EntityBackground.model_validate(bg)
+    except Exception:  # noqa: BLE001 - an odd stored intro must not break the page
+        return None
+
+
 @router.get("/people/{entity_id}", response_model=schemas.PersonResponse)
 def person(entity_id: str = Path(min_length=1)) -> schemas.PersonResponse:
     with db.conn() as c:
         row = c.execute("SELECT * FROM entities WHERE id = %s", (entity_id,)).fetchone()
         photo = feeds.person_photo(c, entity_id)
-    if row is None or row["status"] not in ("approved", "unreviewed"):
+    profile = (row or {}).get("profile") or {}
+    # D-033: an auto entity is public once it carries a sourced intro (D-031), shown as not yet reviewed.
+    has_intro = isinstance(profile.get("background"), dict)
+    if row is None or not (row["status"] in ("approved", "unreviewed") or (row["status"] == "auto" and has_intro)):
         raise _err(404, "not_found", "Person not found.")
-    profile = row["profile"] or {}
     roles = profile.get("roles") or []
     person = schemas.PersonResponse(
         id=row["id"], kind=row["kind"], name_en=row["name_en"], name_zh=row["name_zh"],
         context_note=profile.get("why_relevant") or row["disambiguation"],
         roles=[r for r in (schemas.EntityRole.model_validate(x) for x in roles if isinstance(x, dict))],
         status=row["status"],
+        background=_background(profile),
         articles=feeds.articles_for_entity(entity_id, limit=30),
         photo=photo,
     )

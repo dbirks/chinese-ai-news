@@ -320,3 +320,24 @@ def test_people_without_photo(client):
     assert client.get(f"/api/people/{ent}").json()["photo"] is None
     assert client.get(f"/api/people/{ent}/photo").status_code == 404
     assert client.get("/api/people/ent_never/photo").status_code == 404
+
+
+def test_auto_person_with_intro_is_public_with_background(client):
+    """D-033: an auto entity with a sourced intro gets a people page (shown as not yet reviewed)."""
+    from psycopg.types.json import Jsonb
+
+    from cain import db
+
+    bg = {"text_en": "Sample Person C is a fictional researcher.", "source_title": "Example", "source_lang": "web",
+          "source_url": "https://example.test/c", "summarized_by": "sample-model",
+          "sources": [{"title": "Example", "url": "https://example.test/c"}]}
+    with db.conn() as c:
+        c.execute("INSERT INTO entities (id, kind, name_zh, name_en, profile, status) VALUES "
+                  "('ent_auto_intro', 'person', '示例丙', 'Sample Person C', %s, 'auto'), "
+                  "('ent_auto_bare', 'person', '示例丁', 'Sample Person D', '{}', 'auto')",
+                  (Jsonb({"background": bg}),))
+    res = client.get("/api/people/ent_auto_intro")
+    assert res.status_code == 200
+    assert res.json()["status"] == "auto"
+    assert res.json()["background"]["text_en"].startswith("Sample Person C")
+    assert client.get("/api/people/ent_auto_bare").status_code == 404
