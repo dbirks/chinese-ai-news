@@ -70,7 +70,8 @@ export function madeLines(provenance: Provenance): MadeLine[] {
 function sentence(line: MadeLine): string {
   const maker = `${line.label} by ${line.maker}`
   if (!line.checker) return `${maker}.`
-  const checked = `checked by ${line.checker}${line.selfChecked ? ' (self-checked)' : ''}`
+  // D-035 (owner): a review by a fresh instance of the same model is a real review; no "self-checked" label.
+  const checked = `checked by ${line.checker}`
   const date = line.label === 'Translated' ? longDate(line.checkedAt) : null
   return `${maker} · ${checked}${date ? ` on ${date}` : ''}.`
 }

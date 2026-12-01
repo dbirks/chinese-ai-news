@@ -565,12 +565,11 @@ describe('rail', () => {
     expect(link.getAttribute('target')).toBe('_blank')
   })
 
-  it('labels a same-model check honestly (VER-03)', async () => {
+  it('names a same-model check like any other review, with no "self-checked" label (D-035)', async () => {
     renderArticle()
     const box = await screen.findByTestId('how-made')
-    expect(box.textContent).toContain('checked by Sample Verifier (self-checked)')
-    const summaryLine = within(box).getByTestId('how-made-summary').textContent ?? ''
-    expect(summaryLine).not.toContain('self-checked')
+    expect(box.textContent).toContain('checked by Sample Verifier')
+    expect(box.textContent).not.toContain('self-checked')
   })
 
   it('says an editor reviewed the piece when the reviewer was human (VER-06)', async () => {

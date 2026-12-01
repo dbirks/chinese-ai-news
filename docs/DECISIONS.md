@@ -195,5 +195,6 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   (no feed), Jike and Zhihu (login/anti-bot), Juejin (short user posts). QbitAI and OSChina were already in.
 - Reviews move from inkling-2-mini (one call at a time, ~6 stories an hour) to `david-birks/qwen3-8-27b` with two
   slots: still a different model from the flash author. The owner allowed any david-birks model and same-model review
-  (each review is a fresh call that sees only the source and the candidate); flash stays the outage fallback.
+  (each review is a fresh call that sees only the source and the candidate); flash stays the outage fallback. Readers no longer see a "(self-checked)" label on a same-model review (supersedes
+  VER-03's disclosure); `review.independent` is still recorded in the API and admin.
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.
