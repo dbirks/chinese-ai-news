@@ -33,7 +33,7 @@ uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jo
 - Tooling: uv for Python (never pip), pnpm/pnpx for JS (never npm/npx). Pin versions you add.
 - Models: only `david-birks/*` Collective models via `cain.providers` (flash-next authors, `qwen3-8-27b` reviews,
   inkling-2-mini; owner D-035). No other provider.
-  Inkling concurrency stays ≤ 1 (shared GPU node). Author and reviewer roles should differ where capacity allows; a same-model review
+  Concurrency ceilings (owner, 2026-12-01): flash-next 6, qwen3-8-27b 4, inkling 4. Author and reviewer roles should differ where capacity allows; a same-model review
   is a fresh call and counts as a review (owner D-035), so readers see no "self-checked" label (the API keeps `independent`).
 - Every model call goes through `cain.pipeline.runs.run_model` (provenance, budget). Prompts are versioned files in
   `server/src/cain/prompts/`; never edit a released version in place — add vN+1.

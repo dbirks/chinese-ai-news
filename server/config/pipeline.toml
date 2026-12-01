@@ -55,14 +55,14 @@ negative_cache_days = 7
 
 [concurrency]
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
-"model:flash" = 2  # owner 2026-11-28: two flash-next calls at once
-"model:inkling" = 1
-"model:qwen27" = 2  # D-035: the reviewer; watch for 429/latency before raising
+"model:flash" = 6  # owner 2026-12-01 (D-035): up to six flash-next calls at once (was 2)
+"model:inkling" = 4  # owner 2026-12-01: up to four (was 1)
+"model:qwen27" = 4  # owner 2026-12-01: up to four; the reviewer
 # Max simultaneous fetches per host, and total fetch jobs.
 per_host = 1
 fetch_total = 4
 # Worker threads in one worker process.
-worker_threads = 6
+worker_threads = 16  # D-035: 6 flash + 4 qwen27 + 4 inkling + fetches
 
 [timeouts]
 model_call_s = 240

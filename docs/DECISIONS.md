@@ -199,4 +199,5 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   VER-03's disclosure); `review.independent` is still recorded in the API and admin.
 - Headlines translate the original headline faithfully in its own voice (summarize v5): no "allegedly", "reportedly",
   "author argues" unless the Chinese has one. 2 of 217 live headlines had added a hedge. Summaries keep attributing.
+- Concurrency raised by the owner: flash-next 6, qwen3-8-27b 4, inkling 4 (was 2/2/1); worker threads 16, DB pool 20.
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.
