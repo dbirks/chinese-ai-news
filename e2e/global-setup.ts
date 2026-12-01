@@ -76,6 +76,21 @@ export default async function globalSetup(): Promise<void> {
   run('uv', ['run', 'cain', 'db', 'migrate'], server)
   run('uv', ['run', 'cain', 'glossary', 'seed'], server)
   run('uv', ['run', 'cain', 'demo', 'seed', '--json'], server)
+  // A synthetic person profile so /people/:id has something to show (the demo corpus links nobody).
+  const e2eUrl = adminUrl.replace(/\/[^/]*$/, `/${E2E_DB}`)
+  run('uv', ['run', 'python', '-c',
+    'import sys, json, psycopg; c = psycopg.connect(sys.argv[1], autocommit=True); '
+    + 'c.execute("INSERT INTO entities (id, kind, name_zh, name_en, profile, status) VALUES (%s, %s, %s, %s, %s, %s) '
+    + 'ON CONFLICT (id) DO NOTHING", (sys.argv[2], "person", "示例人物", "Sample Person (e2e)", json.dumps(json.loads(sys.argv[3])), "approved"))',
+    e2eUrl, E2E_PERSON_ID, JSON.stringify({
+      roles: [{ role: 'Founder', org: 'Example Lab (sample)', as_of: '2026-06', source_url: 'https://example.test/about' }],
+      background: {
+        text_en: 'Sample Person is a fictional founder used only by the end-to-end tests.',
+        source_title: 'Example Lab about page (sample)', source_url: 'https://example.test/about',
+        source_lang: 'web', summarized_by: 'sample-model',
+        sources: [{ title: 'Example Lab about page (sample)', url: 'https://example.test/about' }],
+      },
+    })], server)
 
   // 4. The API is already running (webServer boots before global setup) and came up without a
   //    database; wait until its pool sees the seeded one before any test clicks anything.
@@ -100,6 +115,9 @@ async function waitForHealthy(timeoutMs = 60_000): Promise<void> {
 }
 
 // ── shared lookup helpers for the specs (no side effects on import) ──────────────────────────
+
+/** The synthetic person global setup inserts (see step 3). */
+export const E2E_PERSON_ID = 'ent_e2e_sample_person'
 
 export interface StoryCard {
   id: string

@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { demoLabArticles, showChineseHighlights } from '../global-setup'
+import { demoLabArticles, E2E_PERSON_ID, showChineseHighlights } from '../global-setup'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SHOT_DIR = path.resolve(HERE, '..', '..', 'screenshots', 'e2e')
@@ -141,8 +141,8 @@ test('people at 390, 768 and 1280', async ({ page }) => {
   await page.goto(`/a/${labId}`)
   await expect(page.getByTestId('article-page')).toBeVisible()
   const link = page.locator('a[href^="/people/"]').first()
-  test.skip(await link.count() === 0, 'Demo seed has no linked person profile')
-  const href = await link.getAttribute('href')
+  // The demo corpus links nobody; global setup inserts one synthetic profile for this page.
+  const href = (await link.count()) > 0 ? await link.getAttribute('href') : `/people/${E2E_PERSON_ID}`
   expect(href).toBeTruthy()
   for (const size of SIZES) {
     await page.goto(href!)
