@@ -38,7 +38,9 @@ def backfill(days: int = typer.Option(..., min=1), tag: str = typer.Option("d030
                       f"AND entity_id IN ({auto})", (revisions,))
             c.execute("DELETE FROM entities e WHERE status = 'auto' "
                       "AND NOT EXISTS (SELECT 1 FROM article_entities ae WHERE ae.entity_id = e.id) "
-                      "AND NOT EXISTS (SELECT 1 FROM annotation_occurrences o WHERE o.entity_id = e.id)")
+                      "AND NOT EXISTS (SELECT 1 FROM annotation_occurrences o WHERE o.entity_id = e.id) "
+                      # D-034: a stored Commons photo keeps its profile (the next lookup can link it again)
+                      "AND NOT EXISTS (SELECT 1 FROM entity_photos p WHERE p.entity_id = e.id)")
     count = 0
     for row in rows:
         job = queue.enqueue("annotate", {"article_id": row["article_id"], "revision_id": row["revision_id"],
