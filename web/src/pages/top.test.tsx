@@ -96,7 +96,7 @@ describe('/top tiles', () => {
     const lead = await screen.findByTestId('top-tile-s1')
     expect(lead.textContent).toContain('Opinion · Example Lab Blog')
     expect(lead.querySelector('a')?.getAttribute('href')).toBe('/a/s1')
-    expect(lead.textContent).toMatch(/\dh$/i) // mono age
+    expect(lead.textContent).toMatch(/\d+(m|h|d)$/) // mono age ("59m" or "1h": the fixture sits on the hour boundary)
   })
 
   it('puts a teaser on tiles 1–3 only', async () => {
