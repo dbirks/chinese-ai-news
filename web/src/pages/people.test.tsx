@@ -121,6 +121,7 @@ describe('profile helpers', () => {
   it('says what an unapproved profile is, and nothing once an editor approved it', () => {
     expect(reviewNote('approved')).toBeNull()
     expect(reviewNote('unreviewed')).toBe('Not yet reviewed by an editor')
+    expect(reviewNote('auto')).toBe('Not yet reviewed by an editor')
     expect(reviewNote('ambiguous')).toBe('Not yet reviewed by an editor · status: ambiguous')
     expect(reviewNote('retired')).toBe('This profile has been retired.')
   })

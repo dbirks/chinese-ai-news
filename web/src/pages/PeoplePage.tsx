@@ -89,7 +89,8 @@ export function initials(person: PersonProfile): string {
 export function reviewNote(status: string): string | null {
   if (status === 'approved') return null
   if (status === 'retired') return 'This profile has been retired.'
-  if (status === 'unreviewed') return 'Not yet reviewed by an editor'
+  // 'auto' = the profile came from the D-031 web-sourced intro: say so in words, not with the internal status.
+  if (status === 'unreviewed' || status === 'auto') return 'Not yet reviewed by an editor'
   const words = status.replace(/_/g, ' ')
   return `Not yet reviewed by an editor · status: ${words}`
 }

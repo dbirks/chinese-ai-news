@@ -58,7 +58,7 @@ def load_seed(path: str | pathlib.Path | None = None) -> dict[str, int]:
 
             existing = c.execute(
                 """
-                SELECT id, traditional, category, pinyin_plain
+                SELECT id, traditional, category, category_legacy, pinyin_plain
                 FROM glossary_entries
                 WHERE simplified = %s AND pinyin = %s
                 """,
@@ -120,6 +120,10 @@ def load_seed(path: str | pathlib.Path | None = None) -> dict[str, int]:
                 for r in existing_senses_rows
             ]
 
+            # D-033: a recategorised entry (old value kept in category_legacy) keeps its reader-facing category;
+            # the seed file still carries the legacy value and must not undo the recategorisation on every deploy.
+            if existing.get("category_legacy") is not None:
+                category = existing["category"]
             meta_same = (
                 existing["traditional"] == traditional
                 and existing["category"] == category

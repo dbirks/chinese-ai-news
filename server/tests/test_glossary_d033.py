@@ -442,3 +442,19 @@ def test_editor_path_accepts_the_four_new_categories():
                                     senses=None, actor="test", reason="D-033 reader categories")
     assert entry_row(moved["entry_id"])["category"] == "policy"
     assert lookup.exact_match("示例词")["category"] == "policy"  # still findable by its readers
+
+
+def test_reseeding_keeps_a_recategorised_category(fake, tmp_path):
+    """Every deploy re-runs the glossary seed; it must not put the legacy category back (D-033)."""
+    seed_file = tmp_path / "glossary.yaml"
+    seed_file.write_text(yaml.safe_dump({"entries": [
+        {"simplified": "示例词", "pinyin": "shìlì cí", "category": "vocab", "senses": [{"english": "sample word"}]},
+    ]}, allow_unicode=True), encoding="utf-8")
+    seed.load_seed(seed_file)
+    with db.conn() as c:
+        c.execute("UPDATE glossary_entries SET category = 'industry', category_legacy = 'vocab' "
+                  "WHERE simplified = '示例词'")
+    seed.load_seed(seed_file)
+    with db.conn() as c:
+        row = c.execute("SELECT category, category_legacy FROM glossary_entries WHERE simplified = '示例词'").fetchone()
+    assert (row["category"], row["category_legacy"]) == ("industry", "vocab")
