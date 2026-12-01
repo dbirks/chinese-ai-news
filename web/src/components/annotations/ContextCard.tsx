@@ -493,7 +493,7 @@ function CardHeading({
       <span className={styles.nameEn} lang={nameEn ? 'en' : 'zh-Hans'}>
         {first}
       </span>
-      {nameZh && nameEn && nameEn !== nameZh ? (
+      {nameZh && nameEn && nameEn !== nameZh && /\p{Script=Han}/u.test(nameZh) ? (
         <span className={styles.nameZh} lang="zh-Hans">
           {nameZh}
         </span>

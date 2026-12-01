@@ -693,3 +693,10 @@
     font-size: var(--fs-body);
   }
 }
+
+/* The card moves focus to its heading so screen readers announce it; the heading is not a control,
+   so no focus ring is drawn around the name (D-034 live review). */
+.nameHeading:focus,
+.headword:focus {
+  outline: none;
+}
