@@ -368,6 +368,24 @@ def test_a_name_is_underlined_once_per_layer_at_its_first_appearance(shipped):
         "Wáng Shuāng"}
 
 
+
+def test_a_mention_linked_to_an_entity_of_the_other_kind_is_not_underlined(shipped):
+    """An organization mention resolved to a *person* entity (an app named after its developer's
+    entity) would open the wrong card; it ships no underline, and the person's own mention keeps
+    its first-appearance underline."""
+    art, rev = shipped
+    entity = add_entity()
+    add_mention(rev, PERSON, entity_id=entity)
+    add_occurrence(rev, artifact_type="source_segment", artifact_id=rev, segment_id=f"{rev}:s1",
+                   text=SEGMENTS[1], kind="organization", surface="示例", entity_id=entity,
+                   note="The sample app reviewed.")
+    add_occurrence(rev, artifact_type="source_segment", artifact_id=rev, segment_id=f"{rev}:s2",
+                   text=SEGMENTS[2], kind="person", surface=PERSON, entity_id=entity,
+                   note="Quoted in the sample article.")
+    doc = publish_and_doc(art)
+    names = [(a["kind"], a["segment_id"]) for a in doc["annotations"] if a.get("entity")]
+    assert names == [("person", "s2")], doc["annotations"]
+
 # ─────────────────────────── pinyin on the card ───────────────────────────
 
 def test_entity_cards_carry_tone_marked_pinyin(shipped):

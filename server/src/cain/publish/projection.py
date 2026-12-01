@@ -684,8 +684,12 @@ def _annotations(
         if row["kind"] in ("person", "organization"):
             if not (entity or {}).get("background"):
                 continue  # D-034: no sourced intro → no underline, no empty card
-            key = (f"{cand['layer']}|{row['kind']}|"
-                   f"{row['entity_id'] or f'surface:{row['surface']}'}")
+            if entity.get("kind") in ("person", "organization") and entity["kind"] != row["kind"]:
+                # D-034: a mislinked mention (an app named "Agora" resolved to its developer's person
+                # entity) would open somebody else's card — no underline beats the wrong one.
+                continue
+            key = f"{cand['layer']}|{row['entity_id'] or f'surface:{row['surface']}'}"
+
             if key in named:
                 continue  # D-034: a name is underlined at its first appearance, not in every paragraph
             named.add(key)
