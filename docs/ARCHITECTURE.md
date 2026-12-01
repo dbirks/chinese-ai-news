@@ -277,6 +277,8 @@ Chinese title), `voice_quote` (Voices-section articles), `glossary_chars` (per e
 `entity_profile` stage extended to role `author`, and `cain glossary recategorise` (one-off model pass).
 
 ## 9. Web
+- Nav (D-033): Top · Latest · Voices · Glossary · Saved; `/trending` stays routable but unlinked. Pages open at the
+  top on a new path (`lib/useScrollReset.ts`); the masthead is sticky, so `html` carries `scroll-padding-top`.
 - Routes: `/` home · `/latest` · `/top` (ranked, `getRanked`) · `/voices` · `/a/:id` article · `/trending` · `/glossary` · `/glossary/:id` · `/saved` · `/sources` · `/people/:id` · `/search` · `/admin/*` (incl. `/admin/entities`).
 - Styling: plain CSS. `src/styles/tokens.css` defines every colour/font/spacing token; components use CSS modules (`Component.module.css`) and tokens only — no raw hex outside tokens.css. Fonts: Source Serif 4 + IBM Plex Sans/Mono, self-hosted via @fontsource (owner decision 2026-11-28; the A/B switcher was removed).
 - Data: `src/api/client.ts` (`getHome()`, `getLatest(params)`, …) returning typed results; `src/api/fixtures/*.json` for component dev/tests.

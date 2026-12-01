@@ -1,46 +1,131 @@
-import { useSearchParams } from 'react-router'
+// /voices (OPN-01, D-033 §Voices "1a watermark"): a three-column wall of quote cards — a sentence in the
+// author's own words, the huge faint ” behind it, then "— Author", their role and the title with a red arrow.
+// Only a verbatim `pull_quote` may be drawn as a quote; without one the card shows the first summary bullet
+// in the same italic voice but with no quote mark and no watermark, because a summary is not a quotation.
+// Filters keep living in the URL exactly as on /latest and /top (UX-05); the card is one link to the article.
+import { Link, useSearchParams } from 'react-router'
+import type { StoryCard } from '../api/types'
 import { feedParams, filterQuery, getVoices, hasActiveFilters, useFeed } from '../api/feeds'
-import { FeedFilters } from '../components/feed/FeedFilters'
-import { StoryList } from '../components/feed/StoryList'
 import { FeedState, LoadMore } from '../components/feed/LoadMore'
-import { useSourceOptions } from '../components/feed/useSourceOptions'
-import styles from '../components/feed/feed.module.css'
-import pageStyles from './VoicesPage.module.css'
+import { PageBand } from '../components/PageBand'
+import styles from './VoicesPage.module.css'
+
+const trim = (value: string | null | undefined): string | null => {
+  const t = (value ?? '').trim()
+  return t === '' ? null : t
+}
+
+/** The verbatim sentence we may present as a quotation (null until the pipeline made one). */
+export function quoteText(story: StoryCard): string | null {
+  return trim(story.pull_quote)
+}
+
+/** With no pull quote: the first TL;DR bullet, shown as a summary rather than a quotation. */
+export function summaryText(story: StoryCard): string | null {
+  return trim(story.teaser?.[0])
+}
+
+/** Attribution line "— Name"; an unattributed piece is credited to the source that published it. */
+export function authorLine(story: StoryCard): string | null {
+  const author = trim(story.author) ?? trim(story.source?.name)
+  return author ? `— ${author}` : null
+}
+
+/** The role under the name: the article's own words when it states one, else the source name. */
+export function roleLine(story: StoryCard): string | null {
+  const role = trim(story.author_role)
+  if (role) return role
+  // With no stated role the source name is the honest label; when the source *is* the byline
+  // (author absent) a second copy of its name would be noise.
+  return trim(story.author) ? trim(story.source?.name) : null
+}
+
+/** One 1a card. The title carries the real link; a stretched pseudo-element makes the whole card clickable. */
+function VoiceCard({ story }: { story: StoryCard }) {
+  const quote = quoteText(story)
+  const summary = quote === null ? summaryText(story) : null
+  const author = authorLine(story)
+  const role = roleLine(story)
+  return (
+    <article className={styles.card} data-testid={`voice-card-${story.id}`}>
+      {quote !== null ? (
+        <span className={styles.mark} data-testid={`voice-mark-${story.id}`} aria-hidden="true">
+          &rdquo;
+        </span>
+      ) : null}
+      {quote !== null ? (
+        <p className={styles.quote} data-testid={`voice-quote-${story.id}`}>
+          {quote}
+        </p>
+      ) : summary !== null ? (
+        <>
+          {/* the words from the reading page's TL;DR: this line is our summary, not the author's sentence */}
+          <span className={styles.kindLabel}>In short</span>
+          <p className={styles.quote} data-testid={`voice-summary-${story.id}`}>
+            {summary}
+          </p>
+        </>
+      ) : null}
+      <span className={styles.spacer} />
+      <div className={styles.byline}>
+        {author !== null ? (
+          <span className={styles.author} data-testid={`voice-author-${story.id}`}>
+            {author}
+          </span>
+        ) : null}
+        {role !== null ? <span className={styles.role}>{role}</span> : null}
+        <h2 className={styles.title}>
+          <Link to={`/a/${story.id}`} className={styles.titleLink} data-testid={`voice-link-${story.id}`}>
+            {story.title_en}
+            <span className={styles.arrow} aria-hidden="true">
+              &rarr;
+            </span>
+          </Link>
+        </h2>
+      </div>
+    </article>
+  )
+}
 
 /**
- * /voices (OPN-01): essays, opinion and interviews with the author shown
- * prominently on every row — arguments stay attributed.
+ * /voices (OPN-01): essays, opinion, interviews and personal writing. Arguments stay attributed —
+ * every card carries a byline, and nothing is drawn as a quotation unless the pipeline took the
+ * sentence verbatim from the published translation.
  */
 export function VoicesPage() {
   const [searchParams] = useSearchParams()
   const query = filterQuery(searchParams)
-  const sources = useSourceOptions()
   const feed = useFeed((cursor) => getVoices({ ...feedParams(searchParams), cursor }), query)
 
   return (
-    <div className={`${styles.page} ${pageStyles.voices}`} data-testid="voices-page">
-      <header className={styles.header}>
-        <h1 className={styles.h1}>Voices</h1>
-        <p className={styles.description}>
-          Essays, opinion, interviews and personal writing — in the authors&apos; own words.
-          Summaries attribute every argument to its author.
-        </p>
-        <FeedFilters sources={sources} />
-      </header>
-      <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry}>
-        {feed.items.length === 0 ? (
-          <p className={styles.empty} data-testid="feed-empty">
-            {hasActiveFilters(searchParams)
-              ? 'Nothing matches these filters.'
-              : 'No new voices yet. Sources are checked about every hour.'}
-          </p>
-        ) : (
-          <>
-            <StoryList stories={feed.items} showAuthor />
-            <LoadMore cursor={feed.cursor} loading={feed.settled?.status === 'loading'} onLoadMore={feed.loadMore} />
-          </>
-        )}
-      </FeedState>
+    <div className={styles.page} data-testid="voices-page">
+      <PageBand title="Voices" sub="Essays, opinion, interviews, and personal writing." />
+      <div className={styles.body}>
+        <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry}>
+          {feed.items.length === 0 ? (
+            <p className={styles.empty} data-testid="feed-empty">
+              {hasActiveFilters(searchParams)
+                ? 'Nothing matches these filters.'
+                : 'No new voices yet. Sources are checked about every hour.'}
+            </p>
+          ) : (
+            <>
+              <div className={styles.grid} data-testid="voice-grid">
+                {feed.items.map((story) => (
+                  <VoiceCard key={story.id} story={story} />
+                ))}
+              </div>
+              <div className={styles.pager}>
+                <LoadMore
+                  cursor={feed.cursor}
+                  loading={feed.settled?.status === 'loading'}
+                  onLoadMore={feed.loadMore}
+                />
+              </div>
+            </>
+          )}
+        </FeedState>
+      </div>
     </div>
   )
 }

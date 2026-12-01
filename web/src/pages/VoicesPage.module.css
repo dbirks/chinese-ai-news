@@ -1,4 +1,211 @@
-/* /voices — page-specific tweaks on top of the shared feed styles. */
-.voices {
-  /* the author line is styled by the shared rail (feed.module.css). */
+/* /voices (D-033 §Voices, "1a watermark" card; prototype lines 166–172 desktop / 96–100 phone).
+   Black title band, then a three-column wall of quote cards with a 3px ink top rule and a huge
+   faint ” behind the text. Tokens only — the watermark colour is --accent, no local extras needed. */
+
+.page {
+  background: var(--paper);
+}
+
+.body {
+  padding: 24px 40px 64px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 36px;
+}
+
+/* ── one card: quote, spacer, byline; the title's link stretches over the whole card ── */
+.card {
+  position: relative;
+  /* its own stacking context, so the watermark can sit behind the text but above the hover fill */
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 260px;
+  padding: 20px 4px 22px;
+  border-top: 3px solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+  transition: background 0.15s, color 0.15s;
+}
+
+/* Inverting the card is the hover/focus affordance; the arrow carries the red on both grounds. */
+.card:hover,
+.card:focus-within {
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+/* The 220px ” behind the quote (present only when the text really is a quotation). */
+.mark {
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  right: -6px;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 220px;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.13;
+  pointer-events: none;
+  user-select: none;
+}
+
+.quote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* Cards without a verbatim quote: the line under this label is ours, so it says so in the site's
+   mono label and keeps the same italic voice without the quote mark or the watermark. */
+.summaryBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.kindLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.byline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.author {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.role {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card:hover .role,
+.card:focus-within .role {
+  color: var(--on-bar-muted);
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding-top: 8px;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.titleLink {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* One link per card: the transparent overlay makes the whole card clickable. */
+.titleLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.card:hover .titleLink,
+.card:focus-within .titleLink {
+  text-decoration: none;
+}
+
+.arrow {
+  color: var(--nav-active);
+  flex: none;
+}
+
+/* ── states below the grid ── */
+.pager {
+  margin-top: var(--s5);
+}
+
+.empty {
+  margin: 0;
+  max-width: 62ch;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ── tablet (700–1099px): two columns, slightly tighter ── */
+@media (max-width: 1099px) {
+  .body {
+    padding: 20px var(--gutter) 48px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px var(--gap-col);
+  }
+
+  .card {
+    min-height: 240px;
+  }
+
+  .mark {
+    font-size: 180px;
+  }
+}
+
+/* ── phone (≤699px, ph-voices.png): one column, no minimum height, 26px between cards ── */
+@media (max-width: 699px) {
+  .body {
+    padding: 16px 16px 28px;
+  }
+
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  .card {
+    min-height: 0;
+    padding: 18px 2px 20px;
+  }
+
+  .quote {
+    font-size: 20px;
+  }
+
+  .mark {
+    font-size: 190px;
+    top: -28px;
+  }
 }

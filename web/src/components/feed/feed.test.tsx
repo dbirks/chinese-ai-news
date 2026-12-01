@@ -1,22 +1,18 @@
 // The shared feed parts on synthetic fixture data: the filter bar (URL round-trips, topic
-// options, clear), plus the voices / sources / search / people pages that read the same rows.
-// (Latest and Top have their own page tests in src/pages/latest.test.tsx and top.test.tsx.)
+// options, clear), plus the sources and search pages that read the same rows.
+// (Latest, Top, Voices and People have their own page tests in src/pages/.)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { Page, StoryCard } from '../../api/types'
 import latestJson from '../../api/fixtures/latest.json'
-import voicesJson from '../../api/fixtures/voices.json'
 import sourcesJson from '../../api/fixtures/sources.json'
 import searchJson from '../../api/fixtures/search.json'
-import personJson from '../../api/fixtures/person.json'
 import type { SourceInfo } from '../../api/feeds'
 import { FeedFilters, observeTopics } from './FeedFilters'
-import { VoicesPage } from '../../pages/VoicesPage'
 import { SourcesPage } from '../../pages/SourcesPage'
 import { SearchPage } from '../../pages/SearchPage'
-import { PeoplePage } from '../../pages/PeoplePage'
 
 // Keep the real useFeed / vocabularies; mock only the network-shaped fetchers.
 const api = vi.hoisted(() => ({
@@ -33,10 +29,8 @@ vi.mock('../../api/feeds', async (importOriginal) => ({
 }))
 
 const latestPage1 = latestJson as Page<StoryCard>
-const voices = voicesJson as Page<StoryCard>
 const sources = sourcesJson as { sources: unknown[]; methodology_md: string }
 const searchRes = searchJson as { items: StoryCard[] & { snippet: string }[]; next_cursor: null; glossary: unknown[] }
-const person = personJson as { articles: StoryCard[] } & Record<string, unknown>
 
 function LocationProbe() {
   const loc = useLocation()
@@ -119,16 +113,6 @@ describe('FeedFilters (the shared bar, UX-02/UX-05)', () => {
   })
 })
 
-describe('/voices', () => {
-  it('shows each row\u2019s author prominently ("{author} in {source}")', async () => {
-    api.getVoices.mockResolvedValue(voices)
-    renderAt('/voices', '/voices', <VoicesPage />)
-    await screen.findByTestId('story-list')
-    const author = screen.getAllByTestId('story-author')[0]
-    expect(author.textContent).toBe('Sample Columnist in 示例社区')
-  })
-})
-
 describe('/sources', () => {
   it('shows the sampling note, rights chips and methodology from the source list', async () => {
     api.getSources.mockResolvedValue(sources)
@@ -175,27 +159,5 @@ describe('/search', () => {
     api.search.mockResolvedValue({ items: [], next_cursor: null, glossary: [] })
     renderAt('/search?q=%E6%97%A0', '/search', <SearchPage />)
     expect((await screen.findByTestId('search-no-results')).textContent).toBe('No results for “无”.')
-  })
-})
-
-describe('/people/:id', () => {
-  it('shows the not-found copy for a missing profile', async () => {
-    api.getPerson.mockResolvedValue(null)
-    renderAt('/people/ghost', '/people/:id', <PeoplePage />)
-    expect((await screen.findByTestId('people-404')).textContent).toBe(
-      "We don't have a profile for this person.",
-    )
-  })
-
-  it('shows roles with as-of dates and the unreviewed note', async () => {
-    api.getPerson.mockResolvedValue(person)
-    renderAt('/people/sample-person-1', '/people/:id', <PeoplePage />)
-    await screen.findByTestId('people-page')
-    expect(screen.getByTestId('person-unreviewed').textContent).toContain(
-      "This profile hasn't been reviewed by an editor yet.",
-    )
-    expect(screen.getByTestId('role-0').textContent).toContain('chief scientist · Example Lab')
-    expect(screen.getByTestId('role-0').textContent).toContain('as of 2026-11-01')
-    expect(screen.getAllByTestId('story-row').length).toBe(person.articles.length)
   })
 })

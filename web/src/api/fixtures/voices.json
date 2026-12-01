@@ -29,7 +29,9 @@
       "original_url": "https://example.org/community/licence-audit-sample",
       "why_selected": null,
       "score": 0.58,
-      "dither_seed": 5
+      "dither_seed": 5,
+      "pull_quote": "A card that describes a model tells me almost nothing; the weights tell me everything.",
+      "author_role": "Engineer, sample column"
     },
     {
       "id": "sample-3002",
@@ -89,7 +91,9 @@
       "original_url": "https://example.org/community/labelling-response-sample",
       "why_selected": null,
       "score": 0.31,
-      "dither_seed": 31
+      "dither_seed": 31,
+      "pull_quote": "We do not need another badge; we need the training data list.",
+      "author_role": null
     },
     {
       "id": "sample-6003",
@@ -114,14 +118,79 @@
       "published_at": "2026-11-26T10:00:00Z",
       "discovered_at": "2026-11-26T11:30:00Z",
       "is_archival": false,
-      "teaser": [
-        "The sample interviewee argues benchmark scores now track production uptime, not leaderboards."
-      ],
       "mode": "summary_only",
       "original_url": "https://example.org/community/evals-factory-sample",
       "why_selected": null,
       "score": 0.5,
-      "dither_seed": 9
+      "dither_seed": 9,
+      "pull_quote": "The harder dependency is on people who know how to run a line at scale.",
+      "author_role": "Researcher, sample interview"
+    },
+    {
+      "id": "sample-3004",
+      "title_en": "Sample essay: why our small lab stopped pretraining",
+      "title_zh": "示例随笔：我们的小实验室为何停止预训练",
+      "source": {
+        "id": "sample-engineer-notes",
+        "name": "Sample Engineer Notes",
+        "name_zh": null,
+        "source_type": "blog",
+        "homepage": "https://example.org/engineer-notes"
+      },
+      "author": "Sample Author D",
+      "forms": [
+        "essay"
+      ],
+      "section": "voices",
+      "topics": [
+        "compute"
+      ],
+      "published_at": "2026-11-27T15:05:00Z",
+      "discovered_at": "2026-11-27T15:30:00Z",
+      "is_archival": false,
+      "teaser": [
+        "Most sample labs cannot finish the pretraining runs they start."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/engineer-notes/stop-pretraining-sample",
+      "why_selected": null,
+      "score": 0.47,
+      "dither_seed": 17,
+      "pull_quote": "Most small labs spend compute on runs they will never finish.",
+      "author_role": "Researcher, sample essay"
+    },
+    {
+      "id": "sample-3005",
+      "title_en": "Sample founder on open weights and hiring",
+      "title_zh": "示例创始人谈开放权重与招聘",
+      "source": {
+        "id": "fixture-review-digest",
+        "name": "Fixture Review Digest",
+        "name_zh": null,
+        "source_type": "podcast",
+        "homepage": "https://example.org/review-digest"
+      },
+      "author": "Sample Person",
+      "forms": [
+        "interview"
+      ],
+      "section": "voices",
+      "topics": [
+        "open_source"
+      ],
+      "published_at": "2026-11-26T11:40:00Z",
+      "discovered_at": "2026-11-26T12:10:00Z",
+      "is_archival": false,
+      "teaser": [
+        "Releasing sample weights brought more job applicants than customers."
+      ],
+      "mode": "summary_only",
+      "original_url": "https://example.org/review-digest/open-weights-sample",
+      "why_selected": null,
+      "score": 0.52,
+      "dither_seed": 4,
+      "pull_quote": "Releasing the weights was the cheapest hiring decision we ever made.",
+      "author_role": "Founder, sample interview"
     }
   ],
   "next_cursor": null

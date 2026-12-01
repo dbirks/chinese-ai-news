@@ -1,35 +1,305 @@
-/* /people/:id — profile header, status note, role list. Tokens only. */
+/* /people/:id (D-033 §People; prototype lines 232–245 desktop / 141–152 phone).
+   Black profile band with the licence-checked photo (or the dithered initials block), the name in both
+   scripts, the newest role and the review note; then a 7fr/5fr body of articles, background and roles.
+   Tokens only; the one colour with no token (the review note on the dark band) is a local custom
+   property on .page. */
 
-.nameZh {
-  font-family: var(--font-zh-serif);
+.page {
+  /* --warn (#a5601a) is for the paper ground; on the black band it only reaches 3.7:1. This is the
+     prototype's amber for the same note (p-people.png), bright enough to read on --bar. */
+  --warn-on-bar: #e0a35a;
+  background: var(--paper);
 }
 
-.statusNote {
-  margin: var(--s3) 0 0;
-  padding: var(--s2) var(--s3);
-  max-width: 56ch;
-  border-left: 3px solid var(--warn);
-  background: var(--paper-2);
+/* ── profile band ────────────────────────────────────────────────────────── */
+.band {
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.bandInner {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 32px 40px;
+}
+
+.bandText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.kind {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-bar-muted);
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--on-bar);
+}
+
+/* KingHwa has no bold: 400 only, and the Chinese name is a quiet second voice. */
+.nameZh {
+  font-family: var(--font-zh-serif);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--on-bar-muted);
+}
+
+.roleLine {
+  margin: 0;
+  max-width: 62ch;
   font-family: var(--font-sans);
-  font-size: var(--fs-teaser);
-  line-height: 1.45;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--on-bar-2);
+}
+
+.noteRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.review {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--warn-on-bar);
+}
+
+.credit {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--on-bar-faint);
+  /* underlined: it sits in running text on the band, so colour can't be the only signal */
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.credit:hover {
+  color: var(--on-bar-muted);
+}
+
+/* ── the photo, and the dithered block that stands in for it ─────────────── */
+.photoFrame {
+  position: relative;
+  flex: none;
+  width: 150px;
+  height: 180px;
+  overflow: hidden;
+  background: var(--bar-rule-2);
+}
+
+/* The design's halftone: the placeholder's 4px dot grid, printed over a desaturated copy of the
+   photo. The dots stay dark and the image slightly darkened, so the block reads as one material
+   with the band instead of a bright card on black. */
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.25) brightness(0.8);
+}
+
+.photoDots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--bar) 1.1px, transparent 1.4px);
+  background-size: 4px 4px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* No photo on file: a dithered block with the initials. Never labelled "photo". */
+.photoBlock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 180px;
+  background-color: var(--bar-rule-2);
+  background-image: radial-gradient(var(--on-bar-muted) 1px, transparent 1.3px);
+  background-size: 4px 4px;
+}
+
+.initials {
+  padding: 2px 8px;
+  background: var(--bar);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: 0.04em;
+  color: var(--on-bar-muted);
+}
+
+/* ── body: 7fr of articles, 5fr of background + roles (prototype 232–245) ── */
+/* The row template keeps the two right-hand blocks under each other in their own column; naming
+   only the right column would push ROLES into a third row of the implicit grid. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  /* auto/1fr: Background sizes to its text, ROLES takes the rest of the column, so a long
+     article list never inflates the gap between the two right-hand blocks. */
+  grid-template-rows: auto minmax(auto, 1fr);
+  gap: 22px 56px;
+  align-items: start;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 30px 40px 64px;
+}
+
+.articles {
+  grid-row: 1 / span 2;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.background,
+.roles {
+  grid-column: 2;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.background {
+  gap: 8px;
+}
+
+.label {
+  margin: 0 0 var(--s2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ── article rows ───────────────────────────────────────────────────────── */
+.articleRow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.articleTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.articleLink {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* one link per row: the overlay stretches the title link over the whole card */
+.articleLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.articleRow:hover {
+  background: var(--paper-2);
+}
+
+.articleTease {
+  margin: 0;
+  max-width: 68ch;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ph-people.png swaps the section line for "source · age"; desktop shows the section and the bullet. */
+.rowSrc {
+  display: none;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── background + role list ─────────────────────────────────────────────── */
+.bgText {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.55;
   color: var(--ink-2);
 }
 
-.roles {
-  padding: var(--s5) var(--gutter) var(--s3);
+.bgSource,
+.srcList {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 
-.band {
-  margin: 0 0 var(--s2);
-  padding-bottom: var(--s2);
-  border-bottom: 1px solid var(--rule-strong);
-  font-family: var(--font-mono);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.srcList {
+  padding-left: 1.2em;
+}
+
+.bgLink {
   color: var(--muted);
+  text-decoration: underline; /* links inside running text: never colour alone */
+  text-underline-offset: 3px;
+}
+
+.bgLink:hover {
+  color: var(--accent);
 }
 
 .roleList {
@@ -38,35 +308,66 @@
   list-style: none;
 }
 
-.role {
+.roleRow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s3);
-  padding: var(--s3) 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--rule);
 }
 
 .roleName {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 600;
-  font-size: var(--fs-story);
+  font-size: 15px;
   color: var(--ink);
 }
 
-.roleSource {
-  color: var(--accent);
-  text-decoration: underline;
-}
-
-.backLine {
-  margin: 0;
-  padding: 0 var(--gutter);
-}
-
-.back {
+.roleWhen {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ── states ─────────────────────────────────────────────────────────────── */
+.empty {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-teaser);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 30px 40px 64px;
+}
+
+.bar {
+  height: 14px;
+  background: var(--paper-2);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 30px 40px 64px;
+  max-width: 64ch;
+}
+
+.stateText {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.link {
   color: var(--accent);
   text-decoration: underline;
   display: inline-flex;
@@ -74,10 +375,153 @@
   min-height: var(--tap);
 }
 
-/* the shared rail keeps its own gutter padding; only this page's band is boxed */
-.articles > .band {
-  margin: var(--s5) 0 var(--s2);
-  padding: 0 var(--gutter) var(--s2);
+.retry {
+  align-self: flex-start;
+  min-height: var(--tap);
+  padding: 0 var(--s5);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  cursor: pointer;
 }
 
+.retry:hover {
+  background: var(--paper-2);
+}
 
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ── tablet (700–1099px): the two columns stay, the band tightens ───────── */
+@media (max-width: 1099px) {
+  .bandInner {
+    gap: 24px;
+    padding: 26px var(--gutter);
+  }
+
+  .name {
+    font-size: 38px;
+  }
+
+  .nameZh {
+    font-size: 24px;
+  }
+
+  .roleLine {
+    font-size: 16px;
+  }
+
+  .photoFrame,
+  .photoBlock {
+    width: 120px;
+    height: 144px;
+  }
+
+  .body {
+    gap: 24px var(--gap-col);
+    padding: 24px var(--gutter) 48px;
+  }
+}
+
+/* ── phone (≤699px, ph-people.png): stacked band, then background · articles · roles ── */
+@media (max-width: 699px) {
+  .bandInner {
+    align-items: flex-end;
+    gap: 16px;
+    padding: 22px 16px;
+  }
+
+  .bandText {
+    gap: 6px;
+  }
+
+  .photoFrame,
+  .photoBlock {
+    width: 96px;
+    height: 118px;
+  }
+
+  .initials {
+    font-size: 24px;
+  }
+
+  .name {
+    font-size: 28px;
+    line-height: 1.05;
+  }
+
+  .nameZh {
+    font-size: 20px;
+  }
+
+  .roleLine {
+    font-size: 14px;
+  }
+
+  .review {
+    font-size: 12.5px;
+  }
+
+  .credit {
+    font-size: 11.5px;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 20px 16px 28px;
+  }
+
+  /* ph-people.png puts the person's background above their articles. */
+  .background {
+    order: -1;
+  }
+
+  .label {
+    font-size: 10.5px;
+  }
+
+  .articleTitle {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  .rowLabel,
+  .articleTease {
+    display: none;
+  }
+
+  .rowSrc {
+    display: block;
+  }
+
+  .bgText {
+    font-size: 14.5px;
+  }
+
+  .roleName {
+    font-size: 14.5px;
+  }
+
+  .roleWhen {
+    font-size: 12px;
+  }
+
+  .loading,
+  .state {
+    padding: 20px 16px 28px;
+  }
+}
