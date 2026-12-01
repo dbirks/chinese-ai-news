@@ -182,11 +182,6 @@
   color: var(--ink);
 }
 
-.headword:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-
 .headPinyin {
   font-family: var(--font-sans);
   font-size: 15px;
@@ -201,11 +196,6 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-}
-
-.nameHeading:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
 }
 
 .nameEn {
