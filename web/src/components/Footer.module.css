@@ -66,6 +66,9 @@
 
 .note a {
   color: var(--on-bar-muted);
+  /* A link inside running text must not rely on colour alone (axe link-in-text-block). */
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .note a:hover {
