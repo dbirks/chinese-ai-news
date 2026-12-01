@@ -20,7 +20,7 @@
 
 .h1Zh {
   font-family: var(--font-zh-serif);
-  font-weight: 700;
+  font-weight: 400; /* KingHwa has one weight (D-032) */
   font-size: 0.85em;
   color: var(--ink-2);
 }

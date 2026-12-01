@@ -18,7 +18,7 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-012 | accepted | Private repo on main; deployed tailnet-only on the owner's home k8s (Flux) — owner decision 2026-11-28. |
 | D-013 | accepted | Queue in Postgres with resource buckets (ADR 0002). |
 | D-014 | accepted | Models: Collective flash-next + inkling-2-mini only; author/reviewer split (ADR 0003). |
-| D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only; font switcher removed (owner, 2026-11-28). This supersedes the original build goal's "live toggle between Source Serif 4 + IBM Plex and Literata + Public Sans": the toggle existed only to let the owner choose, and the owner chose. |
+| D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only (Latin; Chinese is KingHwa OldSong, D-032); font switcher removed (owner, 2026-11-28). This supersedes the original build goal's "live toggle between Source Serif 4 + IBM Plex and Literata + Public Sans": the toggle existed only to let the owner choose, and the owner chose. |
 | D-015 | superseded | Live sources summary/link-only by default (ADR 0004) — superseded by D-022. |
 | D-022 | accepted | Owner: publish only fully translated + independently reviewed articles with a reviewed summary; live sources rights_mode full on the private tailnet (ADR 0005). Revisit before any public deployment. |
 | D-023 | accepted | Owner: article pages show friendly model names, no Chinese subtitle, no report-a-problem form, provenance in a box under the text (ADM-03 public form and PROV-02 exact-id display renegotiated; data unchanged, visible in admin). |
@@ -93,3 +93,21 @@ checked against the article because two people can share a name (two different p
 - The card is one block: intro, "Sources: Wikipedia ↗ · example.com ↗", "Written by <model>". No separate
   "In this article" note when there is an intro.
 - Rerun: `cain entities backfill --days N --reprofile --tag <t>`.
+
+## D-032: Dark masthead, inline search, new home top, KingHwa OldSong for Chinese (owner, 2026-11-30)
+
+Implements the Claude Design handoff "masthead + home top" (frames 15d, 15f, 14b, 14d, e5).
+
+- Masthead: a 48px dark bar with a 3px stripe in the four section colours, on every page. The word of the day
+  leaves the masthead and appears only on the home page. Nav keeps the six tabs (Top, Latest, Voices, Trending,
+  Glossary, Saved); the owner left the four-tab option open.
+- Search: the masthead link becomes an inline field with live glossary and story matches; `/search` stays as the
+  full results page.
+- Home top: top pick with the existing summary points in full (owner: no shorter pipeline field, the layout has room),
+  then a compact word-of-the-day box above trending. On phones, the word box is a tall box after trending, with no
+  story count and no "Glossary" footer link (owner); the whole box links to the word's glossary entry.
+- Chinese type: KingHwa OldSong (京華老宋体 v2.002) replaces Noto Serif SC / Noto Sans SC. Self-hosted from
+  `@chinese-fonts/jhlst@3.0.0` (MIT package), split into unicode-range chunks; its @font-face list loads as a
+  separate stylesheet so it does not block first paint. Only weight 400 exists, so Chinese is never set bold and the
+  site turns off synthesized bold (`font-synthesis: style`). Dropping the bundled Noto faces cut the main CSS from
+  450 KB to 89 KB.

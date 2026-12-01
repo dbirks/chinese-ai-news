@@ -107,7 +107,7 @@
   font-family: var(--font-zh-serif);
   font-size: 28px;
   line-height: 1.15;
-  font-weight: 600;
+  font-weight: 400; /* KingHwa has one weight (D-032) */
   color: var(--ink);
 }
 

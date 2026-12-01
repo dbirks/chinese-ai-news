@@ -1,7 +1,12 @@
 @import "./styles/tokens.css";
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Never draw a fake bold: KingHwa (all Chinese, D-032) has only weight 400, and every Latin weight we use is a
+     real file. Italic synthesis stays allowed. */
+  font-synthesis: style;
+}
 body {
   margin: 0;
   background: var(--paper);

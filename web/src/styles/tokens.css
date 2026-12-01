@@ -24,12 +24,28 @@
   --sec-open_source: #2f6b3f;
   --sec-industry_society: #a5601a;
 
-  /* type: Source Serif 4 + IBM Plex Sans/Mono (owner decision 2026-11-28) */
-  --font-serif: "Source Serif 4", "Noto Serif SC", Georgia, serif;
-  --font-sans: "IBM Plex Sans", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, monospace;
-  --font-zh-serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Source Serif 4", serif;
-  --font-zh-sans: "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "IBM Plex Sans", sans-serif;
+  /* masthead bar and dark boxes (handoff "masthead + home top", D-032) */
+  --bar: #1a1715;
+  --bar-2: #26221f;
+  --bar-line: #4a433c;
+  --bar-rule: #2f2a26;
+  --bar-rule-2: #3a342e;
+  --on-bar: #fbf9f4;
+  --on-bar-2: #e8e2d8;
+  --on-bar-muted: #b3a99d;
+  --on-bar-faint: #9c9287;
+  --nav-active: #d0414f;
+  --accent-on-dark: #f08a95;
+  --stripe: linear-gradient(90deg, #1f4e79, #2f6b3f 35%, #a5601a 68%, #8a1c2b);
+  --bar-h: 48px;
+
+  /* type: Source Serif 4 + IBM Plex Sans/Mono for Latin (owner decision 2026-11-28); KingHwa OldSong
+     (京華老宋体, regular weight only — never bold Chinese) for all Chinese (D-032). Noto stays as fallback. */
+  --font-serif: "Source Serif 4", "KingHwa_OldSong", "Noto Serif SC", Georgia, serif;
+  --font-sans: "IBM Plex Sans", "KingHwa_OldSong", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "KingHwa_OldSong", "Noto Sans SC", ui-monospace, monospace;
+  --font-zh-serif: "KingHwa_OldSong", "Noto Serif SC", "Source Han Serif SC", serif;
+  --font-zh-sans: "KingHwa_OldSong", "Noto Sans SC", "Source Han Sans SC", sans-serif;
 
   /* type scale (desktop; pages may step down under --bp-md) */
   --fs-masthead: 30px;

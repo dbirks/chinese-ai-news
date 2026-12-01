@@ -45,7 +45,8 @@ uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jo
 - Tests use the fake provider and local fixture servers. Fixture content must be obviously synthetic.
 - Never commit secrets, real article bodies, `.env`, or credentials. Use `kubectl … --dry-run=client -o yaml | sops
   encrypt` for cluster secrets (home-k8s is a public repo).
-- Visual design: Claude Design concept 10d ("Column paper", see `design/`); fonts are Source Serif 4 + IBM Plex only.
+- Visual design: Claude Design concept 10d ("Column paper", see `design/`) with the D-032 masthead and home
+  top; Latin fonts are Source Serif 4 + IBM Plex only, Chinese is KingHwa OldSong (regular weight only, never bold).
   Use tokens from `web/src/styles/tokens.css`; check phone (390px) and desktop (1280px) with Playwright screenshots.
 - Commit focused changes with explicit paths; keep `main` green (CI deploys green `main` automatically).
 
