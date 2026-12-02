@@ -113,7 +113,8 @@ def _mark_too_long(article_id: str, chars: int) -> bool:
 
 def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str,
                         segments: list[dict[str, Any]] | None = None,
-                        source_rights_mode: str | None = None) -> str:
+                        source_rights_mode: str | None = None,
+                        summary_id: str | None = None) -> str:
     """Route the article after the summary review.
 
     ADR 0005: the normal route is ``translate → review_translation → annotate → publish``. Two
@@ -134,14 +135,36 @@ def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str,
     if rights_mode in ("excerpt", "full") and translate_on:
         prompt = load("translate")
         key = f"translate:{article_id}:{revision_id}:{config_hash('translate', prompt.id)}"
-        queue.enqueue("translate", {"article_id": article_id, "revision_id": revision_id},
-                      key=key, resource=resource_for("translate"), priority=50)
+        if queue.enqueue("translate", {"article_id": article_id, "revision_id": revision_id},
+                         key=key, resource=resource_for("translate"), priority=50) is None:
+            return _republish_if_done(article_id, key, summary_id) or "translate"
         return "translate"
     prompt = load("annotate")
     key = f"annotate:{article_id}:{revision_id}:{config_hash('annotate', prompt.id)}"
-    queue.enqueue("annotate", {"article_id": article_id, "revision_id": revision_id},
-                  key=key, resource=resource_for("annotate"), priority=50)
+    if queue.enqueue("annotate", {"article_id": article_id, "revision_id": revision_id},
+                     key=key, resource=resource_for("annotate"), priority=50) is None:
+        return _republish_if_done(article_id, key, summary_id) or "annotate"
     return "annotate"
+
+
+def _republish_if_done(article_id: str, stage_key: str, summary_id: str | None) -> str | None:
+    """A re-summary of a revision whose later stages already ran (D-036).
+
+    The translate/annotate key is per revision, so a second summary for the same revision finds the
+    job already there and the enqueue is a no-op; nothing downstream would ever pick up the new
+    summary and the live snapshot would keep the old headline. When that earlier job has finished,
+    ask the publisher directly, keyed on this summary. While it is still queued or running, its own
+    path ends in a publish that will already see the newest approved summary.
+    """
+    if not summary_id:
+        return None
+    with db.conn() as c:
+        row = c.execute("SELECT state FROM jobs WHERE idempotency_key = %s", (stage_key,)).fetchone()
+    if row is None or row["state"] != "succeeded":
+        return None
+    queue.enqueue("publish", {"article_id": article_id},
+                  key=f"publish:{article_id}:after-summary:{summary_id}", priority=60)
+    return "publish"
 
 
 @register("review_summary")
@@ -240,7 +263,8 @@ def handle(job: queue.Job) -> dict:
 
     next_stage = _enqueue_next_stage(article_id, revision_id, revision["rights_mode"],
                                       segments=bundle["segments"],
-                                      source_rights_mode=bundle["source"].get("rights_mode"))
+                                      source_rights_mode=bundle["source"].get("rights_mode"),
+                                      summary_id=summary_id)
     logger.info("summary reviewed", extra={
         "article_id": article_id, "summary_id": summary_id, "status": status,
         "independent": independent, "next": next_stage})

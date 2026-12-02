@@ -296,3 +296,13 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   the real 6-column table (the same stacked cards under 1100px) are the placeholder, and no health number, rights chip or
   status dot is drawn before the API answers. Both pages go through `useDelayedFlag(…, 150)` so a fast load never flashes
   them (§4.7); the word of the day only appears in the placeholder when the URL carries no filter that would hide it.
+- Re-summaries reach the site (D-036, found while clearing the hedged headlines): a second summary for a revision that is
+  already translated used to stop at `review_summary`, because the translate/annotate key is per revision and the
+  enqueue was a no-op — five faithful v5 headlines passed review and never replaced the live "Allegedly"/"Author
+  Argues" ones. When that earlier stage job has succeeded, `review_summary` now enqueues a publish keyed on the new
+  summary (`publish:{article}:after-summary:{summary}`); while it is still queued, its own path publishes anyway.
+- Used-up reviews are stated (D-036): an article whose summary or translation failed review
+  `[review].max_revision_attempts` times has nothing more queued, so the gate no longer calls it "Still being translated
+  and checked". The publisher records `review_failed: The translation did not pass review after 2 attempts.` (or
+  summary) and moves an `enriching` story to `skipped`; a reprocess or a new version under review makes it work in
+  progress again.

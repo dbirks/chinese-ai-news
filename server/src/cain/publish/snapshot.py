@@ -169,11 +169,17 @@ def _note_once_per_article(c: psycopg.Connection, article_id: str, decision: gat
     incomplete, so a repeated publish does not spam the log (one busy source cannot fill it).
     """
     row = c.execute("SELECT status_reason FROM articles WHERE id = %s", (article_id,)).fetchone()
-    if row is not None and row["status_reason"] == INCOMPLETE_STATUS_REASON:
+    if row is not None and row["status_reason"] == _hold_reason(decision):
         return
     logger.info("publication held: article not complete", extra={
         "article_id": article_id, "code": decision.code, "cause": decision.incomplete_cause,
         "rights_mode": decision.rights_mode})
+
+
+def _hold_reason(decision: gate.GateDecision) -> str:
+    if decision.review_exhausted:
+        return f"{gate.REVIEW_FAILED}: {decision.reason}"
+    return INCOMPLETE_STATUS_REASON
 
 
 def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: gate.GateDecision,
@@ -195,6 +201,10 @@ def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: g
     ).fetchall()
     new_status = (INCOMPLETE_HOLD_STATUS
                   if live and article["status"] in PUBLISHABLE_STATUSES else None)
+    if decision.review_exhausted and (new_status or article["status"]) == INCOMPLETE_HOLD_STATUS:
+        # Review attempts are used up and nothing more is queued: say so, rather than leave the
+        # story "enriching" for ever. Reprocessing moves it out of `skipped` again (§3).
+        new_status = "skipped"
     if live:
         c.execute(
             "UPDATE publication_snapshots SET withdrawn_at = now(), withdrawn_reason = %s "
@@ -217,7 +227,7 @@ def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: g
     # something was actually taken down.
     c.execute("UPDATE articles SET current_snapshot_id = NULL, status = COALESCE(%s, status), "
               "status_reason = %s, updated_at = now() WHERE id = %s",
-              (new_status, INCOMPLETE_STATUS_REASON, article_id))
+              (new_status, _hold_reason(decision), article_id))
     if live:
         logger.info("publication withdrawn pending completion", extra={
             "article_id": article_id, "snapshots": len(live), "cause": decision.incomplete_cause,

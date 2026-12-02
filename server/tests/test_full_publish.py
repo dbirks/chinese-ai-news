@@ -169,6 +169,37 @@ def test_translation_reviewed_with_issues_is_not_publishable(full_only):
     assert snapshot.publish(art)["code"] == gate.INCOMPLETE
 
 
+def test_one_failed_translation_review_is_still_work_in_progress(full_only):
+    art, rev = ready_article()
+    add_summary(rev)
+    add_translation(rev, status="issues")  # the retry is on its way
+    assert snapshot.publish(art)["reason"] == INCOMPLETE_REASON
+    assert gate.evaluate(None, art).review_exhausted is False
+
+
+def test_used_up_review_attempts_are_stated_and_the_story_is_skipped(monkeypatch, full_only):
+    """D-036: two failed translation reviews end the route; the reason must say so, not "still being
+    translated", and a story the pipeline had published leaves `enriching` for `skipped`."""
+    art, rev = ready_article()
+    add_summary(rev)
+    set_publication(monkeypatch, **LEGACY)
+    assert snapshot.publish(art)["published"] is True  # live before the policy, as in production
+    set_publication(monkeypatch, require_full_translation=True, require_summary=True, max_chars=20000)
+    add_translation(rev, version=1, status="issues")
+    add_translation(rev, version=2, status="issues")
+
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["code"] == gate.INCOMPLETE
+    assert result["reason"] == "The translation did not pass review after 2 attempts."
+    row = article_row(art)
+    assert row["status"] == "skipped" and row["current_snapshot_id"] is None
+    assert row["status_reason"] == "review_failed: The translation did not pass review after 2 attempts."
+
+    # a third version under review means work in progress again
+    add_translation(rev, version=3, review=None, status="pending_review")
+    assert gate.evaluate(None, art).review_exhausted is False
+
+
 def test_complete_and_reviewed_article_publishes_in_full(full_only):
     art, rev = ready_article()
     add_summary(rev)
@@ -311,6 +342,27 @@ def test_excerpt_rights_item_is_not_translated_under_the_policy(full_only):
         art, rev, "excerpt", segments=[{"text": "示例段落"}], source_rights_mode="full")
     assert stage == "held" and _row("articles", id=art)["current_snapshot_id"] is None
     assert _jobs("translate") == [] and _jobs("annotate") == [] and _jobs("publish") == []
+
+
+def test_a_re_summary_after_translation_goes_back_to_the_publisher(full_only):
+    """D-036: a second summary for an already-translated revision must reach the live snapshot.
+
+    The translate key is per revision, so the enqueue is a no-op; without a publish the new (faithful)
+    headline passed review and was never shown.
+    """
+    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="full")
+    seg = [{"text": "示例段落"}]
+    assert review_summary._enqueue_next_stage(art, rev, "full", segments=seg, source_rights_mode="full",
+                                              summary_id="sum_first") == "translate"
+    # While the first translate is still queued its own path ends in a publish: nothing extra.
+    assert review_summary._enqueue_next_stage(art, rev, "full", segments=seg, source_rights_mode="full",
+                                              summary_id="sum_second") == "translate"
+    assert _jobs("publish") == []
+    with db.conn() as c:
+        c.execute("UPDATE jobs SET state = 'succeeded' WHERE kind = 'translate'")
+    assert review_summary._enqueue_next_stage(art, rev, "full", segments=seg, source_rights_mode="full",
+                                              summary_id="sum_second") == "publish"
+    assert len(_jobs("publish")) == 1 and len(_jobs("translate")) == 1
 
 
 def test_excerpt_rights_item_is_still_translated_when_the_policy_is_off(legacy):

@@ -73,6 +73,11 @@ INCOMPLETE_REASON = "Still being translated and checked."
 CAUSE_RIGHTS = "rights"
 CAUSE_SUMMARY = "summary"
 CAUSE_TRANSLATION = "translation"
+#: status_reason prefix for an article whose review attempts are used up (D-036): it is not "still
+#: being translated" any more, nothing is queued for it, and it stays off the site until reprocessed
+REVIEW_FAILED = "review_failed"
+#: version statuses that mean "reviewed and rejected" (pending_review / superseded are neither)
+REJECTED_STATUSES = ("issues", "failed")
 
 
 def publication_config() -> dict[str, Any]:
@@ -127,6 +132,8 @@ class GateDecision:
     title_only: bool = False
     #: when ``code == 'incomplete'``: which requirement is still unmet (rights|summary|translation)
     incomplete_cause: str | None = None
+    #: incomplete for good: the summary or translation failed review max_revision_attempts times
+    review_exhausted: bool = False
 
     @property
     def shows_summary(self) -> bool:
@@ -398,6 +405,10 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         decision.publishable = False
         decision.code = INCOMPLETE
         decision.reason = INCOMPLETE_REASON
+        attempts = _rejected_attempts(c, revision["id"], cause)
+        if attempts:
+            decision.review_exhausted = True
+            decision.reason = f"The {cause} did not pass review after {attempts} attempts."
 
     if classification is not None and not ctx["pinned"]:
         relevant, spam = _effective_relevance(classification)
@@ -408,6 +419,25 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
             decision.code = REASON_SPAM
             decision.reason = "Screened out as spam or off-topic; kept for editors only."
     return decision
+
+
+def _rejected_attempts(c: psycopg.Connection, revision_id: str, cause: str) -> int:
+    """How many versions failed review, when that used up ``[review].max_revision_attempts``; else 0.
+
+    Only the summary and translation causes can run out: rights are a ceiling, not an attempt.
+    """
+    table = {CAUSE_SUMMARY: "summary_versions", CAUSE_TRANSLATION: "translation_versions"}.get(cause)
+    if table is None:
+        return 0
+    rows = c.execute(
+        f"SELECT status FROM {table} WHERE revision_id = %s AND status <> 'superseded'",
+        (revision_id,),
+    ).fetchall()
+    limit = int((pipeline_config().get("review") or {}).get("max_revision_attempts", 2))
+    rejected = sum(1 for r in rows if r["status"] in REJECTED_STATUSES)
+    if rows and rejected == len(rows) and rejected >= limit:
+        return rejected
+    return 0
 
 
 def _incomplete_cause(*, rights: str, mode: str, summary: dict[str, Any] | None,
