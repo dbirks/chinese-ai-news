@@ -4,7 +4,7 @@
 // empty/stale/error states.
 // The saved list, the glossary and the review deck are tested in src/components/glossary/.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { TrendBlock, TrendItem } from '../api/types'
@@ -284,3 +284,19 @@ function stubMatchMedia(wide: boolean) {
     dispatchEvent: () => false,
   }))
 }
+
+describe('/trending loading state (D-036 §4)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('draws nothing for the first 150ms, then the page-shaped skeleton', async () => {
+    vi.useFakeTimers()
+    api.getTrends.mockReturnValue(new Promise(() => {})) // never resolves: stays loading
+    renderAt()
+    const loading = screen.getByTestId('trending-loading')
+    expect(loading.querySelectorAll('span[aria-hidden="true"]').length).toBe(0)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+    expect(screen.getByTestId('trending-loading').querySelectorAll('span[aria-hidden="true"]').length).toBeGreaterThan(10)
+  })
+})

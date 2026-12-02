@@ -13,6 +13,7 @@ import { dateHHMM, hhmm, isoTitle } from '../lib/time'
 import { PageBand } from '../components/PageBand'
 import { TrendCard } from '../components/trends/TrendCard'
 import { trendMetaLine } from '../components/home/TrendingRail'
+import { SkeletonBar, useDelayedFlag } from '../components/skeleton'
 import styles from './TrendingPage.module.css'
 
 /** The window the snapshot request names; the server returns its one published snapshot regardless. */
@@ -53,25 +54,49 @@ type Result =
   | { attempt: number; status: 'ok'; block: TrendBlock }
   | { attempt: number; status: 'error' }
 
-function LoadingSkeleton() {
+/**
+ * D-036 §4: the loading state is the page's own layout with each text line replaced by a shimmer bar (shared
+ * `SkeletonBar`, 0.7 × the replaced font size), shown only after 150ms so a fast load never flashes. The band above
+ * is real; the list keeps its 2px top rule and row dividers, the detail keeps its rules.
+ */
+function LoadingSkeleton({ show }: { show: boolean }) {
   return (
     <div className={styles.skeleton} data-testid="trending-loading" aria-busy="true">
-      <div className={styles.skeletonList}>
-        {[0, 1, 2, 3].map((row) => (
-          <div className={styles.skeletonRow} key={row}>
-            <div className={styles.bar} style={{ width: '86%' }} />
-            <div className={styles.bar} style={{ width: '46%' }} />
+      {show ? (
+        <>
+          <div className={styles.skeletonList}>
+            {[0, 1, 2, 3].map((row) => (
+              // the first trend loads selected, so its row is the black one, as on the loaded page
+              <div className={`${styles.skeletonRow} ${row === 0 ? styles.skeletonRowOn : ''}`} key={row}>
+                <SkeletonBar onDark={row === 0} width="88%" fontSize={15.5} lineHeight={1.35} />
+                {row % 2 === 0 ? <SkeletonBar onDark={row === 0} width="52%" fontSize={15.5} lineHeight={1.35} /> : null}
+                <SkeletonBar onDark={row === 0} width="58%" fontSize={12.5} lineHeight={1.5} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className={styles.skeletonDetail}>
-        <div className={styles.bar} style={{ width: 92 }} />
-        <div className={`${styles.bar} ${styles.barTitle}`} />
-        <div className={`${styles.bar} ${styles.barTitle}`} style={{ width: '60%' }} />
-        <div className={styles.bar} style={{ width: '94%' }} />
-        <div className={styles.bar} style={{ width: '88%' }} />
-        <div className={styles.bar} style={{ width: '40%' }} />
-      </div>
+          <div className={styles.skeletonDetail}>
+            <SkeletonBar width={200} fontSize={12} lineHeight={1.3} />
+            <SkeletonBar width="82%" fontSize={34} lineHeight={1.12} />
+            <SkeletonBar width="54%" fontSize={34} lineHeight={1.12} />
+            <SkeletonBar width={170} fontSize={13} lineHeight={1.5} />
+            <div>
+              <SkeletonBar width="98%" fontSize={17} lineHeight={1.6} />
+              <SkeletonBar width="94%" fontSize={17} lineHeight={1.6} />
+              <SkeletonBar width="96%" fontSize={17} lineHeight={1.6} />
+              <SkeletonBar width="61%" fontSize={17} lineHeight={1.6} />
+            </div>
+            <div className={styles.skeletonArticles}>
+              <SkeletonBar width={150} fontSize={11} lineHeight={1.3} />
+              {[0, 1, 2].map((row) => (
+                <div className={styles.skeletonArticle} key={row}>
+                  <SkeletonBar width={`${78 - row * 9}%`} fontSize={18} lineHeight={1.3} />
+                  <SkeletonBar width={160} fontSize={12.5} lineHeight={1.5} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : null}
       <span className="visually-hidden">Loading trends…</span>
     </div>
   )
@@ -141,6 +166,7 @@ export function TrendingPage() {
 
   const settled = result !== null && result.attempt === attempt ? result : null
   const block = settled?.status === 'ok' ? settled.block : null
+  const showSkeleton = useDelayedFlag(settled === null, 150)
   const items = block?.items ?? []
 
   // `?t=` wins, then a `#<item id>` link, then the first item (unless the reader just closed it).
@@ -194,7 +220,7 @@ export function TrendingPage() {
       />
 
       {!settled ? (
-        <LoadingSkeleton />
+        <LoadingSkeleton show={showSkeleton} />
       ) : settled.status === 'error' ? (
         <div className={styles.state} data-testid="trending-error" role="alert">
           <p className={styles.stateBody}>

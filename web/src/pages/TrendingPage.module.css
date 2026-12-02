@@ -200,26 +200,19 @@
   padding-top: 4px;
 }
 
-.bar {
-  height: 12px;
-  border-radius: 2px;
-  background: var(--paper-2);
-  animation: pulse 1.6s ease-in-out infinite;
+.skeletonRowOn {
+  background: var(--bar);
+  border-bottom-color: var(--bar);
 }
 
-.barTitle {
-  height: 28px;
-  width: 80%;
+.skeletonArticles {
+  border-top: 2px solid var(--ink);
+  padding-top: 12px;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
+.skeletonArticle {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 /* Tablet: the columns narrow and the page breathes in to the gutter (a blend of the two drawings). */
@@ -276,8 +269,11 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    animation: none;
+
+/* Phone: the loaded page opens the first trend in place under its row, so the skeleton's separate detail pane
+   has no counterpart; the black first row stands in for the open trend. */
+@media (max-width: 899px) {
+  .skeletonDetail {
+    display: none;
   }
 }
