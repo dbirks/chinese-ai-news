@@ -73,9 +73,16 @@ INCOMPLETE_REASON = "Still being translated and checked."
 CAUSE_RIGHTS = "rights"
 CAUSE_SUMMARY = "summary"
 CAUSE_TRANSLATION = "translation"
+CAUSE_TEXT = "text"  # only an excerpt of the article could be read (D-036)
 #: status_reason prefix for an article whose review attempts are used up (D-036): it is not "still
 #: being translated" any more, nothing is queued for it, and it stays off the site until reprocessed
 REVIEW_FAILED = "review_failed"
+#: status_reason prefix for an article we could only read an excerpt of (a teaser feed whose page is
+#: unreadable, D-036): under the full-translation policy it can never be published
+EXCERPT_ONLY = "excerpt_only"
+EXCERPT_ONLY_REASON = "Only the opening of this article could be read, so it cannot be translated in full."
+#: extraction scopes that are not the whole article
+EXCERPT_SCOPES = ("feed_excerpt", "title_only")
 #: version statuses that mean "reviewed and rejected" (pending_review / superseded are neither)
 REJECTED_STATUSES = ("issues", "failed")
 
@@ -134,6 +141,9 @@ class GateDecision:
     incomplete_cause: str | None = None
     #: incomplete for good: the summary or translation failed review max_revision_attempts times
     review_exhausted: bool = False
+    #: set when the article can never complete (review_failed | excerpt_only): the publisher skips it
+    #: with this prefix instead of holding it as work in progress
+    final_code: str | None = None
 
     @property
     def shows_summary(self) -> bool:
@@ -379,7 +389,8 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
 
     # 6. Completeness policy (ADR 0005): a half-processed article is not publishable at all,
     #    rather than going out as a summary or link card.
-    cause = _incomplete_cause(rights=rights, mode=mode, summary=summary, translation=translation)
+    cause = _incomplete_cause(rights=rights, mode=mode, summary=summary, translation=translation,
+                              scope=revision["extraction_scope"])
 
     classification = _pick_classification(c, revision["id"])
     score = _pick_score(c, revision["id"])
@@ -406,8 +417,12 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         decision.code = INCOMPLETE
         decision.reason = INCOMPLETE_REASON
         attempts = _rejected_attempts(c, revision["id"], cause)
-        if attempts:
+        if cause == CAUSE_TEXT:
+            decision.final_code = EXCERPT_ONLY
+            decision.reason = EXCERPT_ONLY_REASON
+        elif attempts:
             decision.review_exhausted = True
+            decision.final_code = REVIEW_FAILED
             decision.reason = f"The {cause} did not pass review after {attempts} attempts."
 
     if classification is not None and not ctx["pinned"]:
@@ -441,7 +456,7 @@ def _rejected_attempts(c: psycopg.Connection, revision_id: str, cause: str) -> i
 
 
 def _incomplete_cause(*, rights: str, mode: str, summary: dict[str, Any] | None,
-                      translation: dict[str, Any] | None) -> str | None:
+                      translation: dict[str, Any] | None, scope: str | None = None) -> str | None:
     """Which completeness requirement the article still fails, or None when it may go out.
 
     ``summary`` and ``translation`` are the artifacts the gate would display: they are only ever
@@ -453,6 +468,9 @@ def _incomplete_cause(*, rights: str, mode: str, summary: dict[str, Any] | None,
         # Rights stay a ceiling: below `full` the article can never satisfy this policy, whatever
         # its summary or translation does — that is the deepest reason, so it is reported first.
         return CAUSE_RIGHTS
+    if requires_full_translation() and scope in EXCERPT_SCOPES:
+        # A complete translation of a teaser is not the article (D-036): kexue.fm's feed openings.
+        return CAUSE_TEXT
     if requires_summary() and summary is None:
         return CAUSE_SUMMARY
     if requires_full_translation() and (mode != FULL or translation is None):

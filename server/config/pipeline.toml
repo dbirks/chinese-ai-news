@@ -154,6 +154,12 @@ top_pick_sections = ["models_research", "open_source"]
 top_pick_topics = ["model_releases", "open_weights", "training", "inference", "hardware_compute",
                    "agents", "benchmarks", "research", "developer_tools"]
 top_pick_blocking_topics = ["policy", "labor", "censorship", "technology_culture"]
+# D-036: the lead must also be a story a non-specialist would want (screen v3 `lead_appeal`) and a full
+# article, not a brief or a teaser: within each tier the order is decayed score × lead_appeal, and a
+# story below either floor cannot lead (it still ranks in its column). Unscored stories (before v3)
+# only lead through the last, pre-D-034 rung.
+top_pick_min_appeal = 0.6
+top_pick_min_chars = 1500
 
 [trends]
 algorithm_version = "trend-2"  # D-034: theme floors (2 sources / 3 articles) + single-release drop
@@ -192,6 +198,7 @@ chunk_chars = 3500
 review_chunk_chars = 1800  # smaller than translation chunks: long reviews returned empty content
 
 [prompts]
+screen = 3  # D-036: adds lead_appeal (front-page lead fit for a non-specialist reader)
 summarize = 5  # D-035: the headline translates the original faithfully, no added hedges
 entity_profile = 4
 annotate = 2

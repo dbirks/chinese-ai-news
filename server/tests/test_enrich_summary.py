@@ -584,3 +584,30 @@ def test_end_to_end_fixture_sweep_keeps_state_consistent():
         status = latest_summary(rev)["status"]
         assert status in ("passed", "passed_minor"), (name, status, out)
         assert out["review"]["next_stage"] in ("annotate", "translate")
+
+
+def test_screen_v3_stores_lead_appeal_outside_the_score():
+    """D-036: lead_appeal only decides the front-page lead; the column score ignores it."""
+    base = {"title_en": "Sample: derivation", "forms": ["research"], "section": "models_research",
+            "relevant": True, "spam": False, "depth": 0.9, "originality": 0.8, "relevance": 0.7,
+            "cross_cultural": 0.6, "evidence": 0.8, "rationale": "sample derivation"}
+    fake = router.fake_provider()
+    fake.script["ScreenOutput"] = [{**base, "lead_appeal": 0.15}]
+    art, rev = seed(load_fixture("benchmark-claim-lab"))
+    run_screen(art, rev)
+    low = _row("article_scores", revision_id=rev)
+    assert low["dimensions"]["lead_appeal"] == 0.15
+
+    fake.script["ScreenOutput"] = [{**base, "lead_appeal": 0.95}]
+    art2, rev2 = seed(load_fixture("opinion-with-caveats"))
+    run_screen(art2, rev2)
+    high = _row("article_scores", revision_id=rev2)
+    assert high["dimensions"]["lead_appeal"] == 0.95
+    assert high["score"] == pytest.approx(low["score"], abs=0.05), "appeal is not part of the score"
+
+
+def test_the_screen_prompt_in_use_asks_for_lead_appeal():
+    from cain.prompts import load
+
+    prompt = load("screen")
+    assert prompt.version >= 3 and "lead_appeal" in prompt.system

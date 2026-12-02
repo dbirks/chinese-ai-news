@@ -31,6 +31,7 @@ from selectolax.lexbor import LexborHTMLParser
 
 from cain import db, ids, log
 from cain.config import pipeline_config
+from cain.extract.boilerplate import feed_body_truncated
 from cain.extract.extract import ExtractResult, Segment, extract_article
 from cain.extract.fingerprint import hamming, normalize_text, sha256_text, simhash64
 from cain.fetch import robots
@@ -266,6 +267,31 @@ def _feed_only_revision(article: dict, source: dict, *, status: str, reason: str
     return {"revision_id": revision_id, "scope": scope, "extraction_status": status, "reason": reason}
 
 
+def _teaser_revision(article: dict, source: dict, teaser_html: str, *, url: str,
+                     reason: str) -> dict[str, Any]:
+    """The feed's teaser as a ``feed_excerpt`` revision (D-036): kept and screened, never full text."""
+    extracted = extract_article(teaser_html, url, feed_title=article["original_title"])
+    segments = extracted.segments
+    if not segments:
+        return _feed_only_revision(article, source, status="ok", reason=reason)
+    content_hash = sha256_text(normalize_text(extracted.text))
+    revision_id = _existing_revision_id(article["id"], content_hash)
+    if revision_id is None:
+        revision_id = _insert_revision(article, source, scope="feed_excerpt", status="ok",
+                                      stored_text=True,
+                                      title=revision_title(article["original_title"], extracted.title),
+                                      segments=segments, content_hash=content_hash, simhash=None,
+                                      reason=reason, origin="feed", language=extracted.language)
+    with db.conn() as c:
+        c.execute("UPDATE articles SET current_revision_id = %s, updated_at = now() WHERE id = %s",
+                  (revision_id, article["id"]))
+        _mark_extracted(c, article["id"])
+    _enqueue_screen(article["id"], revision_id, source)
+    logger.info("feed body is a teaser; kept as an excerpt",
+                extra={"article_id": article["id"], "revision_id": revision_id, "reason": reason})
+    return {"revision_id": revision_id, "scope": "feed_excerpt", "reason": reason}
+
+
 def _insert_revision(article: dict, source: dict, *, scope: str, status: str, stored_text: bool,
                      title: str, segments: list[Segment] | list[dict[str, str]],
                      content_hash: str, simhash: int | None, reason: str | None,
@@ -436,14 +462,22 @@ def handle(job: queue.Job) -> dict:
             state.transition(c, article_id, "blocked", "robots disallowed")
         raise RightsDenied(f"robots disallowed for {url}")
 
-    # 3. body: feed-provided content, else one fetch
+    # 3. body: feed-provided content, else one fetch. A feed body that is only a teaser (ends in a
+    #    "more" link, D-036) is not the article: read the page, and keep the teaser only as an excerpt.
     html = job.payload.get("content_html")
+    teaser_html: str | None = None
+    if html and feed_body_truncated(html):
+        teaser_html, html = html, None
     if not html:
         timeout_s = float((pipeline_config().get("timeouts") or {}).get("fetch_s", 30))
         try:
             result = fetch(url, timeout_s=timeout_s,
                            accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
         except FetchError as exc:
+            if teaser_html is not None:
+                # The page is unreadable (a cookie challenge, a 403): we do not get around that, and
+                # the feed teaser is all we have — an excerpt, never the article.
+                return _teaser_revision(article, source, teaser_html, url=url, reason=f"page: {exc}")
             if exc.error_class == "rights":
                 with db.conn() as c:
                     state.transition(c, article_id, "blocked", f"rights: {exc}")
@@ -469,6 +503,11 @@ def handle(job: queue.Job) -> dict:
     scope = extracted.scope
     body_text = extracted.text
     feed_summary = article.get("feed_summary") or ""
+    if teaser_html is not None:
+        teaser = extract_article(teaser_html, url, feed_title=article["original_title"])
+        if len(body_text.strip()) <= len(teaser.text.strip()):
+            return _teaser_revision(article, source, teaser_html, url=url,
+                                    reason="page body no longer than the feed teaser")
     if len(body_text.strip()) < MIN_BODY_CHARS and len(feed_summary) > len(body_text.strip()):
         segments = [{"kind": "p", "text": feed_summary}]
         body_text = feed_summary

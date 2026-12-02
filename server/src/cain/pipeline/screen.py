@@ -198,6 +198,14 @@ def handle(job: queue.Job) -> dict:
     if prior := _already_screened(revision_id, chash):
         return {"already_screened": prior["id"]}
 
+    # D-036: under the full-translation policy an excerpt can never be published (a teaser feed whose
+    # page we cannot read); stop before spending a model call on it.
+    if gate.requires_full_translation() and revision["extraction_scope"] == "feed_excerpt":
+        with db.conn() as c:
+            _skip(c, article_id, gate.EXCERPT_ONLY)
+        offered = offer_publish_or_withdraw(article_id, gate.EXCERPT_ONLY)
+        return {"skipped": gate.EXCERPT_ONLY, "publish_enqueued": offered}
+
     # Link-only / title-only: no model call; the source hint is the classification (SUM-02).
     if revision["extraction_scope"] == "title_only":
         hint = source.get("section_hint")
@@ -235,6 +243,8 @@ def handle(job: queue.Job) -> dict:
         "depth": out.depth, "originality": out.originality, "relevance": out.relevance,
         "cross_cultural": out.cross_cultural, "evidence": out.evidence,
         "freshness": ranking.freshness_dimension(published, is_archival=is_archival),
+        # D-036: only the front-page lead reads this; the weights below never include it
+        "lead_appeal": out.lead_appeal,
     }
     rank_cfg = pipeline_config().get("ranking") or {}
     weights = {k: rank_cfg[k] for k in (*DIMENSIONS, "freshness") if k in rank_cfg}

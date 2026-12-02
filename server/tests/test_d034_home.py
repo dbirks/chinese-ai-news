@@ -47,7 +47,8 @@ def add_source(sid: str, *, name: str = "Example Source", source_type: str = "in
 def add_doc(source: str, *, doc_id: str, section: str | None = "models_research",
             topics: tuple[str, ...] = (), forms: tuple[str, ...] = ("news",), score: float = 0.5,
             published: datetime | None = None, mode: str = "summary_only",
-            title_en: str = "A synthetic story") -> str:
+            title_en: str = "A synthetic story", lead_appeal: float | None = 0.8,
+            body_chars: int | None = 3000) -> str:
     """A current publication snapshot holding just the public_doc fields the feeds read."""
     published = published or _ago(hours=2)
     doc = {
@@ -68,6 +69,8 @@ def add_doc(source: str, *, doc_id: str, section: str | None = "models_research"
         "original_url": f"https://example.test/{doc_id}",
         "why_selected": None,
         "score": score,
+        "lead_appeal": lead_appeal,
+        "body_chars": body_chars,
         "dither_seed": 1,
         "tldr": None,
         "reading": {"mode": mode, "reason": "fixture", "segments": []},
@@ -453,3 +456,44 @@ def test_trend_synthesis_keeps_the_default_is_trend(clean_db):
 
     parsed = TrendSynthesisOutput.model_validate({"title_en": "Sample", "synthesis": "Sample text."})
     assert parsed.is_trend is True, "a provider that never answers must not empty the rail"
+
+
+
+# ───────────────────────────── D-036: what may lead ─────────────────────────────
+def test_lead_floors_are_configured():
+    appeal, chars = feeds._lead_floors()
+    assert 0.5 <= appeal <= 0.8 and chars >= 1000
+
+
+def test_a_specialist_derivation_does_not_lead_on_depth_alone(client):
+    """The GDN2 case: a rigorous math note scored 0.7 and led; lead_appeal is what decides now."""
+    add_source("src-math", name="Example Math Blog")
+    add_source("src-lab", name="Example Lab", source_type="lab")
+    add_doc("src-math", doc_id="art_math", topics=("training", "research"), score=0.9,
+            lead_appeal=0.2, title_en="How to make a synthetic optimizer more stable (Part 2)")
+    release = add_doc("src-lab", doc_id="art_release", topics=("model_releases",), score=0.6,
+                      lead_appeal=0.85, title_en="Example Lab releases an open model (synthetic)")
+    assert client.get("/api/home").json()["top_pick"]["id"] == release
+
+
+def test_a_short_piece_or_a_teaser_does_not_lead(client):
+    add_source("src-lab", name="Example Lab", source_type="lab")
+    add_doc("src-lab", doc_id="art_brief", topics=("model_releases",), score=0.9, lead_appeal=0.9,
+            body_chars=600, title_en="Synthetic brief")
+    full = add_doc("src-lab", doc_id="art_full", topics=("model_releases",), score=0.5,
+                   lead_appeal=0.7, title_en="Synthetic full story")
+    assert client.get("/api/home").json()["top_pick"]["id"] == full
+
+
+def test_appeal_weighs_against_score_within_a_tier(client):
+    add_source("src-lab", name="Example Lab", source_type="lab")
+    add_doc("src-lab", doc_id="art_deep", topics=("research",), score=0.8, lead_appeal=0.6)
+    broad = add_doc("src-lab", doc_id="art_broad", topics=("research",), score=0.6, lead_appeal=0.95)
+    assert client.get("/api/home").json()["top_pick"]["id"] == broad  # 0.57 beats 0.48
+
+
+def test_unscored_stories_still_give_a_quiet_day_a_lead(client):
+    add_source("src-lab", name="Example Lab", source_type="lab")
+    old = add_doc("src-lab", doc_id="art_old", topics=("research",), score=0.5, lead_appeal=None,
+                  body_chars=None)
+    assert client.get("/api/home").json()["top_pick"]["id"] == old

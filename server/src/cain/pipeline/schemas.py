@@ -114,9 +114,12 @@ class ScreenOutput(BaseModel):
     relevance: Score = None
     cross_cultural: Score = None
     evidence: Score = None
+    # screen v3 (D-036): fit as the front-page lead for a non-specialist reader; not part of `score`
+    lead_appeal: Score = None
     rationale: str = Field(default="", max_length=600)
 
-    _c = field_validator("depth", "originality", "relevance", "cross_cultural", "evidence")(_clamp)
+    _c = field_validator("depth", "originality", "relevance", "cross_cultural", "evidence",
+                         "lead_appeal")(_clamp)
 
 
 class TldrClaim(BaseModel):

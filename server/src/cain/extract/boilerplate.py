@@ -293,3 +293,32 @@ def trim_published_segments(segments: list[dict], title: str | None = None) -> l
     items = [(str(seg.get("kind") or "p"), seg.get("zh") or "") for seg in segments]
     segs = list(segments)
     return [segs[i] for i in _kept_indices(items, title)]
+
+
+# ─────────────── truncated feed bodies (D-036) ───────────────
+#: A feed that ships only the opening of a post ends it with a "more" link: WordPress/Typecho
+#: `<p class="more"><a …>[...]</a></p>`, a bare `[…]`, or 阅读全文 / 继续阅读 / Read more.
+_FEED_MORE_TAIL = re.compile(
+    r"(?:class=[\"']?more[\"' >]"
+    r"|\[\s*(?:\.\.\.|…|&hellip;|&#8230;)\s*\]"
+    r"|阅读全文|閱讀全文|继续阅读|繼續閱讀|查看全文|阅读原文|閱讀原文|read\s+more|continue\s+reading)",
+    re.IGNORECASE,
+)
+#: how much of the end of the feed HTML is searched (the marker sits right at the end)
+_FEED_TAIL_WINDOW = 600
+#: a feed body with at least this much visible text is the post itself, whatever link it ends with
+#: (WeChat-style posts end their full text with 阅读原文)
+_FEED_TEASER_MAX_CHARS = 2000
+_TAG = re.compile(r"<[^>]+>")
+
+
+def feed_body_truncated(html: str | None) -> bool:
+    """True when a feed's content:encoded is only the opening of the post (D-036).
+
+    kexue.fm shipped ~500-character teasers ending in `[...]`; they were extracted as the whole
+    article, translated as "full text" and one led the front page. Only the tail is searched, so a
+    post that merely mentions "read more" in its body is not affected, and only a short body counts.
+    """
+    if not html or not _FEED_MORE_TAIL.search(html[-_FEED_TAIL_WINDOW:]):
+        return False
+    return len("".join(_TAG.sub("", html).split())) < _FEED_TEASER_MAX_CHARS

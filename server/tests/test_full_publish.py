@@ -630,3 +630,87 @@ def test_the_feed_headline_wins_over_the_page_title():
     assert extract.revision_title("示例标题", "示例标题 - 示例网") == "示例标题"
     assert extract.revision_title("", "页面标题（合成示例）") == "页面标题（合成示例）"
     assert extract.revision_title(None, None) == ""
+
+
+# ─────────────────────────── teaser feeds (D-036) ───────────────────────────
+TEASER = ("<p>示例博客的这篇合成文章只在订阅源里给出开头一段，用来测试摘要式订阅源。</p>"
+          "<p>第二段同样是虚构内容。</p>"
+          "<p class=\"more\"><a href=\"https://example.test/post/1\">[...]</a></p>")
+
+
+def test_a_teaser_feed_body_is_detected_but_a_full_one_is_not():
+    from cain.extract.boilerplate import feed_body_truncated
+
+    assert feed_body_truncated(TEASER)
+    assert feed_body_truncated("<p>开头。</p><p><a href='u'>阅读全文</a></p>")
+    assert not feed_body_truncated("<p>完整正文。</p>" * 3)
+    long_post = "<p>" + "这是一篇完整的合成长文。" * 200 + "</p><p><a href='u'>阅读原文</a></p>"
+    assert not feed_body_truncated(long_post), "a full post that ends with 阅读原文 is still the post"
+    middle = "<p>文中提到“继续阅读”这几个字。</p>" + "<p>后面还有很多合成正文段落。</p>" * 60
+    assert not feed_body_truncated(middle)
+
+
+def test_a_teaser_feed_with_an_unreadable_page_is_kept_as_an_excerpt(monkeypatch, full_only):
+    """kexue.fm: the feed ships the opening and a [...] link, the page answers a cookie challenge."""
+    from cain.fetch import robots
+    from cain.fetch.safe import FetchError
+
+    monkeypatch.setattr(robots, "allowed", lambda url: True)
+
+    def blocked(url, **kw):
+        raise FetchError("permanent", "403 cookie challenge")
+
+    monkeypatch.setattr(extract, "fetch", blocked)
+    src = add_source("full")
+    art, _rev = add_article(src, rights_mode="full", status="discovered")
+    out = extract.handle(_job("extract", {"article_id": art, "content_html": TEASER}))
+    assert out["scope"] == "feed_excerpt"
+    revision = _row("article_revisions", id=out["revision_id"])
+    assert revision["extraction_scope"] == "feed_excerpt"
+    assert article_row(art)["status"] == "extracted", "screened next, never failed for the page"
+
+
+def test_a_teaser_feed_reads_the_page_when_it_can(monkeypatch, full_only):
+    from types import SimpleNamespace
+
+    from cain.fetch import robots
+
+    monkeypatch.setattr(robots, "allowed", lambda url: True)
+    body = page(decoy_nav=False)
+    monkeypatch.setattr(extract, "fetch", lambda url, **kw: SimpleNamespace(
+        body=body.encode("utf-8"), headers={"content-type": "text/html; charset=utf-8"}, status=200))
+    src = add_source("full")
+    art, _rev = add_article(src, rights_mode="full", status="discovered")
+    out = extract.handle(_job("extract", {"article_id": art, "content_html": TEASER}))
+    assert out["scope"] == "full_text"
+
+
+def test_a_live_teaser_is_taken_down_and_skipped_as_excerpt_only(full_only):
+    """A translated-and-reviewed teaser is still not the article (D-036)."""
+    art, rev = ready_article()
+    add_summary(rev)
+    add_translation(rev)
+    assert snapshot.publish(art)["mode"] == "full"
+    with db.conn() as c:
+        c.execute("UPDATE article_revisions SET extraction_scope = 'feed_excerpt' WHERE id = %s", (rev,))
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["withdrawn"] is True
+    row = article_row(art)
+    assert row["status"] == "skipped" and row["current_snapshot_id"] is None
+    assert row["status_reason"] == f"{gate.EXCERPT_ONLY}: {gate.EXCERPT_ONLY_REASON}"
+    assert gate.evaluate(None, art).incomplete_cause == gate.CAUSE_TEXT
+
+
+def test_the_public_card_carries_the_lead_inputs(full_only):
+    """D-036: the lead query reads lead_appeal and body_chars from the snapshot (public docs only)."""
+    art, rev = ready_article()
+    add_summary(rev)
+    add_translation(rev)
+    with db.conn() as c:
+        c.execute("UPDATE article_scores SET dimensions = '{\"lead_appeal\": 0.75}' WHERE revision_id = %s",
+                  (rev,))
+        chars = c.execute("SELECT sum(char_length(text)) AS n FROM source_segments WHERE revision_id = %s",
+                          (rev,)).fetchone()["n"]
+    snapshot.publish(art)
+    doc = current_doc(art)["doc"]
+    assert doc["lead_appeal"] == 0.75 and doc["body_chars"] == chars > 0

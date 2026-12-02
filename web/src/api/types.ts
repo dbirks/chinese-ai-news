@@ -9,6 +9,8 @@ export interface StoryCard {
   published_at: string | null; discovered_at: string; is_archival: boolean
   teaser: string[]            // first 1–3 TL;DR bullets (empty for link_only)
   mode: Mode; original_url: string; why_selected: string | null; score: number | null
+  /** D-036 front-page lead inputs (screen v3 lead_appeal 0–1; source text length in characters). */
+  lead_appeal?: number | null; body_chars?: number | null
   dither_seed: number         // deterministic per article, for the dither art
   /** D-033 Voices cards: a sentence copied verbatim from the translation, and the author's role as the article
    *  states it. Absent/null until the pipeline has made them. */

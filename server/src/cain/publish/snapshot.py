@@ -177,8 +177,8 @@ def _note_once_per_article(c: psycopg.Connection, article_id: str, decision: gat
 
 
 def _hold_reason(decision: gate.GateDecision) -> str:
-    if decision.review_exhausted:
-        return f"{gate.REVIEW_FAILED}: {decision.reason}"
+    if decision.final_code:
+        return f"{decision.final_code}: {decision.reason}"
     return INCOMPLETE_STATUS_REASON
 
 
@@ -201,9 +201,9 @@ def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: g
     ).fetchall()
     new_status = (INCOMPLETE_HOLD_STATUS
                   if live and article["status"] in PUBLISHABLE_STATUSES else None)
-    if decision.review_exhausted and (new_status or article["status"]) == INCOMPLETE_HOLD_STATUS:
-        # Review attempts are used up and nothing more is queued: say so, rather than leave the
-        # story "enriching" for ever. Reprocessing moves it out of `skipped` again (§3).
+    if decision.final_code and (new_status or article["status"]) == INCOMPLETE_HOLD_STATUS:
+        # Review attempts are used up, or only an excerpt could be read: nothing more will make it
+        # publishable, so say so rather than leave the story "enriching" for ever. Reprocessing moves it out of `skipped` again (§3).
         new_status = "skipped"
     if live:
         c.execute(
@@ -227,7 +227,7 @@ def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: g
     # something was actually taken down. A story already `skipped` keeps the reason it was skipped for
     # (daily_cap, too_old, below_threshold …): "still being translated" would be false there (D-036).
     # Only a used-up review, which is itself a reason to skip, replaces it.
-    keep_reason = (new_status or article["status"]) == "skipped" and not decision.review_exhausted
+    keep_reason = (new_status or article["status"]) == "skipped" and not decision.final_code
     c.execute("UPDATE articles SET current_snapshot_id = NULL, status = COALESCE(%s, status), "
               "status_reason = CASE WHEN %s THEN status_reason ELSE %s END, updated_at = now() "
               "WHERE id = %s",

@@ -380,8 +380,15 @@ def _top_pick_clause(tier: str = "section") -> tuple[str, list[Any]]:
     return sql, params
 
 
+def _lead_floors() -> tuple[float, int]:
+    """``[ranking].top_pick_min_appeal`` / ``top_pick_min_chars`` (D-036)."""
+    cfg = _ranking_cfg()
+    return float(cfg.get("top_pick_min_appeal", 0.6) or 0.0), int(cfg.get("top_pick_min_chars", 1500) or 0)
+
+
 def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, limit: int,
-                 require_summary: bool = False, top_pick_tier: str | None = None) -> list[dict[str, Any]]:
+                 require_summary: bool = False, top_pick_tier: str | None = None,
+                 lead: bool = False) -> list[dict[str, Any]]:
     where = f" AND {_SORT_TS} >= now() - make_interval(hours => %s)"
     params: list[Any] = [hours]
     if section == "voices":
@@ -401,11 +408,19 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
     if exclude_id:
         where += " AND s.public_doc->>'id' <> %s"
         params.append(exclude_id)
+    if lead:
+        # D-036: a lead is a story a non-specialist would want, and a whole article (not a brief/teaser).
+        min_appeal, min_chars = _lead_floors()
+        where += (" AND (s.public_doc->>'lead_appeal')::double precision >= %s"
+                  " AND (s.public_doc->>'body_chars')::int >= %s")
+        params += [min_appeal, min_chars]
     # The stored score is fixed at publish time, so the front page decays it by age: a strong story from
     # yesterday still beats a weak one from today, but a backlog batch cannot hold the front page for a week.
     half_life = float(pipeline_config().get("ranking", {}).get("home_half_life_hours", 24) or 24)
     decayed = (f"(s.public_doc->>'score')::double precision * "
                f"power(0.5, GREATEST(extract(epoch FROM now() - {_SORT_TS}), 0) / 3600.0 / %s)")
+    if lead:
+        decayed += " * (s.public_doc->>'lead_appeal')::double precision"
     sql = (f"{_select_rows()} {_CURRENT_FROM}{where} "
            f"ORDER BY {_PINNED} DESC, {decayed} DESC NULLS LAST, {_SORT_TS} DESC, s.id DESC LIMIT %s")
     params += [half_life, limit]
@@ -445,11 +460,13 @@ def _top_pick() -> schemas.StoryCard | None:
     Ladder: a development-column story of the last 48 hours, then a development-topic story from
     another column (no society topics), then the same two over 7 days, and only when nothing
     qualifies the pre-D-034 rule (best decayed story of 48 hours), so a quiet day still has a lead.
+    The four development rungs also need lead appeal and length (D-036) and rank by decayed score ×
+    lead_appeal, so a rigorous specialist note or a feed teaser no longer leads on depth alone.
     """
     ladder = ((48, "section"), (48, "topic"), (24 * 7, "section"), (24 * 7, "topic"), (48, None))
     for hours, tier in ladder:
         rows = _ranked_docs(section=None, hours=hours, exclude_id=None, limit=1,
-                            require_summary=True, top_pick_tier=tier)
+                            require_summary=True, top_pick_tier=tier, lead=tier is not None)
         if rows:
             return schemas.StoryCard.model_validate(rows[0]["doc"])
     return None

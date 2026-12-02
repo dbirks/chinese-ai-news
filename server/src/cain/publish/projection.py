@@ -35,7 +35,7 @@ __all__ = ["STORY_CARD_KEYS", "assert_no_forbidden", "build_public_doc", "story_
 STORY_CARD_KEYS: tuple[str, ...] = (
     "id", "title_en", "title_zh", "source", "author", "forms", "section", "topics",
     "published_at", "discovered_at", "is_archival", "teaser", "mode", "original_url",
-    "why_selected", "score", "dither_seed", "pull_quote", "author_role",
+    "why_selected", "score", "dither_seed", "pull_quote", "author_role", "lead_appeal", "body_chars",
 )
 
 MAX_TEASER = 3
@@ -528,6 +528,24 @@ def _classification_fields(c: psycopg.Connection, classification_id: str | None)
     return fields
 
 
+def _lead_fields(c: psycopg.Connection, score_id: str | None, revision_id: str | None,
+                 ) -> tuple[float | None, int | None]:
+    """D-036 front-page lead inputs: screen v3's ``lead_appeal`` and the length of the source text."""
+    appeal: float | None = None
+    if score_id is not None:
+        row = c.execute("SELECT dimensions->'lead_appeal' AS a FROM article_scores WHERE id = %s",
+                        (score_id,)).fetchone()
+        value = (row or {}).get("a")
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            appeal = float(value)
+    chars: int | None = None
+    if revision_id is not None:
+        row = c.execute("SELECT coalesce(sum(char_length(text)), 0) AS n FROM source_segments "
+                        "WHERE revision_id = %s", (revision_id,)).fetchone()
+        chars = int(row["n"]) if row else None
+    return appeal, chars
+
+
 def _score_fields(c: psycopg.Connection, score_id: str | None) -> tuple[float | None, str | None]:
     if score_id is None:
         return None, None
@@ -804,6 +822,7 @@ def build_public_doc(
     # opinion piece is filed under its source's own section instead, so the shelf keeps its meaning.
     section = _section_for_source(fields["section"], ctx, editorial=fields["section_is_override"])
     score, why_selected = _score_fields(c, decision.score_id)
+    lead_appeal, body_chars = _lead_fields(c, decision.score_id, decision.revision_id)
     screen_title = None
     if decision.classification_id:
         row = c.execute("SELECT evidence->>'title_en' AS t FROM classifications WHERE id = %s",
@@ -830,6 +849,8 @@ def build_public_doc(
         "original_url": ctx["canonical_url"],
         "why_selected": why_selected,
         "score": score,
+        "lead_appeal": lead_appeal,
+        "body_chars": body_chars,
         "dither_seed": dither_seed(article_id),
         "tldr": tldr,
         "reading": {"mode": mode, "reason": reason, "segments": segments},
@@ -859,7 +880,7 @@ def build_public_doc(
 _DOC_ORDER: tuple[str, ...] = (
     "id", "title_en", "title_zh", "source", "author", "forms", "section", "topics", "published_at",
     "discovered_at", "is_archival", "teaser", "mode", "original_url", "why_selected", "score",
-    "dither_seed", "tldr", "reading", "annotations", "entities", "provenance", "corrections",
+    "lead_appeal", "body_chars", "dither_seed", "tldr", "reading", "annotations", "entities", "provenance", "corrections",
     "related", "pull_quote", "author_role", "title_gloss", "author_profile",
 )
 

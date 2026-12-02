@@ -41,6 +41,9 @@ class StoryCard(BaseModel):
     original_url: str = ""
     why_selected: str | None = None
     score: float | None = None
+    # D-036 front-page lead inputs: screen v3's fit for a non-specialist reader, and the source length
+    lead_appeal: float | None = None
+    body_chars: int | None = None
     dither_seed: int = 0
     # D-033 Voices cards: one sentence copied verbatim from the English translation (validated as a substring),
     # and the author's role as the article states it. Both null until the voice_quote stage has run.
