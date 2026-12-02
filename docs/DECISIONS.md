@@ -228,6 +228,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   the CSP (`font-src 'self'`) blocked them, so those characters fell back to another face. e2e `csp.spec.ts` guards it.
 - Summary reviews back on qwen3-8-27b: at four slots inkling-2-mini answered 6 of 83 calls in 30 minutes (47
   rate-limited, 30 invalid) while the 27B sat idle after the translation reviews.
+- Owner (2026-12-02): off inkling-2-mini for now; flash-next 12 and qwen3-8-27b 8 concurrent calls (doubled), worker
+  threads 24, DB pool 30. The 27B reviews both summaries and translations.
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.
 - Black page bands render full-bleed (`design/prototype-d036/README.md` §1.1, handoff `d036-shell`): `PageBand .band`
   uses `margin-inline: calc(50% - 50vw)` to break out of the centred `--maxw` shell and span the window like the
@@ -268,3 +270,14 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   columns; Article header + In-short + reading column + rail with Reading block/author/words + related; Voices
   voice-card grid; Top/Search/Latest story-list `FeedSkeleton`, keeping `SourcesPage` untouched via optional
   `FeedState.skeleton`).
+- Source-page cruft at both ends of an article (worker `d036-edges`, extends the tail rule above): a sweep of the 420
+  live articles found more page chrome than the 熱門新聞 tail, so `cain.extract.boilerplate` now also drops *leading*
+  segments — byline/credit lines (`编辑 | …`, `作者｜…`), a QbitAI `发自 凹非寺` dateline, a WeChat 公众号 attribution or
+  `本文来自微信公众号` repost line, a subscribe/電子報 promo or site note (`solidot…常见问题`, `Matrix 首页推荐`, the
+  少数派 disclaimer, a bare `消息`/`日期` label) and the headline repeated as the first paragraph (the caller passes the
+  article's own title: `articles.original_title` at projection, the feed headline as `extract_article(feed_title=…)`).
+  Head rules see only the first four segments and stop at the first real one; the tail keeps the same last-third rule,
+  now with 延伸閱讀：/【推薦閱讀】/相關閱讀/推薦文章 as cut points and a trailing-junk loop that also drops editor
+  credits, `（完）`/`-完-`/`© …`/`[/faq]` end marks, `◆ ` and `…2026-11-28` related-link lines and short promo lines.
+  Nothing in the middle is ever touched (a byline-looking sentence or a 参考资料 / 写在最后 heading stays), the trimmer
+  never empties a body, and the extraction-side entry point is renamed `trim_body_segments` for the wider rule.

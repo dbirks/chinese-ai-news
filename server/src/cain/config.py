@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CAIN_", env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://cain:cain@127.0.0.1:55433/cain"
-    db_pool_size: int = 20  # D-035: 16 worker threads + dispatcher
+    db_pool_size: int = 30  # 24 worker threads + dispatcher (owner 2026-12-02)
     # LLM Collective (OpenAI-compatible). Key is a secret: never log it.
     llm_base_url: str = "https://llm-collective.e-gineering.com/v1"
     llm_api_key: str = ""
