@@ -224,6 +224,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
 - A revision's title is the feed/list item's headline, the page <title> only as a fallback: OSCHINA's <title> is the
   site name on every story, and 64 live headlines had been translated from page titles ("OSCHINA - Open Source × AI
   · Developer Ecosystem Community").
+- Fonts are never inlined as data: URIs (vite `assetsInlineLimit`): the smallest KingHwa unicode-range files were, and
+  the CSP (`font-src 'self'`) blocked them, so those characters fell back to another face. e2e `csp.spec.ts` guards it.
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.
 - Black page bands render full-bleed (`design/prototype-d036/README.md` §1.1, handoff `d036-shell`): `PageBand .band`
   uses `margin-inline: calc(50% - 50vw)` to break out of the centred `--maxw` shell and span the window like the
@@ -236,3 +238,31 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   heading in the first two-thirds is content), then drops trailing empty/date-only segments. It is applied at extraction
   (`cain.extract.extract`) before segments are stored and at public projection (`cain.publish.projection`) by the
   segments' Chinese text, so an already-published story loses the tail on its next re-projection without re-translation.
+- Glossary List view (handoff §6, `d036-glossary-sources`): the word of the day moved out of the table and above the
+  column headings — one black strip (hanzi left, the red "Word of the day" pill over pinyin and the long meaning in the
+  middle, an "Entry →" affordance right, 20px above the header, 14px on phones). The strip's accessible name is the
+  term (`aria-label="人工智能 — glossary entry"`), because "Word of the day … Entry" would name nothing on its own.
+- Sources page (handoff §7): the sampling "Note" box and the methodology block at the bottom are replaced by the four
+  method blocks in a 2×2 grid between the band and the directory (`docs/METHODOLOGY.md`, served as `methodology_md`,
+  rewritten so it has exactly those four `##` sections and nothing else; the page falls back to the same four in the
+  same order if an API ever serves something else), a mono "Monitored sources" label over the table, and one muted
+  KingHwa OldSong credit line with its licence link under it. The Notices section is gone: its machine-generation
+  disclaimer is the "Summaries and translations" block, and "the article says so" about same-model review was removed
+  with it (D-035 ended that label).
+- Trends page (handoff §5.2, worker `d036-trends`): the list column is a 400px column over a 2px ink rule with 14px
+  rows, sans 600 15.5px titles, 7px source dots and a 12.5px mono meta line, and the selected row is now the black
+  block (`--bar` / `--on-bar`, dots `--accent-on-dark` over `--bar-line`, meta `--on-bar-muted`) instead of a paper
+  shade. The detail opens with one red sans kicker — "{Label} · first seen {age} ago" — which replaces the boxed label
+  chip and the separate evidence line (event clusters still say kind and confirmation, in mono after the kicker), then
+  the 34px serif title, 8px dots over "N independent sources", the 17px/1.6 synthesis, the coverage timeline (the
+  drawing has none, so it stays between the synthesis and the articles) and the "Articles in this trend" list over a
+  2px rule. Phones keep the in-place expansion, now as one black panel (`--bar`) under the open row.
+- Page-shaped loading skeletons, part 1 (handoff §4, worker `d036-skel-core`): shared `SkeletonBar` (bar height
+  `0.7 × font-size` centred in its line box, 2px radius, paper/dark gradient stops from §4.3, `background-attachment:
+  fixed` 1.6s linear sweep, reduced-motion disabled) and `useDelayedFlag(active, 150)` live in
+  `web/src/components/skeleton/` so fast loads under 150ms never flash a skeleton. Black bands render at once (`ArticlePage`
+  full-bleed `.bandSkeleton` with dark bars; `PageBand` on Top/Voices/Latest already mounts immediately) while paper
+  body skeletons appear after 150ms in the page's real layout (Home top pick + side column + four title-only section
+  columns; Article header + In-short + reading column + rail with Reading block/author/words + related; Voices
+  voice-card grid; Top/Search/Latest story-list `FeedSkeleton`, keeping `SourcesPage` untouched via optional
+  `FeedState.skeleton`).
