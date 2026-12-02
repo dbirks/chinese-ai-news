@@ -17,15 +17,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.staticfiles import StaticFiles
 
-from cain.api import public
+from cain import log
+from cain.api import public, syndication
+from cain.config import session_secret_weak, settings
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]  # <repo>/web/dist lives here
+
+logger = log.get("api.app")
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
        "font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
        "base-uri 'none'")
 
 _NO_STORE_PREFIXES = ("/api/health", "/api/search")
+# Admin data is per-operator and changes with every action: never cacheable, never shared.
+ADMIN_PREFIX = "/api/admin"
 
 _STATUS_CODES = {
     400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
@@ -47,7 +53,18 @@ def _web_dist() -> pathlib.Path | None:
     return path if path.is_dir() else None
 
 
+def _warn_if_session_secret_weak() -> None:
+    """Startup check (SEC): a weak/absent salt means rate-limit pseudonyms rotate on restart.
+
+    Warns, never crashes — the API still works, the random per-process salt is safe, only the
+    sliding windows forget failed logins across a restart.
+    """
+    if settings().admin_token and session_secret_weak():
+        logger.warning("CAIN_SESSION_SECRET is unset or short; using a random per-process salt")
+
+
 def create_app() -> FastAPI:
+    _warn_if_session_secret_weak()
     app = FastAPI(
         title="Chinese AI News API",
         version="0.1.0",
@@ -56,6 +73,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.include_router(public.router)
+    app.include_router(syndication.router)  # /feed.xml, /rss.xml, /feeds/<section>.xml (docs/FEEDS.md)
 
     # Admin router is written by a parallel task; attach it when present.
     try:
@@ -77,7 +95,10 @@ def create_app() -> FastAPI:
         if request.url.path.startswith("/assets/") and response.status_code == 200:
             # Vite asset names carry a content hash, so they never change under the same URL (NFR-03).
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        if (request.url.path.startswith("/api/") or request.url.path == "/api") \
+        if request.url.path == ADMIN_PREFIX or request.url.path.startswith(f"{ADMIN_PREFIX}/"):
+            # Every method, and even error responses: admin must never land in a shared cache.
+            response.headers["Cache-Control"] = "private, no-store"
+        elif (request.url.path.startswith("/api/") or request.url.path == "/api") \
                 and request.method == "GET":
             if request.url.path.startswith(_NO_STORE_PREFIXES):
                 response.headers["Cache-Control"] = "no-store"
