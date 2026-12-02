@@ -370,3 +370,14 @@ def test_head_chrome_after_a_real_opening_paragraph_is_still_dropped():
              "第一段示例正文（合成示例）。", "第二段示例正文（合成示例）。", "第三段示例正文（合成示例）。"]
     out = [s.text for s in trim_body_segments([SimpleNamespace(kind="p", text=t) for t in texts])]
     assert out == [texts[0], texts[3], texts[4], texts[5]]
+
+
+def test_a_wechat_account_line_without_a_colon_is_head_chrome():
+    """D-036 re-scan: "量子位 | 公众号QbitAI" opened 14 QbitAI articles."""
+    from cain.extract.boilerplate import is_head_boilerplate
+
+    assert is_head_boilerplate("示例媒体 | 公众号ShiliMedia", kind="p", first_segment=False, title=None)
+    assert is_head_boilerplate("示例媒体 | 公众号 ShiliMedia", kind="p", first_segment=False, title=None)
+    # a sentence that merely mentions an account is content
+    assert not is_head_boilerplate("我们在公众号里讨论过示例模型的训练方法，今天展开讲讲。", kind="p",
+                                   first_segment=False, title=None)

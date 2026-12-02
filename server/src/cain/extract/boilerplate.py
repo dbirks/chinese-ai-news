@@ -75,7 +75,8 @@ _BYLINE = re.compile(rf"^(?:{_BYLINE_LABEL})[ \t\u3000]*[|｜:：]")
 #: QbitAI's dateline: "henry发自 凹非寺" — always a short segment ending in the venue name.
 _QBIT_DATELINE = re.compile(r"(?:发自|發自)[ \t\u3000]*凹非寺[ \t\u3000]*[。.！!]?$")
 #: A reposted WeChat account line: "示例科技（公众号：shili）", "本文来自微信公众号…", "示例号（shili）原创".
-_WECHAT_ACCOUNT = re.compile(r"(?:公众号|公眾號)[ \t\u3000]*[：:]")
+# also "量子位 | 公众号QbitAI": the account id straight after the word, no colon (D-036 re-scan, 14 QbitAI articles)
+_WECHAT_ACCOUNT = re.compile(r"(?:公众号|公眾號)[ \t\u3000]*(?:[：:]|[A-Za-z][A-Za-z0-9_]{2,}\s*$)")
 _WECHAT_REPOST = re.compile(r"^本文来自(?:微信)?(?:公众号|公眾號)")
 _WECHAT_ORIGINAL = re.compile(r"^\S+[（(][\w.\-·]+[)）](?:原创|原創)$")
 #: Subscribe promos carry both the verb and the product: "精選文章直送，點擊立刻訂閱 INSIDE 電子報！".
