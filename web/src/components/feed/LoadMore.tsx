@@ -1,3 +1,4 @@
+import { SkeletonBar, useDelayedFlag } from '../skeleton'
 import styles from './feed.module.css'
 
 /** Cursor-pagination footer: "Load more" while a next page exists, a quiet end note once there isn't. */
@@ -29,17 +30,30 @@ export function LoadMore({
   )
 }
 
-/** Skeleton rows while a page is loading (paper bars, no spinner). */
-export function FeedSkeleton({ rows = 5 }: { rows?: number }) {
+/** Skeleton rows matching StoryList while a feed page is loading. */
+export function FeedSkeleton({ rows = 5, flush = false }: { rows?: number; flush?: boolean }) {
   return (
-    <div className={styles.skeleton} data-testid="feed-loading" aria-busy="true">
+    <div
+      className={`${styles.skeleton} ${flush ? styles.skeletonFlush : ''}`}
+      data-testid="feed-loading"
+      aria-busy="true"
+    >
       <span className="visually-hidden">Loading stories…</span>
       {Array.from({ length: rows }, (_, i) => (
-        <div className={styles.skeletonRow} key={i}>
-          <div className={styles.skeletonTime} />
-          <div className={styles.skeletonBody}>
-            <div className={styles.bar} style={{ width: i % 2 ? '72%' : '88%' }} />
-            <div className={styles.bar} style={{ width: i % 2 ? '40%' : '55%' }} />
+        <div className={styles.row} key={i}>
+          <div className={styles.skeletonTimeCol}>
+            <SkeletonBar width={40} fontSize={12} lineHeight={1.4} />
+          </div>
+          <div className={styles.body}>
+            <div className={styles.skeletonLines}>
+              <SkeletonBar width={i % 2 ? '78%' : '90%'} fontSize={18} lineHeight={1.25} />
+              <SkeletonBar width={i % 2 ? '46%' : '58%'} fontSize={18} lineHeight={1.25} />
+            </div>
+            <div className={styles.skeletonLines}>
+              <SkeletonBar width="96%" fontSize={14} lineHeight={1.45} />
+              <SkeletonBar width={i % 2 ? '68%' : '54%'} fontSize={14} lineHeight={1.45} />
+            </div>
+            <SkeletonBar width={i % 2 ? '48%' : '42%'} fontSize={11.5} lineHeight={1.4} />
           </div>
         </div>
       ))}
@@ -69,21 +83,25 @@ export function FeedError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Honest-state shell shared by the feed pages: skeleton while the first page
- * is in flight, error + Retry once it fails, children once data is ready.
+ * Honest-state shell shared by the feed pages: skeleton after 150ms while the first page
+ * is in flight (nothing before 150ms so fast loads don't flash), error + Retry once it fails,
+ * children once data is ready.
  */
 export function FeedState({
   loading,
   error,
   onRetry,
+  skeleton,
   children,
 }: {
   loading: boolean
   error: boolean
   onRetry: () => void
+  skeleton?: React.ReactNode
   children: React.ReactNode
 }) {
-  if (loading) return <FeedSkeleton />
+  const showSkeleton = useDelayedFlag(loading, 150)
+  if (loading) return showSkeleton ? <>{skeleton ?? <FeedSkeleton />}</> : null
   if (error) return <FeedError onRetry={onRetry} />
   return <>{children}</>
 }

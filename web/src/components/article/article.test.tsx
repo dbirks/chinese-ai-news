@@ -7,7 +7,7 @@
 // over the whole Chinese layer (the lazy pinyin-pro chunk is answered by a local mock).
 // No network: the article endpoint is mocked, the data is src/api/fixtures/article.json.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { ArticleView } from '../../api/types'
@@ -66,14 +66,34 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
 
 describe('header band', () => {
+  it('renders the black band skeleton at once and delays the body skeleton by 150ms', () => {
+    vi.useFakeTimers()
+    api.getArticle.mockImplementation(() => new Promise(() => {}))
+    renderRoute()
+    expect(screen.getByTestId('article-band-skeleton')).toBeTruthy()
+    expect(screen.queryByTestId('article-loading')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(149)
+    })
+    expect(screen.queryByTestId('article-loading')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByTestId('article-loading')).toBeTruthy()
+  })
+
   it('shows the kicker, the headline and author · source · published time', async () => {
     renderArticle()
-    expect(screen.getByTestId('article-loading')).toBeTruthy()
+    expect(screen.getByTestId('article-band-skeleton')).toBeTruthy()
+    expect(screen.queryByTestId('article-loading')).toBeNull()
 
     const header = await screen.findByTestId('article-header')
     const title = screen.getByTestId('article-title')

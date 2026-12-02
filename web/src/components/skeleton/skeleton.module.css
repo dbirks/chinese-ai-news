@@ -1,0 +1,59 @@
+/* Loading skeleton bar primitives (D-036 §4.2–4.4): 0.7 × font-size centred in the line box,
+   2px radius, viewport-fixed shimmer sweep. The four gradient stops are defined locally because
+   tokens.css does not carry them yet. */
+
+.line {
+  --_fs: var(--sk-fs, var(--sk-fs-prop, 15px));
+  --_lh: var(--sk-lh, var(--sk-lh-prop, 1.35));
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 100%;
+  height: var(--sk-box-h, var(--sk-box-h-prop, calc(var(--_fs) * var(--_lh))));
+}
+
+.bar {
+  --sk-paper-base: #e9e2d6;  /* D-036 §4.3 paper skeleton base (no token in tokens.css) */
+  --sk-paper-shine: #f5f0e7; /* D-036 §4.3 paper skeleton highlight (no token in tokens.css) */
+  --sk-dark-base: #2e2925;   /* D-036 §4.3 dark-band skeleton base (no token in tokens.css) */
+  --sk-dark-shine: #3e3732;  /* D-036 §4.3 dark-band skeleton highlight (no token in tokens.css) */
+
+  width: 100%;
+  height: max(5px, calc(var(--_fs) * 0.7));
+  border-radius: 2px;
+  background-color: var(--sk-paper-base);
+  background-image: linear-gradient(
+    90deg,
+    var(--sk-paper-base) 30%,
+    var(--sk-paper-shine) 50%,
+    var(--sk-paper-base) 70%
+  );
+  background-size: 200% 100%;
+  background-attachment: fixed;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.onDark .bar {
+  background-color: var(--sk-dark-base);
+  background-image: linear-gradient(
+    90deg,
+    var(--sk-dark-base) 30%,
+    var(--sk-dark-shine) 50%,
+    var(--sk-dark-base) 70%
+  );
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router'
 import type { StoryCard } from '../api/types'
 import { feedParams, filterQuery, formLabel, getRanked, hasActiveFilters, useFeed } from '../api/feeds'
 import { StoryList } from '../components/feed/StoryList'
-import { FeedState, LoadMore } from '../components/feed/LoadMore'
+import { FeedSkeleton, FeedState, LoadMore } from '../components/feed/LoadMore'
 import { PageBand } from '../components/PageBand'
 import { storyAge } from '../lib/time'
 import styles from './TopPage.module.css'
@@ -73,7 +73,7 @@ export function TopPage() {
     <div className={styles.page} data-testid="top-page">
       <PageBand title="Top stories" sub="The week’s most worthwhile reading." />
       <div className={styles.body}>
-        <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry}>
+        <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry} skeleton={<FeedSkeleton flush />}>
           {feed.items.length === 0 ? (
             <p className={styles.empty} data-testid="feed-empty">
               {hasActiveFilters(searchParams)

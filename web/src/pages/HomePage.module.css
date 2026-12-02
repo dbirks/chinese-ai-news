@@ -77,26 +77,31 @@
   cursor: pointer;
 }
 
-/* --- skeleton (paper bars, no spinner) --- */
+/* --- skeleton (page-shaped bars, no spinner) --- */
 .loading {
-  padding: 26px var(--gutter) 44px;
   display: flex;
   flex-direction: column;
-  gap: var(--s6);
 }
 
-.loadTop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 44px;
-}
-
-.leadCol,
-.loadCol {
+.skLines {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   min-width: 0;
+  width: 100%;
+}
+
+.skLead {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.skLeadTitleWrap {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  width: 100%;
 }
 
 .points {
@@ -105,47 +110,108 @@
   gap: 10px;
   margin-top: 8px;
   padding-top: 16px;
+  max-width: 680px;
   border-top: 1px solid var(--rule);
   min-width: 0;
 }
 
-.sideCol {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
+.skBullet {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
 }
 
-/* The dark word-of-the-day box, hinted at with slightly lighter bars. */
-.wordBox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.skLeadMore {
+  padding-top: 6px;
+}
+
+.skWordCompact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
   padding: 14px 18px;
   background: var(--bar);
 }
 
-.wordBox .bar {
-  background: var(--bar-2);
+.skWordRight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.skWordTall {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 20px 20px;
+  margin-top: 6px;
+  background: var(--bar);
+}
+
+.skWordFoot {
+  padding-top: 8px;
+  border-top: 1px solid var(--bar-rule-2);
 }
 
 .railCol {
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
   min-width: 0;
 }
 
-.railHead {
-  height: 16px;
-  width: 45%;
+.skRailHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
 }
 
 .railRow {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-bottom: var(--s2);
+  gap: 4px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.skRailMore {
+  padding-top: 12px;
+}
+
+.skSecCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.skBand {
+  height: 30px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  background-color: var(--paper);
+  background-image: repeating-conic-gradient(var(--rule) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+}
+
+.skBandLabel {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.skStoryItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -195,9 +261,8 @@
     row-gap: var(--s5);
   }
 
-  .loadRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s5) var(--gap-col);
+  .skLeadTitle {
+    --sk-fs: 42px;
   }
 }
 
@@ -230,26 +295,50 @@
     padding: var(--s4) var(--gutter) var(--s6);
   }
 
-  .loading {
-    padding: var(--s4) var(--gutter) var(--s6);
-    gap: var(--s5);
+  .skLeadKicker {
+    --sk-fs: 11px;
   }
 
-  .loadTop {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s4);
+  .skLeadTitle {
+    --sk-fs: 30px;
   }
 
-  .sideCol {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s4);
+  .points {
+    gap: 9px;
+    padding-top: 12px;
   }
 
-  .loadRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s5);
+  .skBullet {
+    gap: 6px;
+  }
+
+  .skBulletLine {
+    --sk-fs: 15px;
+  }
+
+  .skBand {
+    height: 28px;
+  }
+
+  .skSecLabelBar {
+    --sk-fs: 14.5px;
+  }
+
+  .skSecCol + .skSecCol {
+    margin-top: 20px;
+  }
+
+  .skStoryItem {
+    gap: 5px;
+    padding-bottom: 11px;
+  }
+
+  .skStoryTitle {
+    --sk-fs: 17.5px;
+  }
+
+  .skStoryMeta {
+    --sk-fs: 12px;
   }
 
   .retry {

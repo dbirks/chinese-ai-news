@@ -297,32 +297,22 @@
 }
 
 .skeleton {
-  padding: var(--s4) var(--gutter) var(--s6);
+  padding: 0 var(--gutter) var(--s6);
 }
 
-.skeletonRow {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--s3);
-  padding: var(--s4) 0;
-  border-bottom: 1px solid var(--rule);
+.skeletonFlush {
+  padding: 0 0 var(--s6);
 }
 
-.skeletonTime {
-  height: 12px;
-  width: 40px;
-  background: var(--paper-2);
+.skeletonTimeCol {
+  padding-top: 3px;
 }
 
-.skeletonBody {
+.skeletonLines {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.bar {
-  height: 13px;
-  background: var(--paper-2);
+  min-width: 0;
+  width: 100%;
 }
 
 /* --- phone: scrolling chip row, roomier rows --- */

@@ -17,6 +17,7 @@ import { HowThisWasMade } from '../components/article/HowThisWasMade'
 import { AuthorBox, WordsInArticle } from '../components/article/Rail'
 import { QuoteHighlight } from '../components/article/QuoteHighlight'
 import { ReadingView } from '../components/article/ReadingView'
+import { SkeletonBar, useDelayedFlag } from '../components/skeleton'
 import styles from './ArticlePage.module.css'
 
 type Failure =
@@ -46,23 +47,134 @@ function classify(err: unknown): Failure {
   return { status: 'error' }
 }
 
-function LoadingArticle() {
+const CLAIM_LINE_WIDTHS = [
+  ['95%', '72%'],
+  ['90%', '62%'],
+  ['88%', '54%'],
+]
+
+const BODY_PARAGRAPHS = [
+  ['98%', '95%', '92%', '64%'],
+  ['96%', '98%', '70%'],
+  ['95%', '97%', '94%', '52%'],
+  ['97%', '91%', '60%'],
+]
+
+function LoadingArticle({ showBody }: { showBody: boolean }) {
   return (
-    <div className={styles.loading} data-testid="article-loading" aria-busy="true">
+    <div className={styles.loading} aria-busy="true">
       <span className="visually-hidden">Loading the article…</span>
-      <div className={styles.bandSkeleton}>
-        <div className={styles.bar} style={{ width: '22%' }} />
-        <div className={`${styles.bar} ${styles.barTitle}`} />
-        <div className={`${styles.bar} ${styles.barTitle}`} style={{ width: '70%' }} />
-        <div className={styles.bar} style={{ width: '34%' }} />
+      <div className={styles.bandSkeleton} data-testid="article-band-skeleton">
+        <div className={styles.bandInnerSkeleton}>
+          <div className={styles.headMainSkeleton}>
+            <SkeletonBar onDark width={190} fontSize={12} lineHeight={1.3} className={styles.skKicker} />
+            <div className={styles.skLines}>
+              <SkeletonBar onDark width="92%" fontSize={46} lineHeight={1.06} className={styles.skTitle} />
+              <SkeletonBar onDark width="64%" fontSize={46} lineHeight={1.06} className={styles.skTitle} />
+            </div>
+            <SkeletonBar onDark width="58%" fontSize={24} lineHeight={1.5} className={styles.skGloss} />
+            <SkeletonBar onDark width="36%" fontSize={13} lineHeight={1.5} className={styles.skMeta} />
+          </div>
+
+          <div className={styles.inShortSkeleton}>
+            <div className={styles.inShortLeftSkeleton}>
+              <SkeletonBar onDark width={68} fontSize={11} lineHeight={1.3} />
+              <div className={styles.skLines}>
+                <SkeletonBar onDark width="94%" fontSize={19} lineHeight={1.45} className={styles.skThesis} />
+                <SkeletonBar onDark width="72%" fontSize={19} lineHeight={1.45} className={styles.skThesis} />
+              </div>
+              <SkeletonBar onDark width={82} fontSize={12.5} lineHeight={1.5} className={styles.skFacts} />
+            </div>
+
+            <div className={styles.claimsSkeleton}>
+              {CLAIM_LINE_WIDTHS.map((lines, i) => (
+                <div className={styles.claimSkeleton} key={i}>
+                  <span aria-hidden="true" />
+                  <div className={styles.skLines}>
+                    {lines.map((w, j) => (
+                      <SkeletonBar onDark key={j} width={w} fontSize={15.5} lineHeight={1.5} className={styles.skClaim} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
-      <div className={styles.bodySkeleton}>
-        <div className={styles.bar} style={{ width: '92%' }} />
-        <div className={styles.bar} style={{ width: '88%' }} />
-        <div className={styles.bar} style={{ width: '64%' }} />
-        <div className={styles.bar} style={{ width: '90%' }} />
-        <div className={styles.bar} style={{ width: '58%' }} />
-      </div>
+
+      {showBody ? (
+        <div className={styles.grid} data-testid="article-loading">
+          <div className={styles.mainCol}>
+            <div className={styles.skPanel}>
+              {BODY_PARAGRAPHS.map((lines, i) => (
+                <div className={styles.skLines} key={i}>
+                  {lines.map((w, j) => (
+                    <SkeletonBar key={j} width={w} fontSize={19} lineHeight={1.68} className={styles.skBodyLine} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <aside className={styles.rail}>
+            <div className={styles.readingControls}>
+              <div className={styles.skReadingBlock}>
+                <div className={styles.skReadingHead}>
+                  <SkeletonBar width={62} fontSize={11} lineHeight={1.3} />
+                </div>
+                <div className={styles.skSwitchRow}>
+                  <SkeletonBar width={118} fontSize={14.5} lineHeight={1.4} />
+                </div>
+                <div className={styles.skSwitchRow}>
+                  <SkeletonBar width={48} fontSize={14.5} lineHeight={1.4} />
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.railContent}>
+              <div className={styles.skAuthorBox}>
+                <SkeletonBar onDark width={120} fontSize={11} lineHeight={1.3} />
+                <SkeletonBar onDark width="58%" fontSize={17} lineHeight={1.3} />
+                <div className={styles.skLines}>
+                  <SkeletonBar onDark width="94%" fontSize={14} lineHeight={1.5} />
+                  <SkeletonBar onDark width="76%" fontSize={14} lineHeight={1.5} />
+                </div>
+                <SkeletonBar onDark width={68} fontSize={15.5} lineHeight={1.4} />
+              </div>
+
+              <div className={styles.skWords}>
+                <SkeletonBar width={136} fontSize={11.5} lineHeight={1.3} />
+                {[0, 1, 2].map((row) => (
+                  <div className={styles.skWordRow} key={row}>
+                    <SkeletonBar width={42} fontSize={20} lineHeight={1.2} />
+                    <SkeletonBar width={row === 1 ? '68%' : '82%'} fontSize={13.5} lineHeight={1.4} />
+                  </div>
+                ))}
+              </div>
+
+              <div className={styles.skMade}>
+                <SkeletonBar width={122} fontSize={11.5} lineHeight={1.3} />
+                <div className={styles.skLines}>
+                  <SkeletonBar width="92%" fontSize={13.5} lineHeight={1.5} />
+                  <SkeletonBar width="64%" fontSize={13.5} lineHeight={1.5} />
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div className={styles.moreCol}>
+            <div className={styles.skRelated}>
+              <SkeletonBar width={148} fontSize={11.5} lineHeight={1.3} />
+              {[0, 1].map((row) => (
+                <div className={styles.skRelatedRow} key={row}>
+                  <SkeletonBar width={row === 0 ? '84%' : '72%'} fontSize={22} lineHeight={1.3} className={styles.skRelatedTitle} />
+                  <SkeletonBar width="40%" fontSize={12.5} lineHeight={1.4} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -92,8 +204,9 @@ export function ArticlePage() {
 
   // loading is derived (it also covers an in-flight retry), so no setState inside the effect.
   const settled = result !== null && result.attempt === attempt ? result : null
+  const showBody = useDelayedFlag(settled === null, 150)
 
-  if (!settled) return <LoadingArticle />
+  if (!settled) return <LoadingArticle showBody={showBody} />
 
   if (settled.status === 'gone') {
     return (

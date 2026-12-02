@@ -55,9 +55,36 @@ afterEach(() => {
 })
 
 describe('home page', () => {
+  it('hides the skeleton for the first 150ms and shows home-loading after 150ms', () => {
+    vi.useFakeTimers()
+    api.getHome.mockImplementation(() => new Promise(() => {}))
+    api.getJSON.mockImplementation(() => new Promise(() => {}))
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Layout />}>
+            <Route index element={<HomePage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('home-loading')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(149)
+    })
+    expect(screen.queryByTestId('home-loading')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    const loading = screen.getByTestId('home-loading')
+    expect(loading).toBeTruthy()
+    expect(loading.querySelectorAll('[class*="skSecCol"]')).toHaveLength(4)
+  })
+
   it('shows the top pick headline and its section', async () => {
     renderHome(fixture)
-    expect(screen.getByTestId('home-loading')).toBeTruthy()
     const pick = await screen.findByTestId('top-pick')
     expect(pick.textContent).toContain(fixture.top_pick!.title_en)
     expect(pick.textContent).toContain('Models & Research')

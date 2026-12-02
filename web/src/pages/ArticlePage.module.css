@@ -62,59 +62,136 @@
   border-left: 2px solid var(--accent);
 }
 
-/* ── loading skeleton (the band, then paper bars) ────────────────────────── */
+/* ── loading skeleton (full-bleed black band at once, then grid body) ───── */
 .loading {
-  display: flex;
-  flex-direction: column;
+  display: block;
   width: 100%;
 }
 
 .bandSkeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
   background: var(--bar);
-  padding: 32px 40px;
-  max-width: var(--maxw);
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
+  color: var(--on-bar);
+  margin-inline: calc(50% - 50vw);
 }
 
-.bodySkeleton {
+.bandInnerSkeleton {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 36px 40px 0;
+}
+
+.headMainSkeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
-  max-width: var(--maxw);
-  margin: 0 auto;
+  gap: 14px;
+  max-width: 1000px;
+  min-width: 0;
+}
+
+.inShortSkeleton {
+  margin-top: 28px;
+  border-top: 1px solid var(--bar-rule-2);
+  padding: 24px 0 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 56px;
+}
+
+.inShortLeftSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.claimsSkeleton {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 40px;
+  align-content: start;
+}
+
+.claimSkeleton {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.skLines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   width: 100%;
-  box-sizing: border-box;
-  padding: 44px 40px 64px;
 }
 
-.bar {
-  height: 12px;
-  border-radius: 2px;
-  background: var(--paper-2);
-  animation: pulse 1.6s ease-in-out infinite;
+.skPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
 }
 
-.bandSkeleton .bar {
-  background: var(--bar-2);
+.skReadingBlock {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.barTitle {
-  height: 26px;
+.skReadingHead {
+  padding-bottom: 4px;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
+.skSwitchRow {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.skAuthorBox {
+  background: var(--bar);
+  color: var(--on-bar);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.skWords {
+  display: flex;
+  flex-direction: column;
+}
+
+.skWordRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.skMade {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skRelated {
+  border-top: 2px solid var(--rule-strong);
+  padding-top: var(--s3);
+  margin-top: var(--s6);
+  display: flex;
+  flex-direction: column;
+}
+
+.skRelatedRow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 /* ── 404 / 410 / network states ─────────────────────────────────────────── */
@@ -198,6 +275,29 @@
     gap: var(--s5);
     max-width: 680px;
   }
+
+  .bandInnerSkeleton {
+    padding: 26px var(--gutter) 0;
+  }
+
+  .skTitle {
+    --sk-fs: 38px;
+  }
+
+  .skGloss {
+    --sk-fs: 21px;
+  }
+
+  .inShortSkeleton {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 899px) {
+  .claimsSkeleton {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 699px) {
@@ -206,17 +306,99 @@
     row-gap: var(--s5);
   }
 
-  .bandSkeleton {
-    padding: 22px 16px;
+  .bandInnerSkeleton {
+    padding: 22px 16px 0;
   }
 
-  .bodySkeleton {
-    padding: 24px 16px 28px;
-    gap: var(--s2);
+  .headMainSkeleton {
+    gap: 10px;
   }
 
-  .barTitle {
-    height: 20px;
+  .skKicker {
+    --sk-fs: 11px;
+  }
+
+  .skTitle {
+    --sk-fs: 30px;
+    --sk-lh: 1.08;
+  }
+
+  .skGloss {
+    --sk-fs: 20px;
+    --sk-lh: 1.6;
+  }
+
+  .skMeta {
+    --sk-fs: 12px;
+  }
+
+  .inShortSkeleton {
+    margin-top: 14px;
+    padding: 14px 0 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .inShortLeftSkeleton {
+    display: contents;
+  }
+
+  .skThesis {
+    --sk-fs: 16.5px;
+  }
+
+  .skFacts {
+    order: 2;
+  }
+
+  .claimsSkeleton {
+    order: 1;
+    gap: 10px;
+  }
+
+  .claimSkeleton {
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .skClaim {
+    --sk-fs: 13.5px;
+  }
+
+  .skPanel {
+    gap: 18px;
+  }
+
+  .skBodyLine {
+    --sk-fs: 17.5px;
+    --sk-lh: 1.65;
+  }
+
+  .skReadingBlock {
+    flex-direction: row;
+    gap: 22px;
+    padding: 4px 16px;
+  }
+
+  .skReadingHead {
+    display: none;
+  }
+
+  .skSwitchRow {
+    min-height: 44px;
+  }
+
+  .skAuthorBox {
+    padding: 16px 18px;
+  }
+
+  .skRelatedRow {
+    padding: 11px 0;
+  }
+
+  .skRelatedTitle {
+    --sk-fs: 15.5px;
   }
 }
 

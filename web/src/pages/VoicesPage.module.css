@@ -163,6 +163,29 @@
   color: var(--muted);
 }
 
+/* ── skeleton cards (same grid/padding/rule, no hover invert, no watermark) ── */
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 260px;
+  padding: 20px 4px 22px;
+  border-top: 3px solid var(--rule-strong);
+}
+
+.skeletonLines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.skeletonTitle {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
 /* ── tablet (700–1099px): two columns, slightly tighter ── */
 @media (max-width: 1099px) {
   .body {
@@ -174,7 +197,8 @@
     gap: 24px var(--gap-col);
   }
 
-  .card {
+  .card,
+  .skeletonCard {
     min-height: 240px;
   }
 
@@ -195,13 +219,18 @@
     gap: 26px;
   }
 
-  .card {
+  .card,
+  .skeletonCard {
     min-height: 0;
     padding: 18px 2px 20px;
   }
 
   .quote {
     font-size: 20px;
+  }
+
+  .skQuote {
+    --sk-fs: 20px;
   }
 
   .mark {

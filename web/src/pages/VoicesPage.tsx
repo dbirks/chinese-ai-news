@@ -10,6 +10,7 @@ import { feedParams, filterQuery, getVoices, hasActiveFilters, useFeed } from '.
 import { FeedState, LoadMore } from '../components/feed/LoadMore'
 import { ArrowRight } from '../components/icons/ArrowRight'
 import { PageBand } from '../components/PageBand'
+import { SkeletonBar } from '../components/skeleton'
 import styles from './VoicesPage.module.css'
 
 const trim = (value: string | null | undefined): string | null => {
@@ -94,6 +95,41 @@ function VoiceCard({ story }: { story: StoryCard }) {
   )
 }
 
+const VOICE_SKELETON_QUOTES = [
+  ['94%', '90%', '62%'],
+  ['92%', '96%', '54%'],
+  ['90%', '84%', '48%'],
+  ['95%', '88%', '60%'],
+  ['91%', '93%', '50%'],
+  ['94%', '82%', '56%'],
+]
+
+function VoicesSkeleton() {
+  return (
+    <div className={styles.grid} data-testid="feed-loading" aria-busy="true">
+      <span className="visually-hidden">Loading voices…</span>
+      {VOICE_SKELETON_QUOTES.map((lines, i) => (
+        <div className={styles.skeletonCard} key={i}>
+          <div className={styles.skeletonLines}>
+            {lines.map((w, j) => (
+              <SkeletonBar key={j} width={w} fontSize={22} lineHeight={1.35} className={styles.skQuote} />
+            ))}
+          </div>
+          <span className={styles.spacer} />
+          <div className={styles.byline}>
+            <SkeletonBar width="46%" fontSize={14} lineHeight={1.3} />
+            <SkeletonBar width="58%" fontSize={13} lineHeight={1.3} />
+            <div className={styles.skeletonTitle}>
+              <SkeletonBar width="92%" fontSize={15} lineHeight={1.35} />
+              <SkeletonBar width="64%" fontSize={15} lineHeight={1.35} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /**
  * /voices (OPN-01): essays, opinion, interviews and personal writing. Arguments stay attributed —
  * every card carries a byline, and nothing is drawn as a quotation unless the pipeline took the
@@ -108,7 +144,7 @@ export function VoicesPage() {
     <div className={styles.page} data-testid="voices-page">
       <PageBand title="Voices" sub="Essays, opinion, interviews, and personal writing." />
       <div className={styles.body}>
-        <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry}>
+        <FeedState loading={feed.loading} error={feed.error} onRetry={feed.retry} skeleton={<VoicesSkeleton />}>
           {feed.items.length === 0 ? (
             <p className={styles.empty} data-testid="feed-empty">
               {hasActiveFilters(searchParams)
