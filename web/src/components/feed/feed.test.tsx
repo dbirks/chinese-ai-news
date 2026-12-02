@@ -114,20 +114,22 @@ describe('FeedFilters (the shared bar, UX-02/UX-05)', () => {
 })
 
 describe('/sources', () => {
-  it('shows the sampling note, rights chips and methodology from the source list', async () => {
+  it('shows the method blocks, rights chips and methodology from the source list', async () => {
     api.getSources.mockResolvedValue(sources)
     renderAt('/sources', '/sources', <SourcesPage />)
     const table = await screen.findByTestId('sources-table')
-    expect(screen.getByTestId('sources-note').textContent).toContain(
-      'They are not a representative sample of Chinese-language opinion; mainland sources operate under censorship and other constraints.',
-    )
+    // D-036 §7: the four method blocks moved above the table, and the sampling caveat moved into them
+    const methods = screen.getByTestId('methodology')
+    expect(methods.textContent).toContain('What we monitor')
+    expect(methods.textContent).toContain('not a representative sample')
+    expect(screen.queryByTestId('sources-note')).toBeNull()
     // rights_mode → the D-033 chip label
     expect(within(table).getByTestId('source-row-example-lab-blog').textContent).toContain('Summary')
     expect(within(table).getByTestId('source-row-demo-community').textContent).toContain('Not published')
     expect(within(table).getByTestId('source-row-prototype-weekly').textContent).toContain('Full translation')
     expect(within(table).getByTestId('source-status-demo-community').textContent).toContain('Having trouble')
     // methodology rendered as plain text: heading from '## ' line, no raw markdown
-    expect(screen.getByTestId('methodology').textContent).toContain('How we choose sources')
+    expect(screen.getByTestId('methodology').textContent).toContain('How items are selected')
     expect(screen.getByTestId('methodology').textContent).not.toContain('##')
   })
 })

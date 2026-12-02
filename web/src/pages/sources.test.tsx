@@ -93,27 +93,73 @@ describe('SourcesPage', () => {
     expect(screen.getAllByText(/Sample Engineer Notes/).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('says the honest notices at the bottom of the page (D-034, moved out of the footer)', async () => {
+  it('leads with the four method blocks in the design order, then the labelled directory (D-036 §7)', async () => {
+    api.getSources.mockResolvedValue(data)
+    const { container } = render(
+      <MemoryRouter>
+        <SourcesPage />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('sources-table')).toBeTruthy())
+
+    const methods = screen.getByTestId('methodology')
+    const blocks = within(methods).getAllByRole('heading', { level: 2 })
+    expect(blocks.map((h) => h.textContent)).toEqual([
+      'What we monitor',
+      'How items are selected',
+      'Summaries and translations',
+      'Known limits',
+    ])
+    // text is the served methodology, rendered as plain text (no markdown syntax leaks)
+    expect(within(methods).getAllByText(/Sample fixture text/).length).toBeGreaterThanOrEqual(4)
+    expect(methods.textContent).not.toContain('##')
+
+    // the blocks sit between the band and the table, and the table keeps its "Monitored sources" label
+    const body = container.querySelector('[data-testid="sources-page"]')!
+    const order = Array.from(body.querySelectorAll('[data-testid="methodology"], [data-testid="sources-dir-label"], [data-testid="sources-table"], [data-testid="sources-credit"]')).map(
+      (n) => (n as HTMLElement).getAttribute('data-testid'),
+    )
+    expect(order).toEqual(['methodology', 'sources-dir-label', 'sources-table', 'sources-credit'])
+    expect(screen.getByTestId('sources-dir-label').textContent).toBe('Monitored sources')
+
+    // the old "Note" callout is gone (its caveat now lives in "Known limits")
+    expect(screen.queryByTestId('sources-note')).toBeNull()
+    // so is the Notices section (D-036 §7.3)
+    expect(screen.queryByTestId('source-notices')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Notices' })).toBeNull()
+  })
+
+  it('falls back to the same four blocks in order when the API serves no methodology (no empty grid)', async () => {
+    api.getSources.mockResolvedValue({ sources: data.sources, methodology_md: '' })
+    render(
+      <MemoryRouter>
+        <SourcesPage />
+      </MemoryRouter>,
+    )
+    const methods = await waitFor(() => screen.getByTestId('methodology'))
+    expect(within(methods).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'What we monitor',
+      'How items are selected',
+      'Summaries and translations',
+      'Known limits',
+    ])
+    // the honest notices the sections now carry did not disappear with the served text
+    expect(within(methods).getByText(/machine-generated/)).toBeTruthy()
+    expect(within(methods).getByText(/not a representative sample/)).toBeTruthy()
+  })
+
+  it('credits the Chinese font, with its licence, in one line under the table (D-036 §7.3)', async () => {
     api.getSources.mockResolvedValue(data)
     render(
       <MemoryRouter>
         <SourcesPage />
       </MemoryRouter>,
     )
-    const notices = await waitFor(() => screen.getByTestId('source-notices'))
-    // an h2 section, two short paragraphs
-    expect(within(notices).getByRole('heading', { level: 2, name: 'Notices' })).toBeTruthy()
-    expect(within(notices).getAllByRole('paragraph')).toHaveLength(2)
-    expect(notices.textContent).toContain(
-      'Summaries and translations are machine-generated and reviewed by a second model. Translation review is not fact-checking.',
-    )
-    // the KingHwa credit came over from the footer with its licence link
-    expect(notices.textContent).toContain('KingHwa OldSong')
-    const licence = within(notices).getByRole('link', { name: 'free-use licence' })
+    const credit = await waitFor(() => screen.getByTestId('sources-credit'))
+    expect(credit.textContent).toContain('KingHwa OldSong')
+    const licence = within(credit).getByRole('link', { name: 'free-use licence' })
     expect(licence.getAttribute('href')).toBe('/fonts/LICENSE-KingHwaOldSong.txt')
-    expect(notices.querySelector('[lang="zh-Hant"]')?.textContent).toBe('京華老宋体')
-    // and the page is not an about-anchor any more
-    expect(notices.querySelector('[id="about"], [name="about"]')).toBeNull()
+    expect(credit.querySelector('[lang="zh-Hant"]')?.textContent).toBe('京華老宋体')
   })
 
   it('keeps untrusted names as plain text (no raw HTML rendering)', async () => {

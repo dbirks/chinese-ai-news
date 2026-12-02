@@ -1,5 +1,6 @@
-/* /sources (D-033 §3): dark title band via PageBand, then on the paper column a "Note" callout and the source
-   directory — a table on desktop, stacked cards on phone (prototype p-/ph-sources.png 247–258 / 153–160).
+/* /sources (D-033 §3, D-036 §7): dark title band via PageBand, then on the paper column the four method
+   blocks (2×2), the "Monitored sources" directory — a table on desktop, stacked cards on phone — and one
+   muted font-credit line (prototype p-/ph-sources.png 280–289 / 175–180).
    Tokens only; the two colours with no token (card/chip white) are local custom properties on .page. */
 
 .page {
@@ -52,30 +53,57 @@
   gap: 16px;
 }
 
-/* --- sampling note --- */
-.note {
+/* --- method blocks (D-036 §7.1): four of them, 2×2 between the band and the directory --- */
+.methods {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
-  align-items: start;
-  padding: 12px 16px;
-  background: var(--paper-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 56px;
+  padding-bottom: 20px;
 }
 
-.noteLabel {
+.method {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--s2);
+  border-top: 2px solid var(--ink);
+  padding: 14px 0 24px;
+}
+
+.methodHeading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.methodText {
+  margin: 0;
+  max-width: 62ch;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* --- the directory: mono label, then the table / the phone cards --- */
+.dir {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.dirLabel {
   font-family: var(--font-mono);
-  font-size: 11px;
   font-weight: 500;
+  font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
-}
-
-.noteText {
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: var(--ink);
+  color: var(--muted);
 }
 
 /* --- shared name / status / chip / checked atoms --- */
@@ -216,56 +244,17 @@
   color: var(--muted);
 }
 
-/* --- methodology (plain text, below the directory) --- */
-.methodology {
-  max-width: 74ch;
-}
-
-.methodHeading {
-  margin: var(--s4) 0 var(--s1);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--fs-h2);
-  color: var(--ink);
-}
-
-.methodHeading:first-child {
-  margin-top: 0;
-}
-
-.methodText {
-  margin: 0 0 var(--s2);
+/* --- font credit (D-036 §7.3): one muted line under the directory --- */
+.credit {
+  margin: 0;
+  padding-top: var(--s3);
   font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
-/* --- notices (D-034): the machine-generated disclaimer and the font licence, moved out of the footer --- */
-.notices {
-  max-width: 74ch;
-  margin-top: var(--s6);
-  padding-top: var(--s4);
-  border-top: 1px solid var(--rule);
-}
-
-.noticesHeading {
-  margin: 0 0 var(--s2);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--fs-h2);
-  color: var(--ink);
-}
-
-.noticesText {
-  margin: 0 0 var(--s2);
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-3);
-}
-
-.noticesLink {
+.creditLink {
   /* Underlined, not colour-only: a link inside running text (axe link-in-text-block). */
   color: var(--accent);
   text-decoration: underline;
@@ -334,27 +323,32 @@
     gap: 12px;
   }
 
-  .note {
-    grid-template-columns: 1fr;
+  .dirLabel {
+    font-size: 10.5px;
+  }
+
+  .methods {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-bottom: 10px;
+  }
+
+  .method {
     gap: 6px;
-    padding: 12px 14px;
+    padding: 11px 0 16px;
   }
 
-  .noteLabel {
-    display: none;
+  .methodHeading {
+    font-size: 17px;
   }
 
-  .noteText {
-    font-size: 13.5px;
-  }
-
-  .methodology {
+  .methodText {
     max-width: none;
+    font-size: 14px;
+    line-height: 1.55;
   }
 
-  .notices {
-    max-width: none;
-    margin-top: var(--s5);
-    padding-top: var(--s3);
+  .credit {
+    font-size: 12.5px;
   }
 }

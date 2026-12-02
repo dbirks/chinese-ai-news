@@ -67,5 +67,5 @@
       "status": "paused"
     }
   ],
-  "methodology_md": "## How we choose sources\n\nWe monitor blogs, newsrooms, forums and research accounts that publish substantive Chinese-language AI writing. Sample fixture text — not a real methodology.\n\n## Known limits\n\nThe monitored set is small and deliberate. Nothing here should be read as a census of Chinese-language opinion.\n"
+  "methodology_md": "## What we monitor\n\nSample fixture text, not a real methodology: a deliberately chosen set of Chinese-language sources — personal blogs, lab posts, technology journalism and developer communities. Every one of them is in the table below.\n\n## How items are selected\n\nSample fixture text: a model screens every new item for relevance, depth, originality and evidence. Spam and duplicates are dropped, and scores never reward a viewpoint.\n\n## Summaries and translations\n\nSample fixture text: summaries and translations are machine-generated, reviewed by a second model and published only after both checks pass. A review checks fidelity, not facts.\n\n## Known limits\n\nSample fixture text: this is not a representative sample of Chinese-language opinion, mainland sources operate under censorship, and trending means the sources we monitor only.\n"
 }

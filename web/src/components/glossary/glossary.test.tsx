@@ -192,7 +192,13 @@ describe('glossary page (VOC-03/04, D-033)', () => {
     expect(within(row).getByText(neijuan.pinyin)).toBeTruthy()
     expect(within(row).getByText('4 articles')).toBeTruthy()
     // the featured word becomes one black strip, still not a second row
-    expect(screen.getByTestId('word-of-day-strip')).toBeTruthy()
+    const strip = screen.getByTestId('word-of-day-strip')
+    expect(strip).toBeTruthy()
+    expect(strip.textContent).toContain('Word of the day')
+    expect(within(strip).getByText('Entry')).toBeTruthy()
+    // D-036 §6.1: the strip sits ABOVE the column headings, not between them and the rows
+    const list = screen.getByTestId('glossary-list')
+    expect(list.firstElementChild).toBe(strip)
     expect(screen.queryByTestId(`term-row-${featured.entry.id}`)).toBeNull()
     first.unmount()
 

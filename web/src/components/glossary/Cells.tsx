@@ -45,18 +45,33 @@ export function WodCard({ word }: { word: FeaturedWord }) {
   )
 }
 
-/** List view: the same word as one black strip across the table. */
+/**
+ * List view: the same word as one black strip **above** the table (D-036 §6.1) — hanzi left, the red
+ * "Word of the day" pill over pinyin + meaning in the middle, an "Entry" affordance right.
+ * The whole strip stays one link; its accessible name carries the term, since "Word of the day … Entry"
+ * would name nothing on its own.
+ */
 export function WodListStrip({ word }: { word: FeaturedWord }) {
   const entry = word.entry
   return (
-    <Link to={`/glossary/${entry.id}`} className={styles.wodStrip} data-testid="word-of-day-strip">
+    <Link
+      to={`/glossary/${entry.id}`}
+      className={styles.wodStrip}
+      aria-label={`${entry.simplified} — glossary entry`}
+      data-testid="word-of-day-strip"
+    >
       <span className={styles.stripZh} lang="zh-Hans">
         {entry.simplified}
       </span>
-      <span className={styles.stripPinyin}>{entry.pinyin}</span>
-      <span className={styles.stripSense}>{firstSense(entry)}</span>
-      <span className={styles.stripTagCell}>
+      <span className={styles.stripMid}>
         <span className={styles.stripTag}>Word of the day</span>
+        <span className={styles.stripLine}>
+          {entry.pinyin ? <span className={styles.stripPinyin}>{entry.pinyin}</span> : null}
+          <span className={styles.stripSense}>{firstSense(entry)}</span>
+        </span>
+      </span>
+      <span className={styles.stripOpen}>
+        Entry <ArrowRight className={styles.stripIcon} />
       </span>
     </Link>
   )

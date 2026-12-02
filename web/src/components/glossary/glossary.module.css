@@ -88,15 +88,16 @@
   color: var(--on-bar-faint);
 }
 
-/* list view: the word of the day as one black strip across the table */
+/* list view (D-036 §6.1): the word of the day as one black strip ABOVE the table — hanzi left, the
+   red pill over pinyin + meaning in the middle, an "Entry" affordance right. The 20px below it is the
+   gap before the table header (14px on phones). */
 .wodStrip {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: 130px 190px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 var(--s2);
-  padding: 12px 0;
-  margin: var(--s1) 0;
+  gap: 28px;
+  padding: 18px 22px;
+  margin: 0 0 20px;
   background: var(--bar);
   color: var(--on-bar);
   cursor: pointer;
@@ -107,33 +108,59 @@
 }
 
 .stripZh {
-  padding-left: 14px;
   font-family: var(--font-zh-serif);
   font-weight: 400;
-  font-size: 30px;
-  line-height: 1.1;
+  font-size: 42px;
+  line-height: 1;
   color: var(--on-bar);
+}
+
+.stripMid {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stripLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
 }
 
 .stripPinyin {
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 15px;
   color: var(--on-bar-muted);
 }
 
 .stripSense {
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 15.5px;
+  line-height: 1.45;
   color: var(--on-bar-2);
 }
 
-.stripTagCell {
-  padding: 0 14px;
-  text-align: right;
+.stripOpen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--accent-on-dark);
+}
+
+.stripIcon {
+  display: block;
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 
 .stripTag {
-  display: inline-block;
+  align-self: flex-start;
   padding: 3px 7px;
   font-family: var(--font-mono);
   font-weight: 600;
@@ -639,7 +666,7 @@
   }
 
   .wodStrip {
-    grid-template-columns: 110px 160px minmax(0, 1fr) auto;
+    gap: 20px;
   }
 }
 
@@ -731,22 +758,37 @@
     justify-self: center;
   }
 
+  /* list strip (D-036 §6.1 phone): still first, tighter, and the pill/pinyin/meaning stack in the
+     middle column; the "Entry" affordance drops out — the whole strip is the link. */
   .wodStrip {
-    grid-template-columns: 80px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--s2);
     padding: var(--s3);
+    margin: 0 0 14px;
   }
 
   .stripZh {
-    padding-left: 0;
+    font-size: 30px;
+    line-height: 1.1;
   }
 
-  .stripPinyin,
+  .stripMid {
+    gap: 3px;
+  }
+
+  .stripTag {
+    font-size: 9.5px;
+  }
+
+  .stripPinyin {
+    font-size: 12.5px;
+  }
+
   .stripSense {
-    grid-column: 2;
+    font-size: 14.5px;
   }
 
-  .stripTagCell {
+  .stripOpen {
     display: none;
   }
 

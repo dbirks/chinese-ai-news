@@ -245,8 +245,8 @@ export function GlossaryPage() {
               </div>
             ) : (
               <div className={styles.list} data-testid="glossary-list">
-                <ListHead />
                 {showWod ? <WodListStrip word={word!} /> : null}
+                <ListHead />
                 {items.map((entry) => (
                   <TermListRow entry={entry} key={entry.id} />
                 ))}
