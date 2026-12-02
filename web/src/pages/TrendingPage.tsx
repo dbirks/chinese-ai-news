@@ -1,9 +1,10 @@
-// /trending (D-034 "Stories · A"): the themes the pipeline found, as a list beside the one it is
+// /trending (D-036 handoff §5.2): the themes the pipeline found, as a list beside the one it is
 // showing. There is no window selector any more — the API answers with a single snapshot (72 h
 // clusters plus the 7-day theme pass) whatever window is asked for, so the pills would have been
 // pretending. The selected item is carried in the URL (`?t=<item id>`), so a thread about one theme
-// can be linked; the first item is the default. Below 900px the split goes away and a tapped row
-// opens its detail in place, one at a time, like the rail on the front page (TREND-01/06/07, AC-12).
+// can be linked; the first item is the default, and the selected row is the black block. Below 900px
+// the split goes away and a tapped row opens its detail in place, one at a time, in the same black
+// panel as the row (TREND-01/06/07, AC-12).
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { getTrends } from '../api/glossary'
@@ -16,7 +17,7 @@ import styles from './TrendingPage.module.css'
 
 /** The window the snapshot request names; the server returns its one published snapshot regardless. */
 const SNAPSHOT_WINDOW = 72
-/** One dot per independent source, six at most (the front-page rail draws the same dots). */
+/** One dot per independent source, six at most (the front-page rail and the detail draw the same dots). */
 const MAX_DOTS = 6
 /** ≥ this width the list and the detail sit side by side. */
 const SPLIT_QUERY = '(min-width: 900px)'
@@ -76,7 +77,7 @@ function LoadingSkeleton() {
   )
 }
 
-/** One row of the left list: title, the source dots and "N sources · Label · age". */
+/** One row of the list: title, the source dots and "N sources · Label · age"; the selected one is black. */
 function TrendRow({
   item,
   open,

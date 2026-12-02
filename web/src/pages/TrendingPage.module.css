@@ -1,18 +1,18 @@
-/* /trending (D-034 "Stories · A"): black title band (PageBand), then the theme list beside the one
-   item it is showing. Prototype `r2-stories-a`: a 400px left column of rows on paper over a hairline
-   rule, and the detail on card white. Tokens only; the one colour with no token (the card white) is a
-   local custom property. Below 900px the split collapses and a row opens its detail in place. */
+/* /trending (D-036 handoff §5.2): the black title band, then the theme list beside the one item it is
+   showing. A 400px list column over a 2px ink rule, 56px gutter, the detail on paper (max 720px). The
+   selected row is the black block — --bar with --on-bar type, dots in --accent-on-dark over --bar-line.
+   Below 900px the split collapses and a row opens its detail in place, as one black panel. */
 
 .page {
-  --card-white: #ffffff; /* the detail pane's background, per the prototype */
-
-  padding-bottom: var(--s7);
+  min-width: 0;
+  /* the columns and the states carry their own bottom padding, so the page box adds none */
+  padding-bottom: 0;
 }
 
 /* --- band aside: the honest "updated …" / stale line (mono on the dark band) --- */
 .status {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--on-bar-muted);
   white-space: nowrap;
 }
@@ -21,35 +21,34 @@
   color: var(--accent-on-dark);
 }
 
-/* --- the two panes --- */
+/* --- the two columns --- */
 .body {
   display: grid;
   grid-template-columns: 400px minmax(0, 1fr);
-  align-items: stretch;
+  gap: 56px;
+  align-items: start;
+  padding: 28px 40px 64px;
 }
 
+/* --- the list --- */
 .list {
   margin: 0;
-  padding: 20px 28px 0 40px;
-  list-style: none;
+  padding: 0;
   min-width: 0;
-  /* the hairline between the panes runs the full height of the row, as in the drawing */
-  border-right: 1px solid var(--rule);
+  list-style: none;
+  border-top: 2px solid var(--ink);
 }
 
 .item {
   min-width: 0;
 }
 
-/* --- a list row --- */
 .row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  /* the negative margins bleed the selected shading 12px past the text; the width must cover them too */
-  width: calc(100% + 24px);
-  margin: 0 -12px;
-  padding: 14px 12px;
+  gap: 7px;
+  width: 100%;
+  padding: 14px;
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--rule);
@@ -65,22 +64,13 @@
   text-underline-offset: 2px;
 }
 
-/* the selected row is the darker paper block in the design */
-.row[data-selected] {
-  background: var(--paper-2);
-}
-
 .rowTitle {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 16.5px;
-  line-height: 1.3;
-  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.35;
+  color: inherit;
   text-wrap: pretty;
-}
-
-.row[data-selected] .rowTitle {
-  font-weight: 700;
 }
 
 .rowInfo {
@@ -104,7 +94,7 @@
 }
 
 .dotOn {
-  background: var(--ink);
+  background: var(--accent);
 }
 
 .rowMeta {
@@ -114,27 +104,41 @@
   color: var(--muted);
 }
 
-/* --- the detail pane --- */
-.pane {
-  min-width: 0;
-  padding: 30px 40px;
-  /* the card sits at the top of the white pane whatever the row's height */
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  background: var(--card-white);
+/* --- the selected row: the black block, dots and meta included --- */
+.row[data-selected] {
+  background: var(--bar);
+  color: var(--on-bar);
 }
 
-/* --- phones: the row opens its detail under itself --- */
+.row[data-selected] .dot {
+  background: var(--bar-line);
+}
+
+.row[data-selected] .dotOn {
+  background: var(--accent-on-dark);
+}
+
+.row[data-selected] .rowMeta {
+  color: var(--on-bar-muted);
+}
+
+/* --- the detail column (the card itself lives in components/trends/trends.module.css) --- */
+.pane {
+  min-width: 0;
+  max-width: 720px;
+  padding-top: 4px;
+}
+
+/* --- phones: the row opens its detail under itself, in the same black panel --- */
 .inline {
-  padding: 4px 12px 18px 0;
-  border-bottom: 1px solid var(--rule);
+  display: block;
+  min-width: 0;
 }
 
 /* --- empty / error: one honest paragraph under the band --- */
 .empty,
 .state {
-  padding: var(--s6) var(--gutter) 0;
+  padding: 28px 40px 64px;
 }
 
 .stateBody {
@@ -165,33 +169,35 @@
   cursor: pointer;
 }
 
-/* --- loading skeleton --- */
+/* --- loading skeleton (same geometry as the page, so nothing jumps) --- */
 .skeleton {
   display: grid;
   grid-template-columns: 400px minmax(0, 1fr);
-  gap: 0;
+  gap: 56px;
   align-items: start;
+  padding: 28px 40px 64px;
 }
 
 .skeletonList {
   display: flex;
   flex-direction: column;
-  gap: var(--s5);
-  padding: 20px 28px 0 40px;
-  border-right: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
 }
 
 .skeletonRow {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 14px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .skeletonDetail {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  padding: 30px 40px;
+  gap: 14px;
+  max-width: 720px;
+  padding-top: 4px;
 }
 
 .bar {
@@ -202,7 +208,7 @@
 }
 
 .barTitle {
-  height: 26px;
+  height: 28px;
   width: 80%;
 }
 
@@ -216,50 +222,57 @@
   }
 }
 
-/* Tablet: the columns narrow, but the split survives (a blend of the desktop and phone drawings). */
+/* Tablet: the columns narrow and the page breathes in to the gutter (a blend of the two drawings). */
 @media (max-width: 1099px) {
   .body,
-  .skeleton {
+  .skeleton,
+  .empty,
+  .state {
     grid-template-columns: 320px minmax(0, 1fr);
-  }
-
-  .list,
-  .skeletonList {
-    padding: 18px 20px 0 28px;
-  }
-
-  .pane,
-  .skeletonDetail {
-    padding: 26px 28px;
+    gap: 32px;
+    padding: 24px var(--gutter) 48px;
   }
 }
 
-/* Phone (< 900px): one column of rows, the open one carrying its detail. */
+/* Phone (< 900px): one column of rows, the open one carrying its detail. Rows and the open panel bleed
+   to the page edge, so the black panel is full width as in the phone drawing. */
 @media (max-width: 899px) {
   .body,
   .skeleton {
     display: block;
+    padding: 6px var(--gutter) 28px;
+  }
+
+  .empty,
+  .state {
+    padding: 12px var(--gutter) 28px;
   }
 
   .list,
   .skeletonList {
-    padding: 8px var(--gutter) 0;
-    border-right: 0;
+    border-top: 0;
   }
 
-  .row {
-    /* edge to edge on phones, so the selected row's shading spans the screen */
+  .row,
+  .skeletonRow {
+    /* edge to edge, so the black row and the panel under it read as one block */
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 14px var(--gutter);
+  }
+
+  .row[data-selected] {
+    border-bottom: 0;
+  }
+
+  /* the open row and its detail are one black panel: --bar under --on-bar type */
+  .inline {
     width: calc(100% + 2 * var(--gutter));
     margin: 0 calc(-1 * var(--gutter));
-    padding: 16px var(--gutter);
-  }
-
-  .rowTitle {
-    font-size: 18px;
-  }
-
-  .inline {
-    padding: 6px 0 22px;
+    padding: 2px var(--gutter) 18px;
+    background: var(--bar);
+    color: var(--on-bar);
+    border-bottom: 1px solid var(--rule);
   }
 }
 

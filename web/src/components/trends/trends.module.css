@@ -1,58 +1,52 @@
-/* TrendCard — the detail half of the D-034 "Stories · A" trends page (prototype `r2-stories-a`,
-   right pane): label box + evidence line, big serif title with its Chinese line, the full synthesis,
-   the coverage timeline and the article list. Tokens only; the one colour with no token (the pure
-   white the timeline dots are punched out of) is a local custom property. Page frame, list pane and
-   the phone accordion live in pages/TrendingPage.module.css. */
+/* TrendCard — the detail half of /trending (D-036 handoff §5.2): the red kicker over the big serif title,
+   one dot per independent source, the synthesis in full, the coverage timeline and the articles behind the
+   theme. Tokens only; the two colours with no token (the pure white an article headline is set in inside the
+   black phone panel, and the ring the timeline dots are punched out of) are local custom properties. The page
+   frame, the list column and the black selected row live in pages/TrendingPage.module.css. */
 
 .card {
-  --card-white: #fff; /* the ring around each timeline dot, per the prototype */
+  --art-white: #fff; /* the article headlines inside the black phone panel, per the prototype */
+  --tl-ring: var(--paper); /* the background the timeline dots are punched out of */
 
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: 14px;
   min-width: 0;
 }
 
-/* --- label box + evidence line --- */
+/* --- the kicker: "{Label} · first seen {age} ago" (and, for an event cluster, kind + confirmation) --- */
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 4px 12px;
 }
 
-.labelChip,
-.kindChip,
-.confirmChip {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  font-family: var(--font-mono);
+.kicker {
+  font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  white-space: nowrap;
+  color: var(--accent);
 }
 
-.labelChip,
-.kindChip {
-  border: 1px solid var(--ink);
-  color: var(--ink);
-}
-
-/* An event cluster's confirmation state (a theme never shows it). */
-.confirmChip {
-  border: 1px dashed var(--rule-strong);
-  color: var(--ink-3);
-  font-weight: 400;
-}
-
-.evidence {
-  min-width: 0;
+/* An event cluster (never in today's snapshot) says what it is and how far the confirmation got. */
+.clusterBits {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
+}
+
+.kindChip {
+  font-weight: 600;
+}
+
+.confirmChip {
+  font-weight: 400;
 }
 
 /* --- title --- */
@@ -61,14 +55,15 @@
   flex-direction: column;
   gap: 6px;
   margin: 0;
-  line-height: 1.08;
+  line-height: 1.12;
 }
 
 .titleEn {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: 32px;
-  letter-spacing: -0.02em;
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -81,13 +76,45 @@
   color: var(--muted);
 }
 
+/* --- the source dots and the count --- */
+.sources {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rule);
+}
+
+.dotOn {
+  background: var(--accent);
+}
+
+.sourcesMeta {
+  /* mono first, but Chinese source names and labels need the CJK family */
+  font-family: var(--font-mono), var(--font-zh-serif);
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- synthesis: the whole paragraph, never cut --- */
 .synthesis {
   margin: 0;
   max-width: 68ch;
   font-family: var(--font-sans);
-  font-size: 16.5px;
-  line-height: 1.5;
+  font-size: 17px;
+  line-height: 1.6;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -142,7 +169,7 @@
   margin: -6px 0 0 -6px;
   border-radius: 50%;
   background: var(--ink);
-  border: 2px solid var(--card-white);
+  border: 2px solid var(--tl-ring);
   box-sizing: border-box;
 }
 
@@ -164,46 +191,69 @@
 }
 
 /* --- the articles behind it --- */
-.articles {
+.arts {
   display: flex;
   flex-direction: column;
+  border-top: 2px solid var(--ink);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.artsHead {
+  padding-bottom: 4px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.artList {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 2px solid var(--ink);
 }
 
-.article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: baseline;
-  padding: 10px 0;
+.art {
   border-bottom: 1px solid var(--rule);
+  min-width: 0;
 }
 
-.articleTitle {
+/* the whole row is the link: title over meta */
+.artLink {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.artLink:hover {
+  background: var(--paper-2);
+}
+
+.artTitle {
   font-family: var(--font-serif);
   font-weight: 600;
-  font-size: 16px;
-  line-height: 1.25;
+  font-size: 18px;
+  line-height: 1.3;
   color: var(--ink);
-  text-decoration: none;
   text-wrap: pretty;
 }
 
-.articleTitle:hover {
-  color: var(--accent);
+.artTitle:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
-.articleMeta {
-  font-family: var(--font-mono);
+.artMeta {
+  /* mono first, but Chinese source names need the CJK family */
+  font-family: var(--font-mono), var(--font-zh-serif);
   font-size: 12.5px;
   color: var(--muted);
-  text-align: right;
 }
 
 .noArticles {
@@ -213,41 +263,91 @@
   color: var(--muted);
 }
 
-/* Phone: the card is the panel that expands under a list row, so the type steps down and the
-   evidence line drops under the label box. */
+/* Phone: the card is the panel that opens under a list row, so it is set on black — the panel keeps the
+   row and its detail together as one block, as in the phone drawing. Type steps down. */
 @media (max-width: 899px) {
   .card {
-    gap: var(--s3);
+    gap: 12px;
+    --tl-ring: var(--bar);
   }
 
-  .head {
-    gap: 8px;
+  .kicker {
+    color: var(--accent-on-dark);
   }
 
-  .evidence {
-    flex-basis: 100%;
+  .clusterBits {
+    color: var(--on-bar-muted);
   }
 
   .titleEn {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .titleZh {
     font-size: 16px;
+    color: var(--on-bar-muted);
   }
 
-  .synthesis,
-  .noSynthesis {
+  .dot {
+    background: var(--bar-line);
+  }
+
+  .dotOn {
+    background: var(--accent-on-dark);
+  }
+
+  .sourcesMeta,
+  .noSynthesis,
+  .noArticles {
+    color: var(--on-bar-muted);
+  }
+
+  .synthesis {
     font-size: 15.5px;
+    line-height: 1.5;
+    color: var(--on-bar-2);
   }
 
-  .article {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+  .track {
+    border-bottom-color: var(--bar-line);
   }
 
-  .articleMeta {
-    text-align: left;
+  .divider {
+    background: var(--bar-line);
+  }
+
+  .bar,
+  .tdot {
+    background: var(--on-bar-muted);
+  }
+
+  .dayLabels span {
+    color: var(--on-bar-muted);
+  }
+
+  .arts {
+    border-top-color: var(--bar-line);
+  }
+
+  .artsHead {
+    color: var(--on-bar-muted);
+  }
+
+  .art {
+    border-bottom-color: var(--bar-line);
+  }
+
+  .artLink:hover {
+    background: var(--bar-rule-2);
+  }
+
+  .artTitle {
+    font-size: 16px;
+    color: var(--art-white);
+  }
+
+  .artMeta {
+    color: var(--on-bar-faint);
   }
 }
 

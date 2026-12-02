@@ -1,7 +1,8 @@
-// D-034: the Trends page is reachable and real. The masthead carries a "Trends" tab that opens
-// /trending, the snapshot's themes are listed there, the selected one is carried in the URL and its
-// articles link through to the story. There are no time-window pills any more (one snapshot answers
-// every window) and no kind/confirmation chips on a theme. Phone width: a tapped row opens in place.
+// D-036 §5.2: the Trends page is reachable and real. The masthead carries a "Trends" tab that opens
+// /trending, the snapshot's themes are listed there (the selected row is the black block), each detail
+// opens with one "Label · first seen …" kicker, and its articles link through to the story. There are no
+// time-window pills any more (one snapshot answers every window) and no kind/confirmation chips on a
+// theme. Phone width: a tapped row opens in place.
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { BASE_URL } from '../global-setup'
 
@@ -38,13 +39,28 @@ test('the Trends tab opens the page and it shows the snapshot', async ({ page })
     'page',
   )
 
-  // one row per theme, and the first one is the detail on screen
+  // one row per theme, and the first one is the detail on screen — its row is the black block
   await expect(page.getByTestId('trending-list').locator('[data-testid^="trend-item-"]')).toHaveCount(
     trends.items.length,
   )
   const first = trends.items[0]!
+  const selected = page.getByTestId(`trend-row-${first.id}`)
+  await expect(selected).toHaveAttribute('data-selected')
+  await expect(selected).toHaveCSS('background-color', 'rgb(26, 23, 21)') // --bar
+  await expect(selected.locator('span').first()).toHaveCSS('font-family', /IBM Plex Sans/)
+  // an unselected row stays on paper
+  if (trends.items.length > 1) {
+    await expect(page.getByTestId(`trend-row-${trends.items[1]!.id}`)).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
+  }
   await expect(page.getByTestId('trend-card')).toHaveId(first.id)
   await expect(page.getByTestId('trend-card').getByText(first.title_en, { exact: true })).toBeVisible()
+  // one kicker carries the label and the age; the boxed chip and the separate evidence line are gone
+  await expect(page.getByTestId(`trend-kicker-${first.id}`)).toHaveText(/^\w[\w ]* · first seen /)
+  await expect(page.getByTestId('trend-card').getByText('Articles in this trend')).toBeVisible()
+  await expect(page.getByTestId(`trend-sources-${first.id}`)).toHaveText(/independent sources?$/)
   if (first.synthesis) {
     // the synthesis is printed in full, not cut with an ellipsis
     await expect(page.getByTestId('trend-card').getByText(first.synthesis.slice(0, 40))).toBeVisible()
@@ -62,10 +78,10 @@ test('the selection is shareable: ?t=<item id> opens that theme, and a click wri
   const trends = await trendsApi(page.request)
   const first = trends.items[0]!
 
-  // a link to one theme lands on it without a click (the demo seed carries one theme; a second one
-  // is exercised by the click below when the snapshot has more)
+  // a link to one theme lands on it without a click, and its row is the black one
   await page.goto(`/trending?t=${first.id}`)
   await expect(page.getByTestId('trend-card')).toHaveId(first.id)
+  await expect(page.getByTestId(`trend-row-${first.id}`)).toHaveAttribute('data-selected')
 
   if (trends.items.length < 2) return // the demo seed carries one theme; the click path needs two
 

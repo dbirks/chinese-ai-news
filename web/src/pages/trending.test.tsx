@@ -1,6 +1,7 @@
-// /trending on synthetic fixture data (TREND-01/06/07, AC-12): the D-034 "Stories · A" page — a list of
-// themes beside the one it is showing, no window pills (the API serves one snapshot), a shareable `?t=`
-// selection, the coverage timeline and the honest empty/stale/error states.
+// /trending on synthetic fixture data (TREND-01/06/07, AC-12): the D-036 page — a list of themes beside
+// the one it is showing (the selected row is the black block), no window pills (the API serves one
+// snapshot), a shareable `?t=` selection, the kicker/coverage-timeline detail and the honest
+// empty/stale/error states.
 // The saved list, the glossary and the review deck are tested in src/components/glossary/.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -71,6 +72,13 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     const first = trends.items[0]
     const row = within(list).getByTestId(`trend-item-${first.id}`)
     expect(row.querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
+    // exactly one row is black: the one whose detail is on screen
+    expect(row.querySelector('button')?.hasAttribute('data-selected')).toBe(true)
+    for (const other of trends.items.slice(1)) {
+      expect(
+        within(list).getByTestId(`trend-item-${other.id}`).querySelector('button')?.hasAttribute('data-selected'),
+      ).toBe(false)
+    }
     expect(row.textContent).toContain(`${first.independent_sources} sources · Established · `)
 
     const card = screen.getByTestId('trend-card')
@@ -128,17 +136,22 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     expect(within(list).getByRole('button', { name: new RegExp(first.title_en), expanded: true })).toBeTruthy()
   })
 
-  it('shows the theme label as a box and hides the kind/confirmation chips', async () => {
+  it('shows the label and the age as one kicker, and hides the kind/confirmation chips', async () => {
     renderAt()
     const card = await screen.findByTestId('trend-card')
     const first = trends.items[0]!
-    expect(within(card).getByTestId(`trend-label-${first.id}`).textContent).toBe('Established')
+    // "Established · first seen …" — the box and the separate evidence line are gone (handoff §5.2)
+    expect(within(card).getByTestId(`trend-kicker-${first.id}`).textContent).toMatch(/^Established · first seen /)
+    expect(within(card).queryByTestId(`trend-label-${first.id}`)).toBeNull()
     expect(within(card).queryByTestId(`trend-kind-${first.id}`)).toBeNull()
     expect(within(card).queryByTestId(`trend-confirmation-${first.id}`)).toBeNull()
     expect(card.textContent).not.toMatch(/TOPIC|Confirmation unknown/i)
+    // the dots carry the source count, and the article list says what it is
+    expect(within(card).getByTestId(`trend-sources-${first.id}`).textContent).toMatch(/^7 independent sources$/)
+    expect(within(card).getByText('Articles in this trend')).toBeTruthy()
   })
 
-  it('keeps kind and confirmation chips for an event cluster', async () => {
+  it('keeps kind and confirmation words for an event cluster', async () => {
     const clustered = structuredClone(trends)
     clustered.items = clustered.items.map((item, i) => (i === 0 ? clusterItem(item) : item))
     api.getTrends.mockResolvedValue(clustered)
@@ -147,7 +160,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     const first = clustered.items[0]!
     expect(within(card).getByTestId(`trend-kind-${first.id}`).textContent).toBe('Event')
     expect(within(card).getByTestId(`trend-confirmation-${first.id}`).textContent).toBe('Independently reported')
-    expect(within(card).getByTestId(`trend-label-${first.id}`).textContent).toBe('Established')
+    expect(within(card).getByTestId(`trend-kicker-${first.id}`).textContent).toMatch(/^Established/)
   })
 
   it('draws one dot per dated article over the days they came out', async () => {
