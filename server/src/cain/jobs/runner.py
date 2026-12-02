@@ -6,6 +6,7 @@ treated as transient so bugs retry with backoff instead of killing the job.
 """
 from __future__ import annotations
 
+import socket
 import threading
 import time
 from collections.abc import Callable
@@ -101,6 +102,32 @@ def _after_failure(job: Job) -> None:
             logger.exception("on_dead hook failed", extra={"job_id": job.id, "kind": job.kind})
 
 
+_RESOLVER_DOWN = "Temporary failure in name resolution"
+
+
+def resolver_outage(exc: BaseException) -> bool:
+    """True when the failure is our own DNS resolver being unreachable (EAI_AGAIN), not the remote site.
+
+    "Name or service not known" (EAI_NONAME) means the domain itself is gone and stays an ordinary failure.
+    """
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, socket.gaierror) and cur.errno == socket.EAI_AGAIN:
+            return True
+        if _RESOLVER_DOWN in str(cur):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
+def _error_class(exc: BaseException, default: str) -> str:
+    if default in ("transient", "throttled") and resolver_outage(exc):
+        return "outage"
+    return default
+
+
 def run_one(worker: str, limits: dict[str, int] | None = None, lease_s: int = 600) -> bool:
     """Claim one registered-kind job and run its handler. False when nothing was claimable."""
     job = queue.claim(worker, kinds=list(HANDLERS), limits=limits, lease_s=lease_s)
@@ -116,14 +143,17 @@ def run_one(worker: str, limits: dict[str, int] | None = None, lease_s: int = 60
         queue.complete(job.id, worker, result)
         outcome = "succeeded"
     except JobError as exc:
-        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", exc.error_class,
+        error_class = _error_class(exc, exc.error_class)
+        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", error_class,
                    retry_after_s=getattr(exc, "retry_after_s", None))
-        outcome = f"failed:{exc.error_class}"
+        outcome = f"failed:{error_class}"
         _after_failure(job)
     except Exception as exc:
-        logger.exception("job handler crashed", extra={"job_id": job.id, "kind": job.kind})
-        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", "transient")
-        outcome = "failed:transient"
+        error_class = _error_class(exc, "transient")
+        if error_class != "outage":
+            logger.exception("job handler crashed", extra={"job_id": job.id, "kind": job.kind})
+        queue.fail(job.id, worker, f"{type(exc).__name__}: {exc}", error_class)
+        outcome = f"failed:{error_class}"
         _after_failure(job)
     duration_ms = round((time.monotonic() - started) * 1000, 1)
     logger.info("job finish", extra={"job_id": job.id, "kind": job.kind, "worker": worker,

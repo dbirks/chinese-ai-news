@@ -144,3 +144,56 @@ def test_run_forever_processes_then_stops(clean_db):
     assert not t.is_alive()
     assert _row(done)["result"] == {"v": 1}
     assert _row(dead)["error_class"] == "rights"
+
+
+def test_resolver_outage_requeues_without_using_attempts(clean_db):
+    """A CoreDNS restart (EAI_AGAIN) must not burn retries: six jobs died that way on 2026-12-02 (D-036)."""
+    import socket
+
+    from cain.fetch.safe import FetchError
+
+    @runner.register("dnsdown")
+    def _h(job):
+        try:
+            try:
+                raise socket.gaierror(socket.EAI_AGAIN, "Temporary failure in name resolution")
+            except socket.gaierror as exc:
+                raise FetchError("transient", f"dns lookup failed for example.test: {exc}") from exc
+        except FetchError as exc:
+            raise runner.TransientError(str(exc)) from exc
+
+    jid = queue.enqueue("dnsdown", {}, key="r-dns", max_attempts=2)
+    for _ in range(3):  # more failures than max_attempts: an outage never kills the job
+        with db.conn() as c:
+            c.execute("UPDATE jobs SET run_after = now() WHERE id = %s", (jid,))
+        assert runner.run_one("w1", {}, 60) is True
+        row = _row(jid)
+        assert row["state"] == "queued" and row["error_class"] == "outage" and row["attempts"] == 0
+    wait = (row["run_after"] - datetime.now(UTC)).total_seconds()
+    assert 240 < wait <= 300
+
+
+def test_unknown_domain_is_not_an_outage(clean_db):
+    """EAI_NONAME means the site's domain is gone, so it stays an ordinary transient failure that can die."""
+    import socket
+
+    @runner.register("nxdomain")
+    def _h(job):
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    jid = queue.enqueue("nxdomain", {}, key="r-nx")
+    runner.run_one("w1", {}, 60)
+    row = _row(jid)
+    assert row["error_class"] == "transient" and row["attempts"] == 1
+
+
+def test_outage_detected_through_httpx_message():
+    """httpx wraps the resolver error in its own ConnectError message (the web-search path)."""
+    import httpx
+
+    exc = httpx.ConnectError("[Errno -3] Temporary failure in name resolution")
+    assert runner.resolver_outage(runner.TransientError("web search failed")) is False
+    try:
+        raise runner.TransientError(f"web search failed: {exc}") from exc
+    except runner.TransientError as wrapped:
+        assert runner.resolver_outage(wrapped) is True

@@ -344,3 +344,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   (`feed_excerpt`) — the excerpt rule takes them all down. kexue.fm (10): teasers, as above. ranchen.org (9): the
   article was whole, but its "继续阅读 / 全部内容" block of teaser cards survived at the end — 继续阅读/繼續閱讀 is now a
   related-content heading (last third only). iThome Taiwan, Solidot and INSIDE: genuinely short news items, kept.
+- DNS outages never kill jobs (D-036, owner: "make them more robust"). On 2026-12-02 a CoreDNS restart made six jobs
+  (five source polls, one name profile) use all five retries in about seven minutes and die with "Temporary failure
+  in name resolution". When `EAI_AGAIN` appears anywhere in a failure's exception chain, the runner now files it as
+  `outage`: re-queued in 5 minutes without using an attempt, for as long as the resolver stays down. "Name or service
+  not known" (`EAI_NONAME`, the site's own domain is gone) stays an ordinary transient failure that can die.

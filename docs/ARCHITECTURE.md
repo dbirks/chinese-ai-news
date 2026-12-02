@@ -40,7 +40,7 @@ Processes: `cain api` (uvicorn, port 8000), `cain worker` (dispatcher + N worker
 - Time: timestamptz UTC; API emits ISO-8601 with `Z`. Unknown is `null`, never "now".
 - All public responses are built from `publication_snapshots.public_doc` (allowlisted projection, API-01). Public endpoints never read article_revisions/source_segments directly.
 - Untrusted text (feeds, pages, model output) is never rendered as HTML. Segments are plain text + `kind`. The web renders text nodes only.
-- Error classes: `transient` (retry with backoff), `permanent` (no retry; dead), `budget` (pause, retry later), `rights` (never retry), `throttled` (HTTP 429 from the model server: wait and retry **without consuming an attempt**, `runner.Throttled`).
+- Error classes: `transient` (retry with backoff), `permanent` (no retry; dead), `budget` (pause, retry later), `rights` (never retry), `throttled` (HTTP 429 from the model server: wait and retry **without consuming an attempt**, `runner.Throttled`), `outage` (our own DNS resolver is down — `EAI_AGAIN`/"Temporary failure in name resolution" anywhere in the exception chain, e.g. a CoreDNS restart: the runner reclassifies a transient/throttled failure and the queue retries in 5 minutes **without consuming an attempt**; `EAI_NONAME` stays transient).
 - Logging: structured JSON lines via `logging` (`cain.log.get(name)`); include job_id/run_id; never log secrets or full article bodies.
 
 ## 3. Data model

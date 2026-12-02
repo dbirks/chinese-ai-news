@@ -36,8 +36,9 @@ BACKOFF_BASE_S = 30
 BACKOFF_CAP_S = 3600
 MAX_CANDIDATES = 50  # how many queued candidates one claim examines before giving up
 BUDGET_PAUSE = timedelta(minutes=15)
+OUTAGE_PAUSE = timedelta(minutes=5)  # cluster DNS down: wait it out without using attempts
 ERROR_TRUNCATE = 2000
-ERROR_CLASSES = frozenset({"transient", "permanent", "budget", "rights", "throttled"})
+ERROR_CLASSES = frozenset({"transient", "permanent", "budget", "rights", "throttled", "outage"})
 
 
 @dataclass
@@ -232,7 +233,9 @@ def fail(job_id: int, worker: str, error: str, error_class: str, *, retry_after_
     permanent/rights → dead immediately;
     budget → re-queue in 15 minutes without consuming an attempt;
     throttled (HTTP 429 from the model server) → re-queue after ``retry_after_s`` (default 120 s) without
-    consuming an attempt.
+    consuming an attempt;
+    outage (our own DNS resolver is down, e.g. a CoreDNS restart) → re-queue in 5 minutes without consuming an
+    attempt, so a cluster blip never kills work.
     """
     if error_class not in ERROR_CLASSES:
         raise ValueError(f"unknown error_class {error_class!r}")
@@ -257,6 +260,8 @@ def fail(job_id: int, worker: str, error: str, error_class: str, *, retry_after_
         elif error_class == "throttled":
             wait = timedelta(seconds=max(1, int(retry_after_s or 120)))
             state, run_after, new_attempts = "queued", _now() + wait, attempts - 1
+        elif error_class == "outage":
+            state, run_after, new_attempts = "queued", _now() + OUTAGE_PAUSE, attempts - 1
         elif error_class == "transient" and attempts < max_attempts:
             state, run_after = "queued", _now() + backoff(attempts)
         else:  # permanent, rights, or transient with attempts exhausted
