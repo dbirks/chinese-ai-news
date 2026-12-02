@@ -169,6 +169,8 @@
   align-items: baseline;
   gap: 10px;
   min-width: 0;
+  /* takes the free space so the bookmark sits beside the × (owner 2026-12-02), not centred between */
+  flex: 1 1 auto;
 }
 
 /* The headword doubles as the term card's 28px hanzi and the name card's English title. */
@@ -564,6 +566,24 @@
 .saveIconBlock {
   display: inline-flex;
   align-items: center;
+}
+
+/* ── inline TeX from the source article (D-036) ─────────────────────────── */
+/* KaTeX brings its own math fonts (bundled by Vite from katex/dist/fonts); the surrounding Latin
+   text keeps Source Serif 4 / IBM Plex and Chinese keeps KingHwa — no font override here.
+   A long formula scrolls inside the column instead of widening the page at 390px. */
+.math {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
+}
+
+.mathDisplay {
+  display: block;
+  overflow-x: auto;
+  margin: 0.6em 0;
+  max-width: 100%;
 }
 
 /* The D-033 bookmark toggle: a 30px icon button in the card head and in the rail's word rows. */

@@ -26,6 +26,8 @@ const mockPinyin = vi.hoisted(() =>
   vi.fn((text: string) => {
     const dict: Record<string, string> = {
       示: 'shì', 例: 'lì', 采: 'cǎi', 访: 'fǎng', 内: 'nèi', 卷: 'juǎn', 实: 'shí', 验: 'yàn', 室: 'shì',
+      // D-036: also gloss the characters the math-in-text test uses.
+      设: 'shè', 有: 'yǒu', 矩: 'jǔ', 阵: 'zhèn',
     }
     return Array.from(text).map((char) => dict[char] ?? char)
   }),
@@ -877,5 +879,62 @@ describe('reader toggles (VOC-05/07, AC-17)', () => {
     expect(scrollTo).toHaveBeenCalledWith(0, -120)
     host.remove()
     scrollTo.mockRestore()
+  })
+})
+
+describe('TeX in article text (D-036)', () => {
+  const withMath = '设有矩阵$\\boldsymbol{A}$，其中'
+
+  /** One synthetic zh segment with no annotations, exactly as the reader would see it. */
+  function renderMathSegment(text: string, pinyin: boolean): HTMLElement {
+    render(
+      <MemoryRouter>
+        <AnnotationCardProvider>
+          <AnnotatedText
+            text={text}
+            annotations={[]}
+            layer="zh"
+            learning={false}
+            lang="zh-Hans"
+            segmentId="sm"
+            pinyin={pinyin}
+          />
+        </AnnotationCardProvider>
+      </MemoryRouter>,
+    )
+    return document.querySelector('[data-segment-id="sm"]')!
+  }
+
+  /** The reader's own words: every formula and every gloss taken back out. */
+  function wordsOnly(host: Element): string | null {
+    const copy = host.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[data-testid="math"], rt').forEach((node) => node.remove())
+    return copy.textContent
+  }
+
+  it('renders the $…$ span with KaTeX and keeps the words around it as plain text', async () => {
+    const host = renderMathSegment(withMath, false)
+    const formulas = screen.getAllByTestId('math')
+    expect(formulas).toHaveLength(1)
+    // the source shows until the lazily loaded KaTeX has rendered it
+    await waitFor(() => expect(formulas[0].querySelector('.katex')).toBeTruthy())
+    expect(host.textContent).toContain('设有矩阵')
+    expect(host.textContent).toContain('，其中')
+    // the words live outside the formula; the formula holds none of them
+    expect(formulas[0].textContent).not.toContain('设有矩阵')
+    expect(wordsOnly(host)).toBe('设有矩阵，其中')
+    // nothing is injected as HTML
+    expect(host.innerHTML).not.toContain('dangerously')
+    expect(host.querySelector('script, iframe, [srcdoc]')).toBeNull()
+  })
+
+  it('keeps ruby on the words around a formula and never inside it', async () => {
+    const host = renderMathSegment(withMath, true)
+    const formula = screen.getByTestId('math')
+    await waitFor(() => expect(host.querySelectorAll('rt').length).toBeGreaterThan(0))
+    expect(formula.querySelector('rt')).toBeNull()
+    const glossed = Array.from(host.querySelectorAll('ruby')).map((ruby) => ruby.textContent)
+    expect(glossed).toContain('设shè')
+    expect(wordsOnly(host)).toBe('设有矩阵，其中')
   })
 })

@@ -6,6 +6,7 @@
 import { useCallback, useMemo, useRef } from 'react'
 import type { Annotation } from '../../api/types'
 import { splitByAnnotations } from '../../lib/codepoints'
+import { splitMath } from '../../lib/math'
 import { useReadingPrefs } from '../../lib/prefs'
 import { annotateWithPinyin, usePinyinSegmenter, type PinyinToken } from '../../lib/pinyin'
 import {
@@ -16,6 +17,7 @@ import {
   useCanHover,
   type AnnotationWithSense,
 } from './ContextCard'
+import { MathTex } from './MathTex'
 import styles from './annotations.module.css'
 
 export interface AnnotatedTextProps {
@@ -123,7 +125,21 @@ export function AnnotatedText({
   return (
     <span className={styles.text} data-segment-id={segmentId} lang={lang}>
       {chunks.map((chunk, index) => {
-        if (!chunk.ann) return <span key={`t-${index}`}>{rubyOf(chunk.text)}</span>
+        if (!chunk.ann) {
+          // D-036: a plain run may still carry TeX; ruby never goes inside a formula.
+          const parts = splitMath(chunk.text)
+          return (
+            <span key={`t-${index}`}>
+              {parts.map((part, j) =>
+                part.kind === 'math' ? (
+                  <MathTex key={`t-${index}-${j}`} tex={part.tex} display={part.display} raw={part.raw} />
+                ) : (
+                  <span key={`t-${index}-${j}`}>{rubyOf(part.text)}</span>
+                ),
+              )}
+            </span>
+          )
+        }
         const ann = chunk.ann
         const isOpen = openId === ann.id
         const person = ann.kind === 'person' || ann.kind === 'organization'
