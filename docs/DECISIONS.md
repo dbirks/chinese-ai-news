@@ -199,6 +199,8 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   VER-03's disclosure); `review.independent` is still recorded in the API and admin.
 - Headlines translate the original headline faithfully in its own voice (summarize v5): no "allegedly", "reportedly",
   "author argues" unless the Chinese has one. 2 of 217 live headlines had added a hedge. Summaries keep attributing.
+- Review is split so both reviewers work in parallel: summaries on inkling-2-mini, translations on qwen3-8-27b
+  (the 27B's four slots were all on translation reviews while 79 summary reviews waited and inkling sat idle).
 - Concurrency raised by the owner: flash-next 6, qwen3-8-27b 4, inkling 4 (was 2/2/1); worker threads 16, DB pool 20.
 - Trends page (/trending) rebuilt to the design prototype's "Stories · A" screen and linked: a "Trends" nav tab
   between Voices and Glossary, "All trends →" under the home rail. List left, selected theme right (title, Chinese

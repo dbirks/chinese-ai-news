@@ -12,7 +12,7 @@ qwen27 = "david-birks/qwen3-8-27b"
 # Which model alias each stage uses. Author/reviewer pairs should differ (independent review).
 classify = "flash"
 summarize = "flash"
-review_summary = "qwen27"  # D-035: was inkling (one call at a time, ~6 stories/hour)
+review_summary = "inkling"  # D-035: inkling (4 slots) reviews summaries, qwen27 (4 slots) reviews translations
 translate = "flash"
 review_translation = "qwen27"
 # Used for a chunk only after the primary reviewer returned nothing on an earlier attempt; disclosed as self-checked.
