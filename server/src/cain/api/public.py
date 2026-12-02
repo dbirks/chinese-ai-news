@@ -346,6 +346,14 @@ def post_correction(payload: schemas.CorrectionIn, request: Request):
 
 # ─────────────── health ───────────────
 
+@router.get("/live")
+def live() -> dict[str, bool]:
+    """Liveness only: the process is up and serving. No database or DNS lookups (D-036): a cluster DNS blip made
+    `/api/health` fail and the kubelet restarted a healthy API seven times in two hours. Readiness keeps using
+    `/api/health`, so traffic still stops while the database is unreachable."""
+    return {"ok": True}
+
+
 @router.get("/health", response_model=schemas.Health)
 def health():
     ok = True

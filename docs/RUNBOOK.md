@@ -10,6 +10,8 @@ $K exec deploy/chinese-ai-news-worker -- cain jobs stats --json
 ## Health at a glance
 
 - `GET /api/health` → db status, last successful poll, last trend run, queue counts.
+- `GET /api/live` → liveness only (no database or DNS): the kubelet's liveness probe uses it, so a DNS or database
+  blip takes the API out of rotation (readiness on `/api/health`) instead of restarting it (D-036).
 - `/admin` → Overview: queue by state, budget, source health, articles by status, publish lag (24 h p50/p90 against the
   two-hour aim, with the source's own delay reported separately), open corrections, recent dead jobs.
 - `cain jobs stats --json`: look at `oldest_queued_s` and dead counts.

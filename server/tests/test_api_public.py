@@ -478,6 +478,19 @@ def test_corrections_accepted_then_rate_limited(client):
 
 # ─────────────── health, headers, openapi ───────────────
 
+def test_live_answers_without_the_database(client, monkeypatch):
+    """D-036: the liveness probe must not depend on the database or DNS; /api/health stays the readiness check."""
+    from cain import db as cain_db
+
+    def unreachable(*_a, **_k):
+        raise OSError("failed to resolve host 'chinese-ai-news-postgres'")
+
+    monkeypatch.setattr(cain_db, "conn", unreachable)
+    r = client.get("/api/live")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert client.get("/api/health").status_code == 503  # readiness still reports the outage
+
+
 def test_health(client):
     add_source()
     r = client.get("/api/health")
