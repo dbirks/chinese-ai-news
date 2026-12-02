@@ -42,6 +42,17 @@
   display: none;
 }
 
+/* --- loading skeleton (D-036 §4.6): the real layout, not a feed ---
+   `.methods`, `.dir`, the 6-column `.table` and the stacked `.cards` are the loaded page's own
+   containers, so the placeholder inherits its paddings, rules and responsive swap. Only the wrapper,
+   the band's count bars and the pointer-free rows are declared here. */
+.skeleton {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
 /* --- paper content column --- */
 .body {
   max-width: var(--maxw);
@@ -320,6 +331,10 @@
 
   .body {
     padding: 14px 16px 28px;
+    gap: 12px;
+  }
+
+  .skeleton {
     gap: 12px;
   }
 

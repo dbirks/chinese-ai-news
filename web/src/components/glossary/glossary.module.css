@@ -796,3 +796,120 @@
     margin-left: 0;
   }
 }
+
+/* ── loading skeleton (D-036 §4.1–4.7) ─────────────────────────────────────────
+   The glossary placeholder is the loaded page with every text line swapped for a SkeletonBar, so it
+   reuses the real `.wodStrip` / `.listRow` / `.card` / `.wod` geometry above. These classes only (a)
+   take the pointer affordances away from a placeholder, (b) repeat the cell placement and the step
+   down the real cells get on smaller screens, so a bar is 0.7 × the text it stands in for *there*,
+   and (c) keep the hidden colour chip / bookmark columns empty. Bar height, the gradient stops, the
+   1.6s fixed sweep and reduced motion all live in components/skeleton/skeleton.module.css. */
+.skelStrip,
+.skelWod,
+.skelCard,
+.skelRow {
+  cursor: default;
+}
+
+.skelRow:hover {
+  background: none;
+}
+
+.skelCard:hover {
+  border-color: var(--rule);
+}
+
+.skelStrip:hover,
+.skelWod:hover {
+  background: var(--bar);
+}
+
+/* the tile's "Open entry" line stays where the real one is pinned (its arrow is an icon → hidden) */
+.skWodGo {
+  margin-top: auto;
+}
+
+/* the entry card's swatch + bookmark row keeps its height with both icons hidden */
+.skCardMast {
+  display: block;
+  flex: none;
+  height: 24px;
+}
+
+/* every bar slot is a grid cell in the real column layout, and shrinks to the text it replaces */
+.skRowZh,
+.skRowPy,
+.skRowSense,
+.skRowCat,
+.skRowSeen {
+  display: flex;
+  min-width: 0;
+}
+
+@media (max-width: 1099px) {
+  /* the table loses its Seen-in column here, so the placeholder loses its bar */
+  .skRowSeen {
+    display: none;
+  }
+
+  .skWodZh {
+    --sk-fs: 84px;
+  }
+}
+
+@media (max-width: 699px) {
+  .skRowCat,
+  .skRowSeen {
+    display: none;
+  }
+
+  /* the phone row grid places 中文 left and pinyin over meaning; the bars follow it */
+  .skRowZh {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .skRowPy {
+    grid-column: 2;
+    grid-row: 1;
+    --sk-fs: 12.5px;
+  }
+
+  .skRowSense {
+    grid-column: 2;
+    grid-row: 2;
+    --sk-fs: 14.5px;
+  }
+
+  .skStripZh {
+    --sk-fs: 30px;
+  }
+
+  .skStripPy {
+    --sk-fs: 12.5px;
+  }
+
+  .skStripSense {
+    --sk-fs: 14.5px;
+  }
+
+  .skStripGo {
+    display: none; /* the strip's "Entry" affordance drops out on phones */
+  }
+
+  .skWodZh {
+    --sk-fs: 44px;
+  }
+
+  .skWodPy {
+    --sk-fs: 13.5px;
+  }
+
+  .skWodSense {
+    --sk-fs: 14.5px;
+  }
+
+  .skWodGo {
+    display: none; /* the tile's "Open entry" line drops out on phones, as in the loaded tile */
+  }
+}

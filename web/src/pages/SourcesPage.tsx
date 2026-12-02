@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getSources, type SourceInfo, type SourcesResponse } from '../api/feeds'
-import { FeedState } from '../components/feed/LoadMore'
+import { FeedError } from '../components/feed/LoadMore'
 import { PageBand } from '../components/PageBand'
+import { SkeletonBar, useDelayedFlag } from '../components/skeleton'
 import { hhmm, isoTitle, parseISO } from '../lib/time'
 import styles from './SourcesPage.module.css'
 
@@ -118,7 +119,7 @@ const STATIC_METHOD_TEXT: Record<string, string> = {
     'item is wrong.',
   'Summaries and translations':
     'Summaries and translations are machine-generated. Each article is translated in full by one model and checked against ' +
-    'the Chinese by a second, independent model; the summary is written and checked the same way, and nothing is published ' +
+    'the Chinese by a second model; the summary is written and checked the same way, and nothing is published ' +
     'until both checks pass. A passed check means the English faithfully reflects the Chinese text — it is not a fact-check ' +
     'of the article.',
   'Known limits':
@@ -193,6 +194,103 @@ function Checked({ iso }: { iso: string | null }) {
   return <span className={styles.checked} title={isoTitle(iso)}>{checkedLabel(iso)}</span>
 }
 
+/** One directory row worth of bar widths (the real column widths come from `.table`). */
+const SKELETON_ROWS: { name: string; type: string; topics: string; rights: number; status: number; checked: number }[] = [
+  { name: '58%', type: '72%', topics: '84%', rights: 96, status: 62, checked: 54 },
+  { name: '42%', type: '58%', topics: '64%', rights: 74, status: 48, checked: 62 },
+  { name: '66%', type: '66%', topics: '90%', rights: 88, status: 56, checked: 44 },
+  { name: '50%', type: '70%', topics: '58%', rights: 110, status: 66, checked: 58 },
+  { name: '62%', type: '54%', topics: '78%', rights: 70, status: 44, checked: 50 },
+  { name: '46%', type: '62%', topics: '70%', rights: 92, status: 58, checked: 64 },
+  { name: '70%', type: '50%', topics: '60%', rights: 80, status: 50, checked: 46 },
+  { name: '54%', type: '68%', topics: '88%', rights: 100, status: 60, checked: 56 },
+]
+
+/** The band's health counts as three pairs of dark bars (D-036 §4.5: the band renders at once). */
+function CountsSkeleton() {
+  return (
+    <div className={styles.counts} aria-hidden="true" data-testid="source-counts-loading">
+      {[
+        { n: 22, l: 52 },
+        { n: 14, l: 74 },
+        { n: 14, l: 46 },
+      ].map((c) => (
+        <div className={styles.count} key={c.l}>
+          <SkeletonBar onDark width={c.n} fontSize={34} lineHeight={1} />
+          <SkeletonBar onDark width={c.l} fontSize={12.5} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * /sources placeholder (D-036 §4.6): the page's real layout, not a feed — the four method blocks in
+ * the static copy the page already ships, the "Monitored sources" label, and a directory skeleton in
+ * the same 6-column table the loaded page uses (the same stacked cards below 1100px). No counts, no
+ * chips and no dots while the numbers are still unknown.
+ */
+function SourcesSkeleton() {
+  const blocks = methodBlocks('') // the four static blocks: no API call needed for them
+  return (
+    <div className={styles.skeleton} data-testid="sources-loading" aria-busy="true">
+      <span className="visually-hidden">Loading sources…</span>
+      <div className={styles.methods} aria-hidden="true">
+        {blocks.map((block) => (
+          <section className={styles.method} key={block.heading}>
+            <h2 className={styles.methodHeading}>{block.heading}</h2>
+            <p className={styles.methodText}>{block.text}</p>
+          </section>
+        ))}
+      </div>
+
+      <div className={styles.dir}>
+        <span className={styles.dirLabel}>Monitored sources</span>
+        <table className={styles.table} aria-hidden="true">
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Type</th>
+              <th scope="col">Topics</th>
+              <th scope="col">We publish</th>
+              <th scope="col">Status</th>
+              <th scope="col">Checked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SKELETON_ROWS.map((row, i) => (
+              <tr key={i}>
+                <td><SkeletonBar width={row.name} fontSize={15} lineHeight={1.35} /></td>
+                <td><SkeletonBar width={row.type} fontSize={14} /></td>
+                <td><SkeletonBar width={row.topics} fontSize={14} /></td>
+                <td><SkeletonBar width={row.rights} fontSize={12} /></td>
+                <td><SkeletonBar width={row.status} fontSize={13} /></td>
+                <td><SkeletonBar width={row.checked} fontSize={12.5} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <ul className={styles.cards} aria-hidden="true">
+          {SKELETON_ROWS.map((row, i) => (
+            <li className={styles.card} key={i}>
+              <div className={styles.cardTop}>
+                <SkeletonBar width={row.name} fontSize={15} lineHeight={1.35} />
+                <SkeletonBar width={row.status} fontSize={13} />
+              </div>
+              <SkeletonBar width={row.topics} fontSize={13} />
+              <div className={styles.cardBottom}>
+                <SkeletonBar width={row.rights} fontSize={12} />
+                <SkeletonBar width={row.checked} fontSize={12} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 /**
  * /sources (RIGHTS-05, ED-05): the monitored-source directory — what each source is, what we're allowed to
  * publish from it, and whether it's healthy. D-036 §7: four method blocks between the band and the table,
@@ -215,6 +313,9 @@ export function SourcesPage() {
 
   const settled = result !== null && result.attempt === attempt ? result : null
   const data = settled?.status === 'ok' ? settled.data : null
+  // D-036 §4.7: nothing on screen before 150ms, so a fast load never flashes the skeleton (§4.5: the
+  // band itself is there from the first paint, counts included).
+  const showSkeleton = useDelayedFlag(settled === null, 150)
 
   return (
     <div className={styles.page} data-testid="sources-page">
@@ -238,84 +339,88 @@ export function SourcesPage() {
                 </div>
               ))}
             </div>
+          ) : settled === null ? (
+            <CountsSkeleton />
           ) : undefined
         }
       />
       <div className={styles.body}>
-        <FeedState loading={settled === null} error={settled?.status === 'error'} onRetry={() => setAttempt((n) => n + 1)}>
-          {data ? (
-            <>
-              <div className={styles.methods} data-testid="methodology">
-                {methodBlocks(data.methodology_md).map((block) => (
-                  <section className={styles.method} key={block.heading}>
-                    <h2 className={styles.methodHeading}>{block.heading}</h2>
-                    <p className={styles.methodText}>{block.text}</p>
-                  </section>
-                ))}
-              </div>
+        {settled === null ? (
+          showSkeleton ? <SourcesSkeleton /> : null
+        ) : settled.status === 'error' ? (
+          <FeedError onRetry={() => setAttempt((n) => n + 1)} />
+        ) : (
+          <>
+            <div className={styles.methods} data-testid="methodology">
+              {methodBlocks(data!.methodology_md).map((block) => (
+                <section className={styles.method} key={block.heading}>
+                  <h2 className={styles.methodHeading}>{block.heading}</h2>
+                  <p className={styles.methodText}>{block.text}</p>
+                </section>
+              ))}
+            </div>
 
-              <div className={styles.dir}>
-                <span className={styles.dirLabel} data-testid="sources-dir-label">
-                  Monitored sources
-                </span>
-                <table className={styles.table} data-testid="sources-table">
-                  <caption className="visually-hidden">Monitored sources</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Source</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Topics</th>
-                      <th scope="col">We publish</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Checked</th>
+            <div className={styles.dir}>
+              <span className={styles.dirLabel} data-testid="sources-dir-label">
+                Monitored sources
+              </span>
+              <table className={styles.table} data-testid="sources-table">
+                <caption className="visually-hidden">Monitored sources</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Topics</th>
+                    <th scope="col">We publish</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Checked</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data!.sources.map((s) => (
+                    <tr key={s.id} data-testid={`source-row-${s.id}`}>
+                      <td><SourceName source={s} /></td>
+                      <td className={styles.cellText}>{humanizeSourceType(s.source_type)}</td>
+                      <td className={styles.cellText}>{s.topics?.length ? s.topics.join(', ') : '—'}</td>
+                      <td><RightsChip mode={s.rights_mode} /></td>
+                      <td><StatusMark status={s.status} id={s.id} /></td>
+                      <td><Checked iso={s.last_success_at} /></td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.sources.map((s) => (
-                      <tr key={s.id} data-testid={`source-row-${s.id}`}>
-                        <td><SourceName source={s} /></td>
-                        <td className={styles.cellText}>{humanizeSourceType(s.source_type)}</td>
-                        <td className={styles.cellText}>{s.topics?.length ? s.topics.join(', ') : '—'}</td>
-                        <td><RightsChip mode={s.rights_mode} /></td>
-                        <td><StatusMark status={s.status} id={s.id} /></td>
-                        <td><Checked iso={s.last_success_at} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <ul className={styles.cards} data-testid="sources-cards">
-                  {data.sources.map((s) => (
-                    <li key={s.id} className={styles.card} data-testid={`source-card-${s.id}`}>
-                      <div className={styles.cardTop}>
-                        <SourceName source={s} />
-                        <StatusMark status={s.status} id={s.id} />
-                      </div>
-                      <p className={styles.cardMeta}>
-                        {humanizeSourceType(s.source_type)}
-                        {s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}
-                      </p>
-                      <div className={styles.cardBottom}>
-                        <RightsChip mode={s.rights_mode} />
-                        <span className={styles.cardChecked}>
-                          checked <Checked iso={s.last_success_at} />
-                        </span>
-                      </div>
-                    </li>
                   ))}
-                </ul>
-              </div>
+                </tbody>
+              </table>
 
-              {/* D-036 §7.3: one muted credit line under the table (the "machine-generated" notice now
-                  lives in the "Summaries and translations" block). */}
-              <p className={styles.credit} data-testid="sources-credit">
-                Chinese is set in KingHwa OldSong (<span lang="zh-Hant">京華老宋体</span>) by TerryWang, used under the
-                author&apos;s{' '}
-                <a className={styles.creditLink} href="/fonts/LICENSE-KingHwaOldSong.txt">free-use licence</a>.
-              </p>
-            </>
-          ) : null}
-        </FeedState>
+              <ul className={styles.cards} data-testid="sources-cards">
+                {data!.sources.map((s) => (
+                  <li key={s.id} className={styles.card} data-testid={`source-card-${s.id}`}>
+                    <div className={styles.cardTop}>
+                      <SourceName source={s} />
+                      <StatusMark status={s.status} id={s.id} />
+                    </div>
+                    <p className={styles.cardMeta}>
+                      {humanizeSourceType(s.source_type)}
+                      {s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}
+                    </p>
+                    <div className={styles.cardBottom}>
+                      <RightsChip mode={s.rights_mode} />
+                      <span className={styles.cardChecked}>
+                        checked <Checked iso={s.last_success_at} />
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* D-036 §7.3: one muted credit line under the table (the "machine-generated" notice now
+                lives in the "Summaries and translations" block). */}
+            <p className={styles.credit} data-testid="sources-credit">
+              Chinese is set in KingHwa OldSong (<span lang="zh-Hant">京華老宋体</span>) by TerryWang, used under the
+              author&apos;s{' '}
+              <a className={styles.creditLink} href="/fonts/LICENSE-KingHwaOldSong.txt">free-use licence</a>.
+            </p>
+          </>
+        )}
       </div>
     </div>
   )

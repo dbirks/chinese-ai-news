@@ -275,9 +275,21 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   segments — byline/credit lines (`编辑 | …`, `作者｜…`), a QbitAI `发自 凹非寺` dateline, a WeChat 公众号 attribution or
   `本文来自微信公众号` repost line, a subscribe/電子報 promo or site note (`solidot…常见问题`, `Matrix 首页推荐`, the
   少数派 disclaimer, a bare `消息`/`日期` label) and the headline repeated as the first paragraph (the caller passes the
-  article's own title: `articles.original_title` at projection, the feed headline as `extract_article(feed_title=…)`).
+  article's own title: `articles.original_title` at projection, and `extract_article(…, feed_title=…)` at
+  extraction, which the queue caller should hand it the moment it is free to edit that file).
   Head rules see only the first four segments and stop at the first real one; the tail keeps the same last-third rule,
   now with 延伸閱讀：/【推薦閱讀】/相關閱讀/推薦文章 as cut points and a trailing-junk loop that also drops editor
   credits, `（完）`/`-完-`/`© …`/`[/faq]` end marks, `◆ ` and `…2026-11-28` related-link lines and short promo lines.
   Nothing in the middle is ever touched (a byline-looking sentence or a 参考资料 / 写在最后 heading stays), the trimmer
-  never empties a body, and the extraction-side entry point is renamed `trim_body_segments` for the wider rule.
+  never empties a body, a code segment is never chrome, and a *heading* that repeats the headline is kept — it is the
+  story's own structure and the annotate stage anchors glossary terms on it (AC-13), so only a plain paragraph echoing
+  the title goes. The extraction-side entry point is renamed `trim_body_segments` for the wider rule.
+- Page-shaped loading skeletons, part 2 — Glossary and Sources (handoff §4.6, worker `d036-skel-pages`): the glossary
+  placeholder is now the view the reader is looking at — List draws the black word-of-the-day strip above the real
+  column headings and ten rows of bars (five per row: the category colour chip and the bookmark stay hidden, so the
+  category cell is one short bar), Cards draw the real 6/3/2-column grid with the 2×2 black tile and eight entry cards.
+  `SourcesPage` no longer loads through the feed skeleton: the band (with its three counts as dark bars, §4.5), the four
+  method blocks as the static copy the page already ships, the mono "Monitored sources" label and an eight-row skeleton in
+  the real 6-column table (the same stacked cards under 1100px) are the placeholder, and no health number, rights chip or
+  status dot is drawn before the API answers. Both pages go through `useDelayedFlag(…, 150)` so a fast load never flashes
+  them (§4.7); the word of the day only appears in the placeholder when the URL carries no filter that would hide it.

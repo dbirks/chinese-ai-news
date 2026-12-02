@@ -13,6 +13,8 @@ import { useWordOfDay } from '../components/home/useWordOfDay'
 import { PageBand } from '../components/PageBand'
 import { ListHead, TermCard, TermListRow, WodCard, WodListStrip } from '../components/glossary/Cells'
 import { CategoryChips, ViewSwitch, type GlossaryView } from '../components/glossary/Filters'
+import { SkeletonBar, useDelayedFlag } from '../components/skeleton'
+import cellStyles from '../components/glossary/glossary.module.css'
 import styles from './GlossaryPage.module.css'
 
 function plural(n: number): string {
@@ -26,14 +28,122 @@ function countText(feed: Feed): string {
   return `${feed.items.length} ${plural(feed.items.length)}`
 }
 
-function GlossarySkeleton() {
+/** One list row worth of bar widths (px for the fixed columns, % of the cell for the fluid ones). */
+const LIST_SKELETON_ROWS: { zh: number; pinyin: number; sense: string; category: number; seen: number }[] = [
+  { zh: 44, pinyin: 108, sense: '88%', category: 66, seen: 58 },
+  { zh: 66, pinyin: 88, sense: '74%', category: 54, seen: 44 },
+  { zh: 44, pinyin: 120, sense: '92%', category: 72, seen: 58 },
+  { zh: 88, pinyin: 96, sense: '68%', category: 60, seen: 30 },
+  { zh: 66, pinyin: 76, sense: '84%', category: 48, seen: 58 },
+  { zh: 44, pinyin: 112, sense: '78%', category: 70, seen: 30 },
+  { zh: 88, pinyin: 100, sense: '90%', category: 58, seen: 58 },
+  { zh: 66, pinyin: 84, sense: '70%', category: 64, seen: 44 },
+  { zh: 44, pinyin: 116, sense: '86%', category: 52, seen: 58 },
+  { zh: 66, pinyin: 92, sense: '76%', category: 62, seen: 30 },
+]
+
+/** Card-grid placeholders: hanzi, pinyin and the two meaning lines of an entry card. */
+const CARD_SKELETONS: { zh: number; pinyin: number; sense: [string, string] }[] = [
+  { zh: 66, pinyin: 72, sense: ['94%', '62%'] },
+  { zh: 44, pinyin: 90, sense: ['88%', '74%'] },
+  { zh: 88, pinyin: 60, sense: ['96%', '54%'] },
+  { zh: 66, pinyin: 84, sense: ['90%', '68%'] },
+  { zh: 44, pinyin: 66, sense: ['86%', '46%'] },
+  { zh: 88, pinyin: 78, sense: ['92%', '70%'] },
+  { zh: 66, pinyin: 90, sense: ['84%', '58%'] },
+  { zh: 44, pinyin: 60, sense: ['96%', '64%'] },
+]
+
+/**
+ * List-view placeholder (D-036 §4.6): the real list layout — the black word-of-the-day strip above
+ * the table header (only when the unfiltered view would show one), then ten rows of bars, one per
+ * column. The colour swatch and the bookmark are hidden while loading (§4.1), so the category cell
+ * is a short bar and the last column stays empty.
+ */
+function GlossaryListSkeleton({ showWod }: { showWod: boolean }) {
   return (
-    <div className={styles.skeleton} data-testid="glossary-loading" aria-busy="true">
+    <div className={styles.list} data-testid="glossary-loading" data-view="list" aria-busy="true">
       <span className="visually-hidden">Loading glossary…</span>
-      {[0, 1, 2, 3, 4, 5].map((row) => (
-        <div className={styles.skelCard} key={row} />
+      {showWod ? <WodStripSkeleton /> : null}
+      <ListHead />
+      {LIST_SKELETON_ROWS.map((row, i) => (
+        <div className={`${cellStyles.listRow} ${cellStyles.skelRow}`} key={i}>
+          <span className={cellStyles.skRowZh}>
+            <SkeletonBar width={row.zh} fontSize={22} lineHeight={1.2} />
+          </span>
+          <span className={cellStyles.skRowPy}>
+            <SkeletonBar width={row.pinyin} fontSize={14.5} />
+          </span>
+          <span className={cellStyles.skRowSense}>
+            <SkeletonBar width={row.sense} fontSize={15} />
+          </span>
+          <span className={cellStyles.skRowCat}>
+            <SkeletonBar width={row.category} fontSize={13.5} />
+          </span>
+          <span className={cellStyles.skRowSeen}>
+            <SkeletonBar width={row.seen} fontSize={12.5} />
+          </span>
+        </div>
       ))}
     </div>
+  )
+}
+
+/** Word-of-the-day strip placeholder: same strip, dark bars, no pill colour, no "Entry" arrow. */
+function WodStripSkeleton() {
+  return (
+    <div className={`${cellStyles.wodStrip} ${cellStyles.skelStrip}`} aria-hidden="true">
+      <SkeletonBar onDark width={86} fontSize={42} lineHeight={1} className={cellStyles.skStripZh} />
+      <span className={cellStyles.stripMid}>
+        <SkeletonBar onDark width={116} fontSize={10} lineHeight="20px" className={cellStyles.skStripPill} />
+        <span className={cellStyles.stripLine}>
+          <SkeletonBar onDark width={104} fontSize={15} className={cellStyles.skStripPy} />
+          <SkeletonBar onDark width="72%" fontSize={15.5} lineHeight={1.45} className={cellStyles.skStripSense} />
+        </span>
+      </span>
+      <SkeletonBar onDark width={54} fontSize={13} className={cellStyles.skStripGo} />
+    </div>
+  )
+}
+
+/** Cards-view placeholder: the real grid — a black word-of-the-day tile (2×2) then entry cards. */
+function GlossaryCardsSkeleton({ showWod }: { showWod: boolean }) {
+  return (
+    <div className={styles.cards} data-testid="glossary-loading" data-view="cards" aria-busy="true">
+      <span className="visually-hidden">Loading glossary…</span>
+      {showWod ? (
+        <div className={`${cellStyles.wod} ${cellStyles.skelWod}`} aria-hidden="true">
+          <SkeletonBar onDark width={124} fontSize={10.5} lineHeight="20px" className={cellStyles.skWodPill} />
+          <SkeletonBar onDark width={160} fontSize={110} lineHeight={1.05} className={cellStyles.skWodZh} />
+          <SkeletonBar onDark width={112} fontSize={16} className={cellStyles.skWodPy} />
+          <div className={styles.skLines}>
+            <SkeletonBar onDark width="90%" fontSize={17} lineHeight={1.4} className={cellStyles.skWodSense} />
+            <SkeletonBar onDark width="62%" fontSize={17} lineHeight={1.4} className={cellStyles.skWodSense} />
+          </div>
+          <SkeletonBar onDark width={104} fontSize={13} className={cellStyles.skWodGo} />
+        </div>
+      ) : null}
+      {CARD_SKELETONS.map((card, i) => (
+        <div className={`${cellStyles.card} ${cellStyles.skelCard}`} key={i}>
+          <span className={cellStyles.skCardMast} />
+          <SkeletonBar width={card.zh} fontSize={38} lineHeight={1.2} className={cellStyles.skCardZh} />
+          <SkeletonBar width={card.pinyin} fontSize={13} className={cellStyles.skCardPy} />
+          <div className={styles.skLines}>
+            <SkeletonBar width={card.sense[0]} fontSize={14} lineHeight={1.35} className={cellStyles.skCardSense} />
+            <SkeletonBar width={card.sense[1]} fontSize={14} lineHeight={1.35} className={cellStyles.skCardSense} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The glossary placeholder for the view the reader is looking at (D-036 §4.6). */
+function GlossarySkeleton({ view, showWod }: { view: GlossaryView; showWod: boolean }) {
+  return view === 'list' ? (
+    <GlossaryListSkeleton showWod={showWod} />
+  ) : (
+    <GlossaryCardsSkeleton showWod={showWod} />
   )
 }
 
@@ -155,8 +265,14 @@ export function GlossaryPage() {
 
   const settled = feed !== null && feed.key === feedKey && feed.status !== 'error' ? feed : null
 
+  // D-036 §4.7: the placeholder only appears once the first page has been in flight for 150ms, so a
+  // fast load never flashes it. The band above renders at once (§4.5).
+  const showSkeleton = useDelayedFlag(settled === null && feed?.status !== 'error', 150)
+
   // The word of the day leads the unfiltered view and never appears twice (prototype `showWod`).
   const showWod = word !== null && !urlQuery && !category
+  // While the list is still loading the filter state already says whether a tile/strip will lead it.
+  const skeletonShowsWod = !urlQuery && !category
   const items = settled ? (showWod ? settled.items.filter((entry) => entry.id !== word!.entry.id) : settled.items) : []
 
   const count = settled ? countText(settled) : null
@@ -217,9 +333,9 @@ export function GlossaryPage() {
                 </button>
               </p>
             </div>
-          ) : (
-            <GlossarySkeleton />
-          )
+          ) : showSkeleton ? (
+            <GlossarySkeleton view={view} showWod={skeletonShowsWod} />
+          ) : null
         ) : (
           <>
             {settled.items.length === 0 ? (

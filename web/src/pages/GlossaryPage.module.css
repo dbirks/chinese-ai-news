@@ -172,26 +172,15 @@
   color: var(--ink-2);
 }
 
-.skeleton {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.skelCard {
-  min-height: 150px;
-  background: var(--paper-2);
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
+/* ── loading skeleton (D-036 §4.6) ───────────────────────────────────────────
+   The placeholder reuses `.cards` / `.list` above, so it inherits the real grid, the
+   row rules and the band strip; only the wrapped multi-line bars need a container. The
+   bar sizing, the shimmer and the reduced-motion rule live in components/skeleton. */
+.skLines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
 }
 
 /* ── responsive ──────────────────────────────────────────────────────────── */
@@ -204,8 +193,7 @@
     margin-left: var(--s3);
   }
 
-  .cards,
-  .skeleton {
+  .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -230,17 +218,12 @@
     padding: 14px 16px 28px;
   }
 
-  .cards,
-  .skeleton {
+  .cards {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
 
   .empty {
     font-size: 15px;
-  }
-
-  .skelCard {
-    min-height: 130px;
   }
 }
