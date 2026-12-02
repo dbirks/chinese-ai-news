@@ -55,7 +55,7 @@ negative_cache_days = 7
 
 [concurrency]
 # Max simultaneous model calls per model alias (enforced by the job queue's resource buckets).
-"model:flash" = 2  # owner 2026-12-02: back to two flash-next calls at once (ceiling 6)
+"model:flash" = 6  # owner 2026-12-02 (later): flash-next back up after its upgrade, six at once
 "model:inkling" = 4  # owner 2026-12-01: up to four (was 1)
 "model:qwen27" = 4  # owner 2026-12-01: up to four; the reviewer
 # Max simultaneous fetches per host, and total fetch jobs.

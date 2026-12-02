@@ -202,7 +202,7 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Review is split so both reviewers work in parallel: summaries on inkling-2-mini, translations on qwen3-8-27b
   (the 27B's four slots were all on translation reviews while 79 summary reviews waited and inkling sat idle).
 - Concurrency raised by the owner: flash-next 6, qwen3-8-27b 4, inkling 4 (was 2/2/1); worker threads 16, DB pool 20.
-  2026-12-02: the owner set flash-next back to 2 (6 stays the ceiling).
+  2026-12-02: the owner set flash-next back to 2 (6 stays the ceiling). Later the same day, after flash-next's upgrade, back to 6.
 - Trends page (/trending) rebuilt to the design prototype's "Stories · A" screen and linked: a "Trends" nav tab
   between Voices and Glossary, "All trends →" under the home rail. List left, selected theme right (title, Chinese
   title, full overview, coverage timeline, articles); phones expand in place; `?t=` keeps the selection. The
