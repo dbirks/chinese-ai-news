@@ -225,3 +225,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   site name on every story, and 64 live headlines had been translated from page titles ("OSCHINA - Open Source × AI
   · Developer Ecosystem Community").
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.
+- Black page bands render full-bleed (`design/prototype-d036/README.md` §1.1, handoff `d036-shell`): `PageBand .band`
+  uses `margin-inline: calc(50% - 50vw)` to break out of the centred `--maxw` shell and span the window like the
+  masthead and footer, while `.inner` stays a centred `--maxw` column; verified `scrollWidth === innerWidth` (no
+  horizontal scroll) at 1600 and 390. ArticleHeader's band and page skeletons follow the same treatment (later workers).
+- Main nav orders Trends ahead of Voices (§2.1): Top · Latest · Trends · Voices · Glossary · Saved (route `/trending`).

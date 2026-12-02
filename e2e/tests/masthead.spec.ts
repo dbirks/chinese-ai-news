@@ -86,7 +86,7 @@ async function geometry(page: Page): Promise<Geometry> {
   })
 }
 
-const NAV_LABELS = ['Top', 'Latest', 'Voices', 'Trends', 'Glossary', 'Saved'] // D-034: the trends page got its tab back
+const NAV_LABELS = ['Top', 'Latest', 'Trends', 'Voices', 'Glossary', 'Saved'] // D-036 §2.1: Trends moves ahead of Voices
 
 test.describe('desktop (1280x900)', () => {
   test.use({ viewport: { width: 1280, height: 900 } })

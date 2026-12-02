@@ -8,6 +8,9 @@ html {
   font-synthesis: style;
   /* The masthead is sticky (D-033): in-page jumps (#seg- links, scrollIntoView) land below it, not under it. */
   scroll-padding-top: 60px;
+  /* D-036: the full-bleed black bands use margin-inline: calc(50% - 50vw); with a classic (space-taking) scrollbar
+     100vw is wider than the page, so clip the overshoot. `clip` (not `hidden`) keeps the sticky masthead working. */
+  overflow-x: clip;
 }
 
 @media (max-width: 699px) {

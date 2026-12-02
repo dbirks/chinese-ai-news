@@ -2,6 +2,11 @@
 .band {
   background: var(--bar);
   color: var(--on-bar);
+  /* D-036 §1.1: the band sits inside the centred, --maxw-capped .shell, so a plain block would stop short of the
+     window edges on wide screens. Break it out to full bleed (the same span as the sticky masthead and the footer)
+     with symmetric negative margins; .inner keeps the 1280px column centred. 50vw can overshoot the viewport by half
+     the classic scrollbar, so this is verified to keep scrollWidth === innerWidth (no horizontal scroll). */
+  margin-inline: calc(50% - 50vw);
 }
 
 .inner {

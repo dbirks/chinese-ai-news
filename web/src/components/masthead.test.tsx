@@ -12,7 +12,7 @@ vi.mock('../api/feeds', async (importOriginal) => ({
   search,
 }))
 
-const LABELS = ['Top', 'Latest', 'Voices', 'Trends', 'Glossary', 'Saved']
+const LABELS = ['Top', 'Latest', 'Trends', 'Voices', 'Glossary', 'Saved']
 
 afterEach(() => {
   cleanup()
@@ -58,7 +58,7 @@ function linkFor(label: string): HTMLAnchorElement {
 }
 
 describe('masthead', () => {
-  it('renders exactly the six main tabs, in order, with Trends between Voices and Glossary', () => {
+  it('renders exactly the six main tabs, in order, with Trends between Latest and Voices', () => {
     renderMasthead('/latest')
     expect(navLinks().map((a) => a.textContent)).toEqual(LABELS)
     expect(within(screen.getByTestId('masthead')).getByRole('link', { name: 'Chinese AI News' })).toBeTruthy()
