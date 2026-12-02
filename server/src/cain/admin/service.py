@@ -582,9 +582,13 @@ def check_source(source_id: str, *, allow_private: bool = False) -> dict[str, An
     adapter = ADAPTERS.get(source.get("adapter") or "")
     if adapter is None:
         raise AdminError(f"no adapter named {source.get('adapter')!r}")
+    previous_allow_private: bool | None = None
     if allow_private:
         from cain.config import settings
 
+        # Process-wide cached setting: put it back in `finally` so a dry-run can never leave the
+        # worker fetching private addresses (SEC-02).
+        previous_allow_private = settings().fetch_allow_private
         settings().fetch_allow_private = True
     started = _now()
     try:
@@ -592,6 +596,11 @@ def check_source(source_id: str, *, allow_private: bool = False) -> dict[str, An
     except Exception as exc:  # noqa: BLE001 - surface any connector failure to the operator
         return {"source_id": source_id, "ok": False, "error": f"{type(exc).__name__}: {exc}",
                 "item_count": 0, "newest": None, "titles": []}
+    finally:
+        if previous_allow_private is not None:
+            from cain.config import settings
+
+            settings().fetch_allow_private = previous_allow_private
     items = list(result.items)
     dated = [it.published_at for it in items if it.published_at is not None]
     newest = _iso(max(dated)) if dated else None

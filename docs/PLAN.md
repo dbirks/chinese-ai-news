@@ -107,4 +107,4 @@ After each wave I'll push to `main` and send you a short report with home-page s
 - "Agentic": the repo is built to be maintained by agents. That means AGENTS.md, project skills, a JSON-emitting ops CLI, versioned prompt files, declarative source adapters, and fixture-based tests an agent can run.
 - Fonts: Source Serif 4 + IBM Plex Sans/Mono, final (2026-11-28); the Literata/Public Sans switcher was removed.
 - Columns: Models & Research · Voices · Open Source & Engineering · Industry & Society (approved).
-- Scope: complete working P0 product, deployed to home k8s (Flux, `~/dev/home-k8s`) with a Tailscale ingress address.
+- Scope: complete working P0 product, deployed to the owner's Kubernetes cluster through Flux.

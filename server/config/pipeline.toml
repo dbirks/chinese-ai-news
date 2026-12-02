@@ -40,7 +40,7 @@ qwen27 = "flash"
 wikipedia_base = { zh = "https://zh.wikipedia.org", en = "https://en.wikipedia.org" }
 max_per_article = 8
 cache_days = 30
-# D-031: web results (private SearXNG, CAIN_SEARCH_URL) shown to the model per name.
+# D-031: web results (the app's SearXNG at CAIN_SEARCH_URL) shown to the model per name.
 search_results = 6
 # Seconds between search queries (the engines behind SearXNG throttle bursts).
 search_min_interval_s = 4

@@ -6,7 +6,7 @@
 - Implementation contract: `docs/ARCHITECTURE.md` (layout, schema, queue, model layer, API types). Change it before
   changing an interface. Decisions: `docs/DECISIONS.md` and `docs/adr/`.
 - Traceability: `docs/REQUIREMENTS.md` maps requirement IDs to code and tests; keep it current when you change behaviour.
-- Operating: `docs/RUNBOOK.md`. Sources: `docs/SOURCES.md`.
+- Operating: `docs/RUNBOOK.md`. Sources: `server/config/sources.yaml` (each entry carries its terms notes).
 
 ## Skills (in `.agents/skills/`, also linked as `.claude/skills`)
 
@@ -15,7 +15,7 @@
 | `add-source` | add or repair a source (feed or HTML list), verify it, enable it |
 | `tune-pipeline` | change model per role, concurrency, budgets, cadence, ranking, prompt versions without code |
 | `operate-pipeline` | inspect queue/sources/budget, retry, reprocess, withdraw, change rights |
-| `deploy-home-k8s` | release, roll back, rotate secrets, scale the worker on the home cluster |
+| `deploy-home-k8s` | release, roll back, rotate secrets, scale the worker on the production cluster |
 
 When you work out something non-obvious, add or improve a skill (frontmatter `name` must match the folder).
 
@@ -45,7 +45,7 @@ uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jo
 - All fetching goes through `cain.fetch.safe` (SSRF-safe) and respects robots.txt; no paywall/login/anti-bot bypass.
 - Tests use the fake provider and local fixture servers. Fixture content must be obviously synthetic.
 - Never commit secrets, real article bodies, `.env`, or credentials. Use `kubectl … --dry-run=client -o yaml | sops
-  encrypt` for cluster secrets (home-k8s is a public repo).
+  encrypt` for cluster secrets (the infrastructure repo is public).
 - Visual design: Claude Design concept 10d ("Column paper", see `design/`) with the D-032 masthead and home
   top; Latin fonts are Source Serif 4 + IBM Plex only, Chinese is KingHwa OldSong (regular weight only, never bold).
   Use tokens from `web/src/styles/tokens.css`; check phone (390px) and desktop (1280px) with Playwright screenshots.

@@ -5,7 +5,7 @@ D-033 wants an intro under every byline (up to ``[entities] max_per_article`` in
 
 1. Names on ``[entities] well_known`` are marked well-known: never looked up, never underlined.
 2. Otherwise we gather sources — the Wikipedia lead paragraph when a page exists (robots-allowed ``/wiki/`` pages)
-   and the top results of a web search (the app's private SearXNG) for the name, and for the name plus what the
+   and the top results of a web search (the app's SearXNG instance) for the name, and for the name plus what the
    article says about it — and the ``entity_profile`` model judges, in the article's context, whether the sources
    are about the same entity (two different people can share a name), whether a reader gains anything from knowing
    this name at all (D-034 step 0: a pseudonymous interviewee or a name without a surname gets no card), whether US

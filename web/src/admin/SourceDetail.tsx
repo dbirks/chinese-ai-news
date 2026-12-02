@@ -16,9 +16,9 @@ interface Source {
 type ListResp = { sources: Source[]; count: number }
 
 const RIGHTS = ['link_only', 'summary_only', 'excerpt', 'full']
-// ADR 0005: the owner's own sources publish on the basis of the private tailnet they run the
-// pipeline on, so `owner_private_tailnet` is a real basis an editor must be able to record.
-const BASIS = ['unknown', 'public_feed_summary', 'owned_fixture', 'owner_private_tailnet']
+// ADR 0005: `owner_accepted` records that the owner reviewed this source's terms and accepted full
+// translation for it, so it is a real basis an editor must be able to record.
+const BASIS = ['unknown', 'public_feed_summary', 'owned_fixture', 'owner_accepted']
 
 export function SourceDetail() {
   const { id = '' } = useParams()

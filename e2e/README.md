@@ -47,7 +47,7 @@ Ordering notes worth knowing before you edit this:
 * Everything runs against the seeded demo corpus. Find your article with `demoLabArticles()` /
   `demoArticles(request, sourceId)` from `global-setup.ts` rather than hard-coding an id.
 * The corpus matches the ADR 0005 policy, so the specs assert the policy rather than fighting it:
-  `demo_lab` (rights_basis `owned_fixture`) and `demo_notes` (rights_basis `owner_private_tailnet`)
+  `demo_lab` (rights_basis `owned_fixture`) and `demo_notes` (rights_basis `owner_accepted`)
   both have `rights_mode: full`, clear the completeness gate and publish **only** as `mode: full`
   cards (zh + en segments, glossary annotations). `demo_limited` is `summary_only`, so it can never
   satisfy the gate: its two articles are extracted, screened and summarised, then held in the

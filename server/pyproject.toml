@@ -1,7 +1,8 @@
 [project]
 name = "cain"
 version = "0.1.0"
-description = "Add your description here"
+description = "Chinese AI News: full English translations of Chinese writing on AI, reviewed by a second model"
+license = "Apache-2.0"
 readme = "README.md"
 authors = [
     { name = "David Birks", email = "david@birks.dev" }

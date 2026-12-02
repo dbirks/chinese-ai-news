@@ -15,12 +15,12 @@ Status values: proposed, accepted, superseded, blocked. User-stated requirements
 | D-009 | proposed | Independent configurable model roles, evaluate fidelity and costs before selecting providers. |
 | D-010 | proposed | Rights-aware summary/link default; full bilingual publication only where appropriately authorized. |
 | D-011 | proposed | Automated low-risk curation with human override and quarantine of problematic outputs. |
-| D-012 | accepted | Private repo on main; deployed tailnet-only on the owner's home k8s (Flux) — owner decision 2026-11-28. |
+| D-012 | superseded | Private repo, tailnet-only deployment (owner, 2026-11-28) — superseded by D-037: public repo, public site. |
 | D-013 | accepted | Queue in Postgres with resource buckets (ADR 0002). |
 | D-014 | accepted | Models: Collective flash-next + inkling-2-mini only; author/reviewer split (ADR 0003). |
 | D-016 | accepted | Typography: Source Serif 4 + IBM Plex Sans/Mono only (Latin; Chinese is KingHwa OldSong, D-032); font switcher removed (owner, 2026-11-28). This supersedes the original build goal's "live toggle between Source Serif 4 + IBM Plex and Literata + Public Sans": the toggle existed only to let the owner choose, and the owner chose. |
 | D-015 | superseded | Live sources summary/link-only by default (ADR 0004) — superseded by D-022. |
-| D-022 | accepted | Owner: publish only fully translated + independently reviewed articles with a reviewed summary; live sources rights_mode full on the private tailnet (ADR 0005). Revisit before any public deployment. |
+| D-022 | accepted | Owner: publish only fully translated + independently reviewed articles with a reviewed summary; live sources rights_mode full (ADR 0005). Revisited for the public site in D-037. |
 | D-023 | accepted | Owner: article pages show friendly model names, no Chinese subtitle, no report-a-problem form, provenance in a box under the text (ADM-03 public form and PROV-02 exact-id display renegotiated; data unchanged, visible in admin). |
 
 ## Renegotiated P0 requirements (2026-11-28)
@@ -81,8 +81,7 @@ Supersedes D-030's Wikipedia-only backgrounds. The owner wants a short intro for
 products an American reader would not know, written from a web search (Wikipedia used when there is a page), and
 checked against the article because two people can share a name (two different people named Li Feifei).
 
-- Search: the app's own private SearXNG (`chinese-ai-news-search` in home-k8s, ClusterIP only, `CAIN_SEARCH_URL`).
-  The cluster's shared SearXNG was down and belongs to another app. Queries are spaced (`search_min_interval_s`)
+- Search: the app's own SearXNG instance, reachable only inside the cluster (`CAIN_SEARCH_URL`). Queries are spaced (`search_min_interval_s`)
   because the engines throttle bursts; a throttled empty answer is not cached.
 - `entity_profile` v3 sees the article context, the Wikipedia lead `[w]` and web results `[r1…]`, and returns
   same_entity, familiarity (household|niche), a 1–3 sentence intro and the source ids it used.
@@ -189,7 +188,7 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
   source's first poll (whole feed, up to 184 posts) cannot spend the daily slots on old posts or fill Voices with
   stale dates.
 - 13 personal AI/tech blogs added for Voices (researched by a pi worker, every feed curl-verified, robots allows `*`;
-  see docs/SOURCES.md). echovic.com stays off: its feed is 9.4 MB, over the 5 MB fetch cap.
+  see their `terms_notes` in server/config/sources.yaml). echovic.com stays off: its feed is 9.4 MB, over the 5 MB fetch cap.
 - Owner asked for the Chinese "Hacker News" sites: Solidot and V2EX's openai node added. Not added: Readhub (an
   aggregator of outlets we already read), 36Kr (anti-bot on the main feed; only 2-line newsflashes work), 机器之心
   (no feed), Jike and Zhihu (login/anti-bot), Juejin (short user posts). QbitAI and OSChina were already in.
@@ -349,3 +348,23 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   in name resolution". When `EAI_AGAIN` appears anywhere in a failure's exception chain, the runner now files it as
   `outage`: re-queued in 5 minutes without using an attempt, for as long as the resolver stays down. "Name or service
   not known" (`EAI_NONAME`, the site's own domain is gone) stays an ordinary transient failure that can die.
+
+## D-037: Public repo and public site — sources whose terms forbid translation are dropped (owner, 2026-12-02)
+
+- The repo is prepared to go public and the site is public at chinese-ai.news. An audit (12 read-only auditors plus
+  gitleaks and trufflehog over every commit) found no credentials in the tree or history.
+- Rights (owner: "I want full translations… I don't want summary only"): the site keeps publishing full translations
+  only, with no summary/link fallback. Sources whose own terms forbid reprinting or derivatives are not used: kexuefm and
+  ruanyifeng (CC BY-NC-ND), qbitai and diygod (禁止转载 / 未经授权不得转载), sspai and ithome_tw (no republication), and
+  techorange_tw (all rights reserved, no permission). Each was lowered to `link_only` and disabled through the audited
+  rights path, which withdrew its 154 published stories. The basis label `owner_private_tailnet` is now
+  `owner_accepted` (the owner checked that source's terms). A test keeps any source with forbidding terms disabled.
+- Private infrastructure leaves the repo: no default Collective URL (`CAIN_LLM_BASE_URL` must be set), no tailnet
+  hostname, kubectl context, cluster paths or neighbouring apps' secret names in docs or skills. The deploy skill reads
+  cluster specifics from a gitignored `local.md`. `docs/SOURCES.md` is gone — each source's terms notes live in
+  `server/config/sources.yaml`.
+- Hardening that ships with it: admin responses are `private, no-store`; the fetcher blocks every non-global address
+  (including 100.64.0.0/10); an admin "check source" with private addresses allowed no longer leaves that switch on;
+  `CAIN_SESSION_SECRET` has no default; CI permissions are per job and every action is pinned by commit; the image
+  carries only the docs it reads. Licence: Apache-2.0.
+

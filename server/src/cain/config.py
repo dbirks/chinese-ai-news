@@ -10,12 +10,48 @@ from __future__ import annotations
 import functools
 import os
 import pathlib
+import secrets
 import tomllib
 from typing import Any
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_SERVER_DIR = pathlib.Path(__file__).resolve().parents[2]
+
+# Salt for rate-limit pseudonyms when CAIN_SESSION_SECRET is unset. Generated once per process so
+# hashes stay stable inside it; a restart rotates them, which only resets the sliding windows.
+_PROCESS_SESSION_SALT: str | None = None
+# CAIN_SESSION_SECRET exactly as configured, remembered by the validator: `session_secret` itself
+# holds the effective salt once defaults are applied, so the startup check needs the raw value.
+_SESSION_SECRET_RAW: dict[str, str] = {"configured": ""}
+
+
+def _process_session_salt() -> str:
+    global _PROCESS_SESSION_SALT
+    if _PROCESS_SESSION_SALT is None:
+        _PROCESS_SESSION_SALT = secrets.token_hex(32)
+    return _PROCESS_SESSION_SALT
+
+
+def effective_session_secret() -> str:
+    """Salt to use for hashed client ids: the configured secret, or a random per-process one."""
+    return settings().session_secret or _process_session_salt()
+
+
+def configured_session_secret() -> str:
+    """The CAIN_SESSION_SECRET value exactly as configured ('' when unset).
+
+    Touches ``settings()`` first: the raw value is recorded while the (cached) settings object is
+    built, so a caller must not read the record before that happens.
+    """
+    settings()
+    return _SESSION_SECRET_RAW["configured"]
+
+
+def session_secret_weak() -> bool:
+    """True when CAIN_SESSION_SECRET is unset or too short to be a good salt (startup warning)."""
+    return len(configured_session_secret()) < 32
 
 
 class Settings(BaseSettings):
@@ -23,13 +59,22 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://cain:cain@127.0.0.1:55433/cain"
     db_pool_size: int = 24  # 18 worker threads + dispatcher (owner 2026-12-02)
-    # LLM Collective (OpenAI-compatible). Key is a secret: never log it.
-    llm_base_url: str = "https://llm-collective.e-gineering.com/v1"
+    # LLM Collective (OpenAI-compatible). The base URL and key are operator secrets: no default host
+    # ships with the code, so a public checkout can never point workers at someone's private gateway.
+    llm_base_url: str = ""
     llm_api_key: str = ""
     # "fake" forces the deterministic fake provider (tests/CI/demo).
     llm_provider: str = "collective"
     admin_token: str = ""            # bootstrap admin login secret; empty disables admin login
-    session_secret: str = "dev-only-change-me"
+    # Salt for rate-limit pseudonyms; empty = random per-process value (see _process_session_salt).
+    session_secret: str = ""
+
+    @model_validator(mode="after")
+    def _fill_session_secret(self) -> Settings:
+        _SESSION_SECRET_RAW["configured"] = self.session_secret
+        if not self.session_secret:
+            self.session_secret = _process_session_salt()
+        return self
     pipeline_config: str = str(REPO_SERVER_DIR / "config" / "pipeline.toml")
     sources_file: str = str(REPO_SERVER_DIR / "config" / "sources.yaml")
     public_base_url: str = "http://localhost:5173"

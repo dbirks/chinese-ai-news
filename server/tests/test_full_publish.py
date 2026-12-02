@@ -52,7 +52,9 @@ from cain.publish import gate, snapshot
 from cain.sources import registry as source_registry
 
 INCOMPLETE_REASON = "Still being translated and checked."
-TAILNET_NOTE = " Full translation on the owner's private tailnet (ADR 0005)."
+#: Terms that forbid what the site does (republication / derivatives); owner decision 2026-12-02 (ADR 0005).
+FORBIDDING_TERMS = ("禁止转载", "不得以任何形式转载", "BY-NC-ND", "BY-ND", "no republication", "forbid republication",
+                    "forbids bulk training and republication", "no reprint")
 
 
 @pytest.fixture(autouse=True)
@@ -586,16 +588,26 @@ def test_extract_keeps_an_unknown_date_unknown(monkeypatch, full_only):
 
 
 # ─────────────────────────── source registry rights (ADR 0005) ───────────────────────────
-def test_shipped_sources_are_full_rights_on_the_tailnet():
+def test_shipped_sources_are_full_rights_with_terms_checked():
     source_registry.sync_from_yaml()
     enabled = source_registry.list_sources(enabled_only=True)
     assert len(enabled) >= 10, "the shipped registry has live sources"
     for source in enabled:
         assert source["rights_mode"] == "full", source["id"]
-        assert source["rights_basis"] == "owner_private_tailnet", source["id"]
+        assert source["rights_basis"] == "owner_accepted", source["id"]
         assert source["max_excerpt_chars"] == 0, source["id"]
-        assert source["terms_notes"] and source["terms_notes"].endswith(TAILNET_NOTE.strip()), \
-            source["id"]
+        notes = source["terms_notes"] or ""
+        assert notes, source["id"]
+        assert not any(term.lower() in notes.lower() for term in FORBIDDING_TERMS), \
+            f"{source['id']}: its terms forbid republication or derivatives, so it must not be enabled"
+
+
+def test_sources_whose_terms_forbid_translation_are_off_and_link_only():
+    source_registry.sync_from_yaml()
+    for sid in ("kexuefm", "qbitai", "ruanyifeng", "sspai", "diygod", "ithome_tw", "techorange_tw"):
+        source = source_registry.get_source(sid)
+        assert source is not None, sid
+        assert source["enabled"] is False and source["rights_mode"] == "link_only", sid
 
 
 def test_registry_sync_updates_rights_on_existing_rows(tmp_path):
@@ -615,11 +627,11 @@ def test_registry_sync_updates_rights_on_existing_rows(tmp_path):
     second.write_text(first.read_text(encoding="utf-8")
                       .replace("rights_mode: summary_only", "rights_mode: full")
                       .replace("rights_basis: public_feed_summary",
-                               "rights_basis: owner_private_tailnet")
+                               "rights_basis: owner_accepted")
                       .replace("max_excerpt_chars: 400", "max_excerpt_chars: 0"), encoding="utf-8")
     assert source_registry.sync_from_yaml(second)["updated"] == 1
     after = source_registry.get_source("src_tailnet")
-    assert after["rights_mode"] == "full" and after["rights_basis"] == "owner_private_tailnet"
+    assert after["rights_mode"] == "full" and after["rights_basis"] == "owner_accepted"
     assert after["max_excerpt_chars"] == 0
 
 

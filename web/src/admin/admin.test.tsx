@@ -368,7 +368,7 @@ const annotationsFixture = {
 
 const sourceFixture = {
   id: 'src_lab', name: 'Example Lab', name_zh: null, homepage: 'https://example.test', adapter: 'rss',
-  source_type: 'independent_blog', section_hint: null, rights_mode: 'full', rights_basis: 'owner_private_tailnet',
+  source_type: 'independent_blog', section_hint: null, rights_mode: 'full', rights_basis: 'owner_accepted',
   enabled: true, poll_interval_s: 900, priority: 50, max_excerpt_chars: 0, allow_model_processing: true,
   last_attempt_at: null, last_success_at: null, consecutive_errors: 0, last_error: null,
   next_due_at: null, backoff_until: null, adapter_config: {}, recent_polls: [],
@@ -521,14 +521,14 @@ describe('annotation review (ANN-07)', () => {
 })
 
 describe('rights basis options (ADR 0005)', () => {
-  it('offers owner_private_tailnet as a rights basis, showing the current one', async () => {
+  it('offers owner_accepted as a rights basis, showing the current one', async () => {
     mockGapFetch()
     renderAdmin('/admin/sources/src_lab')
     await screen.findByTestId('rights-form')
     const basis = screen.getByTestId('rights-basis') as HTMLSelectElement
     const options = Array.from(basis.options).map((o) => o.value)
-    expect(options).toContain('owner_private_tailnet')
-    expect(options).toEqual(['unknown', 'public_feed_summary', 'owned_fixture', 'owner_private_tailnet'])
+    expect(options).toContain('owner_accepted')
+    expect(options).toEqual(['unknown', 'public_feed_summary', 'owned_fixture', 'owner_accepted'])
     // the current ceiling of this source is shown where the form is labelled
     expect(screen.getByTestId('rights-form').textContent).toContain('currently full')
   })

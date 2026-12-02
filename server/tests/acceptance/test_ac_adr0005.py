@@ -30,7 +30,7 @@ def test_adr0005_only_complete_full_rights_articles_publish_and_nothing_else_lea
     """AC-20 (ADR 0005): a summary_only source never publishes or leaks; a full source publishes complete articles."""
     _live_policy(monkeypatch)
     now = datetime.now(UTC)
-    pipe.source("adr5_full", rights_mode="full", rights_basis="owner_private_tailnet",
+    pipe.source("adr5_full", rights_mode="full", rights_basis="owner_accepted",
                 items=[{"slug": "a", "title": "示例：完整翻译的文章", "paragraphs": FULL, "date": rfc822(now)}])
     pipe.source("adr5_limited", rights_mode="summary_only",
                 items=[{"slug": "b", "title": "示例：受限来源的文章", "paragraphs": LIMITED, "date": rfc822(now)}])
@@ -59,7 +59,7 @@ def test_adr0005_incomplete_translation_is_never_public(pipe, client, fake, monk
     """AC-06/AC-08 (ADR 0005): a translation that fails its independent review keeps the whole article off the site."""
     _live_policy(monkeypatch)
     fake.script["ReviewOutput"] = []  # summary review passes via the generator
-    pipe.source("adr5_fail", rights_mode="full", rights_basis="owner_private_tailnet",
+    pipe.source("adr5_fail", rights_mode="full", rights_basis="owner_accepted",
                 items=[{"slug": "c", "title": "示例：翻译未通过检查", "paragraphs": FULL,
                         "date": rfc822(datetime.now(UTC))}])
 

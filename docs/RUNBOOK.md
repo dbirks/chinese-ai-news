@@ -3,7 +3,7 @@
 All commands accept `--json`. Locally run them from `server/` with `uv run cain …`. In the cluster:
 
 ```sh
-K="kubectl --context admin@home -n default"
+K="kubectl --context <context> -n <namespace>"   # cluster values: deploy-home-k8s skill
 $K exec deploy/chinese-ai-news-worker -- cain jobs stats --json
 ```
 
@@ -27,11 +27,11 @@ published only when its translation and both reviews are finished — see "Why i
 ## Deploy and roll back
 
 - **Deploy:** push to `main`. CI tests, builds and pushes `ghcr.io/dbirks/chinese-ai-news:main`. Flux image automation in
-  home-k8s rewrites the digest marker in `apps/chinese-ai-news/chinese-ai-news.yaml` and rolls both Deployments within
+  the infrastructure repo rewrites the image digest marker in the app manifest and rolls both Deployments within
   about 10 minutes. The `bootstrap` init container runs migrations, source sync and glossary seed (all idempotent).
-- **Roll back:** in home-k8s, set the image line to the previous `main@sha256:…` digest (from `git log`). Temporarily
+- **Roll back:** in the infrastructure repo, set the image line to the previous `main@sha256:…` digest (from `git log`). Temporarily
   delete the `$imagepolicy` comment, or suspend the automation with
-  `flux suspend image update chinese-ai-news -n flux-system`, then commit and push.
+  `flux suspend image update chinese-ai-news -n <flux namespace>`, then commit and push.
 - **Pause the pipeline:** scale `chinese-ai-news-worker` to `replicas: 0` in git. The API keeps serving the last
   snapshots.
 
@@ -42,7 +42,7 @@ published only when its translation and both reviews are finished — see "Why i
    disallow are never retried: the source backs off for 24h.
 3. Run `cain sources check <id> --json`, a dry run that writes nothing. Fix the feed URL or selectors in
    `config/sources.yaml` (see the `add-source` skill), then run `cain sources sync` and `cain sources poll <id>`.
-4. If the site's terms changed, run `cain sources disable <id> --reason "…"` and record it in docs/SOURCES.md.
+4. If the site's terms changed, run `cain sources disable <id> --reason "…"` and record why in its `terms_notes` in `server/config/sources.yaml`.
 
 ## Model provider outage or overload (LLM Collective)
 
@@ -98,7 +98,7 @@ daily ceiling of stories that can even *start* this route, and the queue drains 
 
 Enrichment jobs pause (they stay queued with error class `budget`, attempt not consumed), while polling continues.
 There are two ceilings in `[budget]`, both checked against committed usage plus in-flight reservations
-(`pipeline/runs.py:_reserve`): `daily_tokens` (4 M) over today, and `monthly_tokens` (60 M) over the current UTC calendar
+(`pipeline/runs.py:_reserve`): `daily_tokens` over today, and `monthly_tokens` over the current UTC calendar
 month — a month that is already spent pauses enrichment even on a fresh day. Cost is recorded as tokens only (ADR 0003).
 
 ```sh
@@ -126,11 +126,9 @@ lower a verification standard to stay inside a budget.
   `cain sources sync` also moves the ceiling (it is not a health column), but that path waits for the daily `reconcile`
   sweep to revalidate the affected snapshots — the admin action does it on the spot. There is no `sources rights` CLI
   command: the CLI reads the registry (`cain sources list/show`) and writes only via `sync/enable/disable/poll/add`.
-- **ADR 0005:** every live source runs `rights_mode: full` on the basis `owner_private_tailnet`. Dropping a source below
-  `full` means its stories stop being publishable altogether (the completeness policy needs full rights), not that they
-  fall back to summary cards — expect them to come down. The quiet path back to ADR 0004 behaviour is documented in
-  `docs/adr/0005-full-translation-publishing.md`: set the sources to `summary_only` **and**
-  `[publication].require_full_translation = false`.
+- **ADR 0005:** the site publishes full translations only. Every live source runs `rights_mode: full` on the basis
+  `owner_accepted` (the owner reviewed its terms). A source whose terms forbid republication or derivatives is not
+  used: lower it to `link_only` and disable it — its published stories come down (there is no summary fallback).
 - Every action is audited in `editorial_actions`. Clients that already downloaded content cannot be recalled.
 
 ## Rolling a story back to an earlier version (PROV-04)
@@ -167,12 +165,12 @@ still raw-SQL territory. The move is recorded in `editorial_actions` with the ac
 
 ## Backups and restore
 
-Nightly at 03:30 UTC the `chinese-ai-news-backup` CronJob (home-k8s) runs `cain backup dump`. It writes a portable gzip
-file (one JSON header plus COPY data per table, no `pg_dump` version coupling) to the `chinese-ai-news-backups` PVC and
+Nightly at 03:30 UTC the `chinese-ai-news-backup` CronJob runs `cain backup dump`. It writes a portable gzip
+file (one JSON header plus COPY data per table, no `pg_dump` version coupling) to a backup PVC and
 keeps 14 days. Run one by hand:
 
 ```sh
-K="kubectl --context admin@home -n default"
+K="kubectl --context <context> -n <namespace>"
 $K create job --from=cronjob/chinese-ai-news-backup backup-manual-$(date +%s)
 $K exec deploy/chinese-ai-news-worker -- cain backup dump /tmp/now.cainbak.gz --json   # ad hoc, inside a pod
 ```
@@ -238,12 +236,12 @@ and lands in `editorial_actions`.
 
 ## Key compromise
 
-Rotate the Collective key in the Collective, re-create `apps/chinese-ai-news/chinese-ai-news-secrets.enc.yaml` with
-`kubectl create secret … --dry-run=client -o yaml | sops encrypt …` (see home-k8s AGENTS.md), and push. Reloader restarts
+Rotate the Collective key in the Collective, re-create the app's SOPS-encrypted secret in the infrastructure repo with
+`kubectl create secret … --dry-run=client -o yaml | sops encrypt …`, and push. Reloader restarts
 the pods. Rotate `CAIN_ADMIN_TOKEN` the same way; existing admin sessions expire within 12h, or truncate `admin_sessions`.
 
 ## Suspicious feed or content
 
 Fetched text is untrusted data. It is delimited in prompts, outputs are schema-validated, and publication is a
 deterministic gate. If a source starts serving injection attempts or abusive content: disable it, withdraw affected
-articles, and note it in docs/SOURCES.md.
+articles, and note it in its `terms_notes` in `server/config/sources.yaml`.

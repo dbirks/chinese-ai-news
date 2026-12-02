@@ -1,6 +1,6 @@
-# Source registry seed (synced to `sources` table).
-# See docs/SOURCES.md for candidate verification results and rights notes.
-# Every enabled source was live-verified on 2026-11-28 with User-Agent: ChineseAINewsBot/0.1.
+# Source registry seed (synced to the `sources` table on bootstrap; the table is the truth).
+# Every entry records its rights basis, terms notes and the date it was last verified (`verified_at`).
+# Disabled entries stay here on purpose: their notes say why they are not used.
 
 sources:
   # ───────────────────────── Models & Research ─────────────────────────
@@ -18,13 +18,13 @@ sources:
       feed_url: https://kexue.fm/feed
     poll_interval_s: 14400
     priority: 85
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 2009-2026 Scientific Spaces (苏剑林)"
     license_url: https://creativecommons.org/licenses/by-nc-nd/2.5/cn/
-    terms_notes: "CC BY-NC-ND 2.5 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty; /feed and /archives/* return 200 (homepage / returned 403 on fast repeat). Feed provides ~700-char excerpts. Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): CC BY-NC-ND forbids derivatives; a translation is one. CC BY-NC-ND 2.5 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty; /feed and /archives/* return 200 (homepage / returned 403 on fast repeat). Feed provides ~700-char excerpts."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
 
@@ -45,11 +45,11 @@ sources:
     poll_interval_s: 14400
     priority: 75
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 美团技术团队"
     license_url: null
-    terms_notes: "No explicit license statement on homepage/about; /robots.txt returns 200 VuePress HTML fallback (no disallow rules). Atom feed provides full content (~18,672 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "No explicit license statement on homepage/about; /robots.txt returns 200 VuePress HTML fallback (no disallow rules). Atom feed provides full content (~18,672 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-26", full_content: true, robots: allowed}
@@ -75,11 +75,11 @@ sources:
     poll_interval_s: 14400
     priority: 80
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 2026 Bytedance Seed"
     license_url: null
-    terms_notes: "robots.txt has 'User-Agent: * Allow: /'. No RSS feed (rss.xml returns HTML), but /zh/research is server-rendered with YYYY.MM.DD dates. All rights reserved implied; summary-only link-back. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt has 'User-Agent: * Allow: /'. No RSS feed (rss.xml returns HTML), but /zh/research is server-rendered with YYYY.MM.DD dates. No licence statement (all rights reserved by default)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 5, newest: "2026-11-09", full_content: false, robots: allowed}
@@ -100,13 +100,13 @@ sources:
       feed_url: https://www.qbitai.com/feed
     poll_interval_s: 3600
     priority: 70
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 量子位 (北京极客伙伴科技有限公司)"
     license_url: null
-    terms_notes: "Footer states '版权所有，未经授权不得以任何形式转载及使用'. robots.txt disallows /wp-admin/ only; /feed and articles allowed. Feed provides short excerpts (~21 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid reprinting or use without authorization. Footer states '版权所有，未经授权不得以任何形式转载及使用'. robots.txt disallows /wp-admin/ only; /feed and articles allowed. Feed provides short excerpts (~21 avg chars)."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
 
@@ -125,13 +125,13 @@ sources:
       feed_url: https://www.ruanyifeng.com/blog/atom.xml
     poll_interval_s: 21600
     priority: 80
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 阮一峰"
     license_url: http://creativecommons.org/licenses/by-nc-nd/3.0/deed.zh
-    terms_notes: "CC BY-NC-ND 3.0 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty. Direct atom.xml returns full weekly essays (~14,000 chars). Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): CC BY-NC-ND forbids derivatives; a translation is one. CC BY-NC-ND 3.0 CN (non-commercial, no derivatives, attribution required). robots.txt is 200 empty. Direct atom.xml returns full weekly essays (~14,000 chars)."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 3, newest: "2026-11-27", full_content: true, robots: allowed}
 
@@ -150,11 +150,11 @@ sources:
     poll_interval_s: 3600
     priority: 75
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 2026 China Digital Times"
     license_url: https://chinadigitaltimes.net/chinese/copyright
-    terms_notes: "robots.txt allows * with 'Content-Signal: search=yes,ai-train=no,use=reference' (disallows specific training/AI-agent bots). Copyright page grants free use with attribution for CDT originals while noting archived third-party works remain copyrighted by original authors. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt allows * with 'Content-Signal: search=yes,ai-train=no,use=reference' (disallows specific training/AI-agent bots). Copyright page grants free use with attribution for CDT originals while noting archived third-party works remain copyrighted by original authors."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 7, newest: "2026-11-28", full_content: true, robots: allowed}
@@ -174,11 +174,11 @@ sources:
     poll_interval_s: 14400
     priority: 70
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 宝玉"
     license_url: null
-    terms_notes: "Footer states '本站原创内容，独家授权赛博禅心公众号发布。' robots.txt has 'User-Agent: * Allow: /'. Predominantly zh-Hans with occasional English posts; feed carries short excerpts. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Footer states '本站原创内容，独家授权赛博禅心公众号发布。' robots.txt has 'User-Agent: * Allow: /'. Predominantly zh-Hans with occasional English posts; feed carries short excerpts."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 50, newest: "2026-10-20", full_content: false, robots: allowed}
@@ -199,13 +199,13 @@ sources:
       feed_url: https://sspai.com/feed
     poll_interval_s: 3600
     priority: 65
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 少数派 (深圳市烧麦网络科技有限公司)"
     license_url: null
-    terms_notes: "Article footer states copyright belongs to author with exclusive license to sspai; no republication without permission. robots.txt allows /feed and /post/*. Feed carries short excerpts. Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid republication without permission. Article footer states copyright belongs to author with exclusive license to sspai; no republication without permission. robots.txt allows /feed and /post/*. Feed carries short excerpts."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-28", full_content: false, robots: allowed}
 
@@ -225,11 +225,11 @@ sources:
     poll_interval_s: 21600
     priority: 75
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 1992–2026 dfine"
     license_url: null
-    terms_notes: "robots.txt has 'User-agent: * Allow: /' and explicitly allows AI crawlers. Footer states '© 1992–2026 dfine'. Atom feed carries full content. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt has 'User-agent: * Allow: /' and explicitly allows AI crawlers. Footer states '© 1992–2026 dfine'. Atom feed carries full content."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 20, newest: "2026-11-20", full_content: true, robots: allowed}
@@ -249,11 +249,11 @@ sources:
     poll_interval_s: 21600
     priority: 70
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 云风"
     license_url: null
-    terms_notes: "robots.txt returns 404 (no restrictions). No explicit license statement on homepage/posts; default summary-only. Atom feed carries full content (~3,823 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt returns 404 (no restrictions). No explicit license statement on homepage/posts. Atom feed carries full content (~3,823 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 15, newest: "2026-11-20", full_content: true, robots: allowed}
@@ -273,11 +273,11 @@ sources:
     poll_interval_s: 21600
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Phodal"
     license_url: null
-    terms_notes: "robots.txt returns 404 (no restrictions). Feed provides short excerpts (~90 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt returns 404 (no restrictions). Feed provides short excerpts (~90 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 20, newest: "2026-10-30", full_content: false, robots: allowed}
@@ -296,13 +296,13 @@ sources:
       feed_url: https://diygod.cc/feed
     poll_interval_s: 21600
     priority: 65
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 2026 DIYgod"
     license_url: null
-    terms_notes: "Footer states '© 2026 DIYgod，版权所有，禁止转载，转发需注明出处'. robots.txt has 'User-agent: * Allow: /'. Feed carries full content; strict summary_only. Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid reprinting. Footer states '© 2026 DIYgod，版权所有，禁止转载，转发需注明出处'. robots.txt has 'User-agent: * Allow: /'. Feed carries full content; strict summary_only."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 5, newest: "2026-10-20", full_content: true, robots: allowed}
 
@@ -321,11 +321,11 @@ sources:
     poll_interval_s: 3600
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© OSCHINA"
     license_url: null
-    terms_notes: "robots.txt allows /news/ and /news/rss (disallows /action/, /admin/, /code/download_src, /webVisit/, /search/). Feed provides short excerpts (~178 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt allows /news/ and /news/rss (disallows /action/, /admin/, /code/download_src, /webVisit/, /search/). Feed provides short excerpts (~178 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 50, newest: "2026-11-27", full_content: false, robots: allowed}
@@ -345,11 +345,11 @@ sources:
     poll_interval_s: 43200
     priority: 60
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 2026 HelloGitHub"
     license_url: null
-    terms_notes: "robots.txt has 'User-agent: * Allow: /' (disallows images and wp-* paths). Monthly cadence (12h poll). Feed carries short excerpts (~152 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt has 'User-agent: * Allow: /' (disallows images and wp-* paths). Monthly cadence (12h poll). Feed carries short excerpts (~152 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 128, newest: "2026-11-27", full_content: false, robots: allowed}
@@ -371,13 +371,13 @@ sources:
       feed_url: https://www.ithome.com.tw/rss.xml
     poll_interval_s: 3600
     priority: 80
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 電週文化事業 / iThome"
     license_url: https://www.ithome.com.tw/aboutus
-    terms_notes: "robots.txt has Crawl-delay: 10 and 'Content-Signal: search=yes, ai-input=yes, ai-train=no'; explicitly permits search & real-time citation with attribution/link, forbids bulk training and republication. Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid republication. robots.txt has Crawl-delay: 10 and 'Content-Signal: search=yes, ai-input=yes, ai-train=no'; explicitly permits search & real-time citation with attribution/link, forbids bulk training and republication."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-28", full_content: true, robots: allowed}
 
@@ -396,11 +396,11 @@ sources:
     poll_interval_s: 3600
     priority: 75
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© INSIDE"
     license_url: null
-    terms_notes: "robots.txt allows * on / and /feed/rss (disallows /api/, /member/, /search and training bots GPTBot/ClaudeBot/etc.). Feed carries full content (~3,626 avg chars). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt allows * on / and /feed/rss (disallows /api/, /member/, /search and training bots GPTBot/ClaudeBot/etc.). Feed carries full content (~3,626 avg chars)."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 10, newest: "2026-11-28", full_content: true, robots: allowed}
@@ -421,13 +421,13 @@ sources:
       feed_url: https://techorange.com/feed/
     poll_interval_s: 3600
     priority: 75
-    rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_mode: link_only
+    rights_basis: unknown
     max_excerpt_chars: 0
     attribution: "© 2026 流線傳媒股份有限公司 (TechOrange 科技報橘)"
     license_url: null
-    terms_notes: "robots.txt allows * (disallows /wp/wp-admin/ only). Feed <copyright> declares '© 2026 TechOrange 科技報橘' and footer reserves all rights; summary-only. Full translation on the owner's private tailnet (ADR 0005)."
-    enabled: true
+    terms_notes: "NOT USED (owner, 2026-12-02): Footer reserves all rights and the feed declares copyright; no permission to republish. robots.txt allows * (disallows /wp/wp-admin/ only). Feed <copyright> declares '© 2026 TechOrange 科技報橘' and footer reserves all rights; summary-only."
+    enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 20, newest: "2026-11-28", full_content: true, robots: allowed}
 
@@ -450,11 +450,11 @@ sources:
     poll_interval_s: 3600
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 虎嗅网"
     license_url: null
-    terms_notes: "RSS (/rss/0.xml) timed out; /channel/105.html is server-rendered and allowed by robots.txt. Dates on list page are relative (e.g. '4小时前'). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "RSS (/rss/0.xml) timed out; /channel/105.html is server-rendered and allowed by robots.txt. Dates on list page are relative (e.g. '4小时前')."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 12, newest: "2026-11-28", full_content: false, robots: allowed}
@@ -478,11 +478,11 @@ sources:
     poll_interval_s: 3600
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 2014-2026 zhidx.com"
     license_url: null
-    terms_notes: "robots.txt disallows /feed/ for * (and /feed returned HTTP 500), while /p/category/人工智能 is allowed and server-rendered with MM-DD dates. Footer reserves all rights. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "robots.txt disallows /feed/ for * (and /feed returned HTTP 500), while /p/category/人工智能 is allowed and server-rendered with MM-DD dates. Footer reserves all rights."
     enabled: true
     verified_at: "2026-11-28"
     verification: {status: 200, items: 15, newest: "2026-11-27", full_content: false, robots: allowed}
@@ -553,11 +553,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 冯若航 (Vonng)"
     license_url: null
-    terms_notes: "Personal blog by 冯若航 (Vonng). Prolific independent engineer/entrepreneur (Pigsty author) whose 'Agent 探路者' column covers real agent/SDD engineering plus cloud-and-chip economics from a Chinese builder's point of view; site-wide feed is https://vonng.com/index.xml if you also want his database and cloud-infrastructure essays. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 29 posts in last 90 days (feed holds 50, spanning 2026-09-19..2026-12-01), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 冯若航 (Vonng). Prolific independent engineer/entrepreneur (Pigsty author) whose 'Agent 探路者' column covers real agent/SDD engineering plus cloud-and-chip economics from a Chinese builder's point of view; site-wide feed is https://vonng.com/index.xml if you also want his database and cloud-infrastructure essays. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 29 posts in last 90 days (feed holds 50, spanning 2026-09-19..2026-12-01), newest 2026-12-01."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -578,11 +578,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 青雲"
     license_url: null
-    terms_notes: "Personal blog by 青雲. A running '从 0 到 1 搭建自己的 Coding Agent' series that dissects Claude Code, Codex, pi and DeepSeek Harness internals in Chinese — the closest thing to a Chinese-language coding-agent textbook published weekly+. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 36 posts in last 90 days (feed holds 184 back to 2023-11), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 青雲. A running '从 0 到 1 搭建自己的 Coding Agent' series that dissects Claude Code, Codex, pi and DeepSeek Harness internals in Chinese — the closest thing to a Chinese-language coding-agent textbook published weekly+. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 36 posts in last 90 days (feed holds 184 back to 2023-11), newest 2026-12-01."
     enabled: false
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -602,11 +602,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 老范"
     license_url: null
-    terms_notes: "Personal blog by 老范. Daily-ish Chinese commentary on the AI/LLM business: chip export controls, Nvidia financing, EV/platform fights, AI unemployment — useful for readers tracking how China's tech industry digests the AI shock. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in the last 8 days (feed capped at 10), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 老范. Daily-ish Chinese commentary on the AI/LLM business: chip export controls, Nvidia financing, EV/platform fights, AI unemployment — useful for readers tracking how China's tech industry digests the AI shock. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in the last 8 days (feed capped at 10), newest 2026-12-01."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -626,11 +626,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Tomorrowbye"
     license_url: null
-    terms_notes: "Personal blog by Tomorrowbye. Careful, sceptical read-throughs of agent engineering claims (multi-agent PR review blind spots, harness adapters, agentic evals, tool retrieval) — a good antidote to hype posts. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 26 posts in last 90 days (feed holds 65 back to 2026-02), newest 2026-12-01. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by Tomorrowbye. Careful, sceptical read-throughs of agent engineering claims (multi-agent PR review blind spots, harness adapters, agentic evals, tool retrieval) — a good antidote to hype posts. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 26 posts in last 90 days (feed holds 65 back to 2026-02), newest 2026-12-01."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -650,11 +650,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 陈然 (Ran Chen)"
     license_url: null
-    terms_notes: "Personal blog by 陈然 (Ran Chen). Independent writer/researcher on working *with* AI — one-person-company practice, AI-native organisations, token economics, and explicit pushback against romanticising 'AI transformation'; also runs a weekly newsletter. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 40 posts in last 90 days (feed holds 100 back to 2025-06), newest 2026-11-25. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 陈然 (Ran Chen). Independent writer/researcher on working *with* AI — one-person-company practice, AI-native organisations, token economics, and explicit pushback against romanticising 'AI transformation'; also runs a weekly newsletter. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 40 posts in last 90 days (feed holds 100 back to 2025-06), newest 2026-11-25."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -674,11 +674,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Charlestar (GitHub: charlestar)"
     license_url: null
-    terms_notes: "Personal blog by Charlestar (GitHub: charlestar). Deep LLM-inference systems writing in Chinese — Meta ad serving on borrowable GPUs, ByteDance TensorHub weight sync, AdamW/SwiGLU/KV-cache derivations — from someone who actually runs the clusters. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 38 days (feed capped at 10), newest 2026-11-27. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by Charlestar (GitHub: charlestar). Deep LLM-inference systems writing in Chinese — Meta ad serving on borrowable GPUs, ByteDance TensorHub weight sync, AdamW/SwiGLU/KV-cache derivations — from someone who actually runs the clusters. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 38 days (feed capped at 10), newest 2026-11-27."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -698,11 +698,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© AI觀察家"
     license_url: null
-    terms_notes: "Personal blog by AI觀察家. Traditional-Chinese weekly analysis of the AI industry ($200B infrastructure bets, Agent platform wars, enterprise OS angles) with a Taiwan/APAC vantage point that mainland outlets don't offer. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 20 posts in last 85 days (feed capped at 20), newest 2026-11-26. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by AI觀察家. Traditional-Chinese weekly analysis of the AI industry ($200B infrastructure bets, Agent platform wars, enterprise OS angles) with a Taiwan/APAC vantage point that mainland outlets don't offer. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 20 posts in last 85 days (feed capped at 20), newest 2026-11-26."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -722,11 +722,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Erishen"
     license_url: null
-    terms_notes: "Personal blog by Erishen. Senior full-stack engineer publishing his own agent runtime work in Chinese: Lume DSL, Resolve-Lume least-privilege agent architecture, A2A in practice, in-process ABAC — shipped code, not concept pieces. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 43 days (feed capped at 10), newest 2026-11-22. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by Erishen. Senior full-stack engineer publishing his own agent runtime work in Chinese: Lume DSL, Resolve-Lume least-privilege agent architecture, A2A in practice, in-process ABAC — shipped code, not concept pieces. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 43 days (feed capped at 10), newest 2026-11-22."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -746,11 +746,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Innei"
     license_url: null
-    terms_notes: "Personal blog by Innei. Well-known Chinese indie hacker/full-stack dev writing on agent context assembly (DeepSeek 96.2% KV-cache hit-rate notes), skill A/B regression and the aesthetics of AI-era shipping. Note: the feed mixes long posts with short /notes entries, so item length varies a lot. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 54 days (feed capped at 10), newest 2026-11-29. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by Innei. Well-known Chinese indie hacker/full-stack dev writing on agent context assembly (DeepSeek 96.2% KV-cache hit-rate notes), skill A/B regression and the aesthetics of AI-era shipping. Note: the feed mixes long posts with short /notes entries, so item length varies a lot. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 10 posts in last 54 days (feed capped at 10), newest 2026-11-29."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -770,11 +770,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 向阳乔木 (ex-ByteDance commercialisation AI PM)"
     license_url: null
-    terms_notes: "Personal blog by 向阳乔木 (ex-ByteDance commercialisation AI PM). A former ByteDance AI PM turning model releases, agent tools and foreign AI newsletters into hands-on Chinese tutorials and reviews; also runs the 'Next Token' podcast (not in this feed). robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 11 posts in last 90 days (feed holds 50 back to 2026-06), newest 2026-11-19. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 向阳乔木 (ex-ByteDance commercialisation AI PM). A former ByteDance AI PM turning model releases, agent tools and foreign AI newsletters into hands-on Chinese tutorials and reviews; also runs the 'Next Token' podcast (not in this feed). robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 11 posts in last 90 days (feed holds 50 back to 2026-06), newest 2026-11-19."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -794,11 +794,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 范凯"
     license_url: null
-    terms_notes: "Personal blog by 范凯. Long-time Chinese developer-turned-entrepreneur writing a weekly letter on enterprise AI adoption, bots vs agents and building a personal AI practice; the site is a Substack custom domain. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 90 days, weekly (feed holds 20 back to 2025-12), newest 2026-11-24. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 范凯. Long-time Chinese developer-turned-entrepreneur writing a weekly letter on enterprise AI adoption, bots vs agents and building a personal AI practice; the site is a Substack custom domain. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 90 days, weekly (feed holds 20 back to 2025-12), newest 2026-11-24."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -818,11 +818,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© 侯瑞龙 (Raymond Houch)"
     license_url: null
-    terms_notes: "Personal blog by 侯瑞龙 (Raymond Houch). Taiwanese AI/marketing practitioner's weekly report: what he actually built with AI that week, how to delegate to agent CLIs, and Chinese-language profiles of AI operators — practical, non-hyped. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 82 days (feed capped at 10), newest 2026-11-29. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by 侯瑞龙 (Raymond Houch). Taiwanese AI/marketing practitioner's weekly report: what he actually built with AI that week, how to delegate to agent CLIs, and Chinese-language profiles of AI operators — practical, non-hyped. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: full text. Cadence at check: 10 posts in last 82 days (feed capped at 10), newest 2026-11-29."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: true, robots: allowed}
@@ -842,11 +842,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© Zoe"
     license_url: null
-    terms_notes: "Personal blog by Zoe. AI-infra engineer writing Chinese field notes on training and serving numbers (LLaMA 3 70B run cost, TPU vs GPU rooflines, exact FLOPs/KV-cache math) plus honest indie-product post-mortems. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days (feed capped at 20, spans 96 days), newest 2026-11-04. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by Zoe. AI-infra engineer writing Chinese field notes on training and serving numbers (LLaMA 3 70B run cost, TPU vs GPU rooflines, exact FLOPs/KV-cache math) plus honest indie-product post-mortems. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days (feed capped at 20, spans 96 days), newest 2026-11-04."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -866,11 +866,11 @@ sources:
     poll_interval_s: 14400
     priority: 65
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© XINDOO (资深程序员)"
     license_url: null
-    terms_notes: "Personal blog by XINDOO (资深程序员). A 10-year Chinese backend blogger now writing about how AI is changing software orgs ('AI 时代组织该怎么变？ 三家大厂刚给出三个答案', '程序员会消失吗？') — the working-engineer perspective on the Chinese industry. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days, 30 in last 365 (feed holds 100), newest 2026-11-30. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Personal blog by XINDOO (资深程序员). A 10-year Chinese backend blogger now writing about how AI is changing software orgs ('AI 时代组织该怎么变？ 三家大厂刚给出三个答案', '程序员会消失吗？') — the working-engineer perspective on the Chinese industry. robots.txt allows the feed path for '*' (checked 2026-12-01). Feed: excerpts only. Cadence at check: 7 posts in last 90 days, 30 in last 365 (feed holds 100), newest 2026-11-30."
     enabled: true
     verified_at: "2026-12-01"
     verification: {full_content: false, robots: allowed}
@@ -891,11 +891,11 @@ sources:
     poll_interval_s: 3600
     priority: 55
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© solidot.org"
     license_url: null
-    terms_notes: "Community-edited science/tech news (Slashdot model). robots.txt 'User-agent: * Allow: /' (blocks only YisouSpider/Sogou/Yahoo). Feed: 20 items, excerpts. Deferred on 2026-11-28 as a backup to oschina/hellogithub; added 2026-12-01 at the owner's request. Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Community-edited science/tech news (Slashdot model). robots.txt 'User-agent: * Allow: /' (blocks only YisouSpider/Sogou/Yahoo). Feed: 20 items, excerpts. Deferred on 2026-11-28 as a backup to oschina/hellogithub; added 2026-12-01 at the owner's request."
     enabled: true
     verified_at: "2026-12-01"
     verification: {status: 200, items: 20, full_content: false, robots: allowed}
@@ -915,11 +915,11 @@ sources:
     poll_interval_s: 3600
     priority: 50
     rights_mode: full
-    rights_basis: owner_private_tailnet
+    rights_basis: owner_accepted
     max_excerpt_chars: 0
     attribution: "© V2EX and the post's author"
     license_url: null
-    terms_notes: "Developer forum; the openai node is where Chinese developers discuss AI models, tools and pricing. robots.txt disallows only /backstage, /signin, /signout, /settings for '*'. Forum rules forbid users posting AI-generated content and full reposts (a rule for members; we link every story back). Opening posts only, excerpts in the feed. The screener drops low-substance threads (below_threshold). Full translation on the owner's private tailnet (ADR 0005)."
+    terms_notes: "Developer forum; the openai node is where Chinese developers discuss AI models, tools and pricing. robots.txt disallows only /backstage, /signin, /signout, /settings for '*'. Forum rules for members disallow posting AI-generated content or full reposts inside the forum (not a republication licence term; we link every story back). Opening posts only, excerpts in the feed. The screener drops low-substance threads (below_threshold)."
     enabled: true
     verified_at: "2026-12-01"
     verification: {status: 200, items: 50, full_content: false, robots: allowed}

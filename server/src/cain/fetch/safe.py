@@ -2,10 +2,10 @@
 
 Guarantees:
 * only http/https on ports 80/443 (unless ``CAIN_FETCH_ALLOW_PRIVATE`` — tests only);
-* the host is resolved once and *every* address is checked against the private / loopback /
-  link-local / multicast / reserved / metadata ranges; the request is then sent to that
-  validated IP (Host header + TLS SNI keep the original hostname) so DNS rebinding cannot
-  swap the address between check and connect;
+* the host is resolved once and *every* address is checked against the non-global ranges (private,
+  loopback, link-local, carrier-grade NAT / Tailscale, multicast, reserved) and the metadata
+  addresses; the request is then sent to that validated IP (Host header + TLS SNI keep the original
+  hostname) so DNS rebinding cannot swap the address between check and connect;
 * redirects are followed manually and re-validated, bounded by ``max_redirects``;
 * the body is streamed and aborted past ``max_bytes``, counting *decompressed* bytes
   (decompression bombs);
@@ -67,22 +67,25 @@ class FetchResult:
 
 
 def _blocked_ip(ip: str) -> bool:
-    """True when an address must never be contacted."""
+    """True when an address must never be contacted.
+
+    The rule is allowlist-shaped — anything that is not globally routable is blocked — so carrier-grade
+    NAT / Tailscale space (100.64.0.0/10, where ipaddress reports ``is_private`` False) and any future
+    reserved range are covered without a list to maintain. Multicast is blocked explicitly because
+    ipaddress still calls 224.0.0.0/4 "global".
+    """
     try:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return True  # unparseable address -> treat as blocked
     if str(addr) in BLOCKED_IP_LITERALS or addr.compressed in BLOCKED_IP_LITERALS:
         return True
-    return (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-        or (getattr(addr, "ipv4_mapped", None) is not None and _blocked_ip(str(addr.ipv4_mapped)))
-    )
+    if addr.is_multicast:
+        return True
+    mapped = getattr(addr, "ipv4_mapped", None)
+    if mapped is not None:
+        return _blocked_ip(str(mapped))
+    return not addr.is_global
 
 
 def _split(url: str) -> tuple[str, str, int]:

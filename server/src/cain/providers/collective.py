@@ -57,7 +57,9 @@ class CollectiveProvider:
 
     def __init__(self, base_url: str, api_key: str, client: httpx.Client | None = None) -> None:
         if not base_url:
-            raise ValueError("llm_base_url is not configured")
+            # No default gateway ships with the code (public repo): the operator sets CAIN_LLM_BASE_URL,
+            # or runs with CAIN_LLM_PROVIDER=fake for tests/demos.
+            raise ProviderError("CAIN_LLM_BASE_URL is not set")
         self.base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._client = client

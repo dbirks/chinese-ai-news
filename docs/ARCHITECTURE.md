@@ -29,7 +29,7 @@ server/                     uv project, package `cain` (Python 3.14)
 web/                        Vite + React + TS SPA (pnpm). src/{styles,components,pages,api,lib}
 e2e/                        Playwright specs (AC-xx), run against compose or dev servers
 fixtures/                   synthetic/owned articles, feeds, HTML pages (UTF-8). Never real copyrighted bodies.
-deploy/                     Dockerfiles; k8s manifests live in ~/dev/home-k8s
+deploy/                     Dockerfile; k8s manifests live in a separate infrastructure repo
 ```
 
 Processes: `cain api` (uvicorn, port 8000), `cain worker` (dispatcher + N worker threads, one process), Postgres. The web build is static files served by the API container at `/` (SPA fallback) in production; in dev Vite proxies `/api` to the API.

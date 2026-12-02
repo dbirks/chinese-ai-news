@@ -115,7 +115,7 @@ def _site(base_hours_ago: int = 1) -> tuple[dict[str, bytes], list[dict]]:
     # source stays summary_only on purpose: it is the corpus used to test that rule.
     sources = [
         {"id": "demo_notes", "name": "Demo Engineer Notes (sample)", "name_zh": "示例工程笔记",
-         "rights_mode": "full", "rights_basis": "owner_private_tailnet", "source_type": "independent_blog",
+         "rights_mode": "full", "rights_basis": "owner_accepted", "source_type": "independent_blog",
          "section_hint": "open_source", "topics": _TOPICS[0::2]},
         {"id": "demo_lab", "name": "Demo Lab Journal (sample)", "name_zh": "示例实验室期刊",
          "rights_mode": "full", "rights_basis": "owned_fixture", "source_type": "lab",

@@ -3,8 +3,12 @@
 **/__pycache__
 web/dist
 .git
-screenshots
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
 **/.pytest_cache
+**/.ruff_cache
+screenshots/
+.playwright-cli/
+design/
+e2e/

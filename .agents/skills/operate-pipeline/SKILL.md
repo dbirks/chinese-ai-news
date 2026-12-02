@@ -6,7 +6,7 @@ description: Inspect and operate the running pipeline with the cain ops CLI - qu
 # Operate the pipeline
 
 Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`. In the cluster:
-`kubectl --context admin@home exec deploy/chinese-ai-news-worker -- cain … --json`.
+`kubectl --context <context> exec deploy/chinese-ai-news-worker -- cain … --json`.
 
 - Health: `cain jobs stats --json`, `curl -s <site>/api/health`.
 - Stuck/failed: `cain jobs list --state dead --json`, then `cain jobs retry <id>`. Leases expire on their own

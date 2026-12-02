@@ -1,10 +1,11 @@
-"""Web search for entity backgrounds (D-031), through the app's own private SearXNG (JSON API).
+"""Web search for entity backgrounds (D-031), through an operator-configured SearXNG instance (JSON API).
 
-``CAIN_SEARCH_URL`` points at the in-cluster SearXNG (home-k8s ``chinese-ai-news-search``); empty disables search
-(tests, offline demo). The service is a fixed operator-configured internal URL, not fetched content, so it is
-called directly rather than through the SSRF-safe fetcher. Results — title, URL and the engine's snippet — are
-untrusted text that only ever reaches the model inside delimiters. Non-empty answers are cached in
-``entity_lookups`` under ``lang = 'web'`` so a backfill never repeats a query.
+``CAIN_SEARCH_URL`` points at that SearXNG instance (any base URL the operator sets, e.g. a private
+SearXNG deployment); empty disables search (tests, offline demo). The URL is a fixed operator-configured
+endpoint, not fetched content, so it is called directly rather than through the SSRF-safe fetcher. Results
+— title, URL and the engine's snippet — are untrusted text that only ever reaches the model inside
+delimiters. Non-empty answers are cached in ``entity_lookups`` under ``lang = 'web'`` so a backfill never
+repeats a query.
 """
 from __future__ import annotations
 

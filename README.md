@@ -7,12 +7,10 @@ checked each piece and when (provenance), and readers can learn Mandarin terms i
 
 What you will find here is finished work only. **An item is published once its full text has been translated segment by
 segment, that translation has passed an independent second-model review, and the summary has passed its own review**
-(ADR 0005, owner decision 2026-11-28); link-only and summary-only cards are no longer published, and an item still in
-progress simply isn't on the page. Live sources carry `rights_mode: full` on the basis `owner_private_tailnet` — this
-deployment is a private, tailnet-only site, and every item links back prominently to its original; the rights machinery
-(per-source mode, the gate, withdrawal) is untouched, so a future public site goes back to summary/link cards with a
-config change. See [ADR 0005](docs/adr/0005-full-translation-publishing.md) and
-[ADR 0004](docs/adr/0004-rights-default.md). The trade the owner accepted is throughput: each story costs a chunked
+(ADR 0005). Link-only and summary-only cards are not published, and an item still in progress simply isn't on the
+page. Sources are used only when their terms allow a full translation (`rights_mode: full`, basis `owner_accepted`);
+a source whose terms forbid republication or derivative works is not used at all. Every item links back prominently
+to its original. See [ADR 0005](docs/adr/0005-full-translation-publishing.md). The trade the owner accepted is throughput: each story costs a chunked
 translation plus two reviews, so fewer items reach the page and the queue finishes what it starts first
 (`[stage_priority]`).
 
@@ -21,7 +19,7 @@ translation plus two reviews, so fewer items reach the page and the queue finish
 | [Product spec](chinese-ai-news-product-spec.md) | Canonical requirements (IDs like ING-02, AC-20) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Implementation contract: layout, schema, queue, API types |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operating it: deploy, sources, failures, takedowns, backups |
-| [docs/SOURCES.md](docs/SOURCES.md) | Verified source registry and how sources were checked |
+| [docs/FEEDS.md](docs/FEEDS.md) | Public Atom/RSS feeds: URLs, contents, caching |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Requirement → code → test traceability |
 | [docs/DECISIONS.md](docs/DECISIONS.md), [docs/adr/](docs/adr/) | Decisions and their rationale |
 | [AGENTS.md](AGENTS.md), [.agents/skills/](.agents/skills/) | Instructions and skills for coding agents |
@@ -36,7 +34,7 @@ translation plus two reviews, so fewer items reach the page and the queue finish
 ## Quick start (Docker Compose)
 
 ```sh
-git clone git@github.com:dbirks/chinese-ai-news.git && cd chinese-ai-news
+git clone https://github.com/dbirks/chinese-ai-news.git && cd chinese-ai-news
 cp .env.example .env          # set CAIN_LLM_API_KEY (or CAIN_LLM_PROVIDER=fake for an offline demo) and CAIN_ADMIN_TOKEN
 docker compose up --build     # db → migrate (cain bootstrap) → api + worker
 open http://127.0.0.1:8080    # admin at /admin (sign in with CAIN_ADMIN_TOKEN)
@@ -79,7 +77,7 @@ Tests never call the internet or a real model. CI (`.github/workflows/ci.yml`) r
 
 - Secrets and URLs: environment variables `CAIN_*` (see `.env.example` and `server/src/cain/config.py`).
 - Behaviour: `server/config/pipeline.toml`, re-read live by the worker. It sets the model per role, concurrency per
-  model (flash 2, inkling ≤ 1), the publication policy (ADR 0005: `[publication] require_full_translation`,
+  model, the publication policy (ADR 0005: `[publication] require_full_translation`,
   `require_summary`, `max_chars`), daily/monthly token budgets, queue order, cadences, retention windows, ranking and
   trend weights. See the `tune-pipeline` skill.
 - Sources: `server/config/sources.yaml`. See the `add-source` skill.
@@ -87,6 +85,9 @@ Tests never call the internet or a real model. CI (`.github/workflows/ci.yml`) r
 
 ## Deployment
 
-Production runs on the owner's home Kubernetes cluster through Flux (`~/dev/home-k8s/apps/chinese-ai-news/`), reachable
-only over the tailnet at `https://chinese-ai-news.beluga-wyvern.ts.net`. Green builds of `main` roll out automatically
-via Flux image automation. See [docs/RUNBOOK.md](docs/RUNBOOK.md) and the `deploy-home-k8s` skill.
+Production runs at https://chinese-ai.news on the owner's Kubernetes cluster through Flux (manifests live in a separate
+infrastructure repo). Green builds of `main` roll out automatically via Flux image automation. See [docs/RUNBOOK.md](docs/RUNBOOK.md) and the `deploy-home-k8s` skill.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). Fonts keep their own licences (see `web/public/fonts/`).

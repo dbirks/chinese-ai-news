@@ -140,7 +140,7 @@ export async function demoArticles(request: APIRequestContext, sourceId: string)
 /**
  * Every published full-rights demo story (source `demo_lab`), newest first.
  *
- * `demo_lab` (owned fixture) and `demo_notes` (owner_private_tailnet) both clear the ADR 0005 gate;
+ * `demo_lab` (owned fixture) and `demo_notes` (owner_accepted) both clear the ADR 0005 gate;
  * `demo_limited` is summary_only and can therefore never appear here.
  */
 export async function demoLabArticles(request: APIRequestContext): Promise<StoryCard[]> {
