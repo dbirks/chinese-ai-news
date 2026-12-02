@@ -230,6 +230,9 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   rate-limited, 30 invalid) while the 27B sat idle after the translation reviews.
 - Owner (2026-12-02): off inkling-2-mini for now; flash-next 8 and qwen3-8-27b 6 concurrent calls, worker threads 18,
   DB pool 24. The 27B reviews both summaries and translations.
+- Token budget 40M/day and 800M/month (was 20M/400M): the daily cap was reached by 08:00 UTC on Dec 1 and Dec 2 once the
+  catch-up and the new sources landed, which froze every review for the rest of the day. The Collective is self-hosted
+  (cost is GPU time); the owner asked for more throughput.
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.
 - Black page bands render full-bleed (`design/prototype-d036/README.md` §1.1, handoff `d036-shell`): `PageBand .band`
   uses `margin-inline: calc(50% - 50vw)` to break out of the centred `--maxw` shell and span the window like the

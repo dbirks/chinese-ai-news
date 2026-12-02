@@ -105,10 +105,10 @@ max_chars = 20000
 
 [budget]
 # Token budgets (Collective is self-hosted; cost estimate 0 but tokens are capped).
-daily_tokens = 20_000_000  # full translation (ADR 0005) needs ~50k tokens per article
+daily_tokens = 40_000_000  # D-036: was 20M — hit the cap by 08:00 UTC two days running once the catch-up and 15 new sources landed
 # PIPE-07: the calendar-month (UTC) ceiling. Enrichment pauses when committed usage plus
 # in-flight reservations for the current month would pass it, exactly like the daily cap.
-monthly_tokens = 400_000_000
+monthly_tokens = 800_000_000  # D-036: was 400M (40M/day would exhaust it in ten days)
 stage_max_input_chars = 24000
 reserve_per_call_tokens = 6000
 # Output cap per model call (reasoning + JSON). Long articles need room or the JSON is cut off.
