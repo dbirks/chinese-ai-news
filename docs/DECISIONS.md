@@ -339,3 +339,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   behind it." The loading skeleton follows: no black first row, one hint-width bar in the pane.
 - Word card head (owner): the bookmark sits beside the × on phones instead of centred between the headword and the
   × (`.headline` takes the free space).
+- Truncation sweep (D-036, owner: "check all of the stories"): of 504 published stories, 74 looked short or ended in
+  "…". OSCHINA (27): its news pages are a JavaScript shell, so every story was the feed's ~180-character summary
+  (`feed_excerpt`) — the excerpt rule takes them all down. kexue.fm (10): teasers, as above. ranchen.org (9): the
+  article was whole, but its "继续阅读 / 全部内容" block of teaser cards survived at the end — 继续阅读/繼續閱讀 is now a
+  related-content heading (last third only). iThome Taiwan, Solidot and INSIDE: genuinely short news items, kept.

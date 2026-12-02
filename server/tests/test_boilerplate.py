@@ -381,3 +381,27 @@ def test_a_wechat_account_line_without_a_colon_is_head_chrome():
     # a sentence that merely mentions an account is content
     assert not is_head_boilerplate("我们在公众号里讨论过示例模型的训练方法，今天展开讲讲。", kind="p",
                                    first_segment=False, title=None)
+
+
+def test_a_continue_reading_block_of_teaser_cards_is_cut():
+    """ranchen.org: "继续阅读 / 全部内容" then title + snippet pairs that stop with "..." (D-036 sweep)."""
+    from types import SimpleNamespace as S
+
+    from cain.extract.boilerplate import trim_body_segments
+
+    body = [S(text=f"第{i}段合成正文，内容完整，句子结束。", kind="p") for i in range(12)]
+    tail = [S(text="继续阅读", kind="h"), S(text="全部内容", kind="p"),
+            S(text="示例相关文章标题", kind="h"), S(text="示例摘要说到一半就停了，后面还有...", kind="p"),
+            S(text="另一篇示例标题", kind="h"), S(text="另一段示例摘要也停在这里...", kind="p")]
+    kept = trim_body_segments(body + tail, "示例标题")
+    assert [seg.text for seg in kept] == [seg.text for seg in body]
+
+
+def test_continue_reading_early_in_an_article_is_content():
+    from types import SimpleNamespace as S
+
+    from cain.extract.boilerplate import trim_body_segments
+
+    segs = [S(text="开头合成段落。", kind="p"), S(text="继续阅读", kind="h")] + \
+        [S(text=f"第{i}段合成正文。", kind="p") for i in range(10)]
+    assert len(trim_body_segments(segs, "示例标题")) == len(segs)

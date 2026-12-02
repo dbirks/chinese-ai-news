@@ -56,6 +56,9 @@ RELATED_HEADINGS: frozenset[str] = frozenset((
     "延伸閱讀", "延伸阅读",
     "推薦閱讀", "推荐阅读",
     "相關閱讀", "相关阅读",
+    # ranchen.org ends every post with "继续阅读 / 全部内容" and three teaser cards whose snippets stop
+    # mid-sentence with "..." (D-036 sweep: nine published posts ended "…现在撑得...").
+    "繼續閱讀", "继续阅读",
     "相關文章", "相关文章",
     "推薦文章", "推荐文章",
     "熱門文章", "热门文章",
