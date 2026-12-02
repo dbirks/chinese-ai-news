@@ -92,7 +92,7 @@ export function ArticleHeader({ article }: ArticleHeaderProps) {
           <p className={styles.meta} data-testid="article-meta">
             {bylineName(article.author) ? (
               <>
-                <span>{bylineName(article.author)}</span>
+                <span className={/[\u3400-\u9fff\uf900-\ufaff]/.test(bylineName(article.author) ?? '') ? styles.metaCjk : undefined}>{bylineName(article.author)}</span>
                 <span aria-hidden="true">{' · '}</span>
               </>
             ) : null}
@@ -102,18 +102,12 @@ export function ArticleHeader({ article }: ArticleHeaderProps) {
           </p>
         </div>
 
-        <div className={styles.headAside}>
-          <Tldr
-            tldr={article.tldr}
-            annotations={article.annotations ?? []}
-            articleId={article.id}
-          />
-          {facts ? (
-            <p className={styles.facts} data-testid="reading-facts">
-              {facts}
-            </p>
-          ) : null}
-        </div>
+        <Tldr
+          tldr={article.tldr}
+          annotations={article.annotations ?? []}
+          articleId={article.id}
+          facts={facts}
+        />
       </div>
     </header>
   )

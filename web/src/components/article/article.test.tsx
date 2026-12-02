@@ -140,6 +140,7 @@ describe('header band', () => {
     const row = screen.getByTestId('title-gloss')
     const plain = within(row).getAllByText('：')
     expect(plain[0].tagName).not.toBe('BUTTON')
+    expect(plain[0].className).toContain('zhPunctuation')
     expect(within(row).queryByTestId(/^title-word-1$/)).toBeNull()
   })
 
@@ -176,6 +177,27 @@ describe('in short', () => {
     expect(text).not.toContain('TL;DR')
     expect(text).not.toMatch(/generated summary/i)
     expect(text).not.toContain('¶')
+  })
+
+  it('groups a shared speaker and keeps differing speakers on their claims', async () => {
+    const article = clone(fixture)
+    article.tldr!.claims.forEach((claim) => { claim.speaker = 'Example Lab' })
+    renderArticle(article)
+    const block = await screen.findByTestId('tldr')
+    expect(within(block).getByText('According to Example Lab')).toBeTruthy()
+    expect(within(block).queryByTestId('tldr-speaker-0')).toBeNull()
+    cleanup()
+    article.tldr!.claims[1].speaker = 'Example Researcher'
+    renderArticle(article)
+    const mixed = await screen.findByTestId('tldr')
+    expect(within(mixed).getByTestId('tldr-speaker-0').textContent).toBe('Example Lab')
+    expect(within(mixed).getByTestId('tldr-speaker-1').textContent).toBe('Example Researcher')
+  })
+
+  it('places reading controls in the rail', async () => {
+    renderArticle()
+    const rail = await screen.findByTestId('article-rail')
+    await waitFor(() => expect(within(rail).getByTestId('toggle-pinyin')).toBeTruthy())
   })
 
   it('keeps a live summary annotation on the claim and drops an uncertain one', async () => {
@@ -681,5 +703,16 @@ describe('failure states', () => {
     await user.click(within(error).getByTestId('article-retry'))
     expect(await screen.findByTestId('article-title')).toBeTruthy()
     expect(api.getArticle).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('TL;DR claims citing the same paragraph', () => {
+  it('renders every claim even when several cite one segment (keys were the first segment id)', async () => {
+    const shared = clone(fixture)
+    const claims = shared.tldr!.claims
+    for (const claim of claims) claim.segment_ids = ['rev_sample:s1']
+    renderArticle(shared)
+    await screen.findByTestId('tldr')
+    claims.forEach((_, i) => expect(screen.getByTestId(`tldr-claim-${i}`)).toBeTruthy())
   })
 })

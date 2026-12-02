@@ -219,3 +219,17 @@
     height: 20px;
   }
 }
+
+/* D-036 reading controls occupy the rail's first row. */
+.mainCol, .moreCol { margin-left: 0; margin-right: 0; }
+.railContent { display: flex; flex-direction: column; gap: var(--s6); }
+.readingControls:empty { display: none; }
+@media (max-width: 1099px) {
+  .grid { grid-template-areas: 'controls' 'main' 'rail' 'more'; }
+  .rail { display: contents; }
+  .readingControls { grid-area: controls; }
+  .railContent { grid-area: rail; gap: var(--s5); max-width: 680px; }
+}
+@media (max-width: 699px) {
+  .readingControls { margin: -24px -16px 0; }
+}

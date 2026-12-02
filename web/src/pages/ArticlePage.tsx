@@ -70,6 +70,7 @@ function LoadingArticle() {
 /** The article page. Data states first, then the band, the column and the rail. */
 export function ArticlePage() {
   const { id = '' } = useParams()
+  const [controlsTarget, setControlsTarget] = useState<HTMLDivElement | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
 
@@ -158,6 +159,7 @@ export function ArticlePage() {
                 segments={segments}
                 annotations={article.annotations ?? []}
                 articleId={article.id}
+                controlsTarget={controlsTarget}
               />
             ) : (
               <p className={styles.noText} data-testid="reading-none">
@@ -172,9 +174,12 @@ export function ArticlePage() {
           </div>
 
           <aside className={styles.rail} data-testid="article-rail">
+            <div className={styles.readingControls} ref={setControlsTarget} />
+            <div className={styles.railContent}>
             <AuthorBox article={article} />
             <WordsInArticle annotations={article.annotations ?? []} articleId={article.id} />
             <HowThisWasMade provenance={article.provenance} originalUrl={article.original_url} />
+            </div>
           </aside>
 
           <div className={styles.moreCol}>

@@ -213,3 +213,12 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Voices quote cards open the article at the quoted sentence and pulse it yellow once (router state, cleared on
   arrival, so reload/back never replay it). Backlog alarm: see RUNBOOK "Health at a glance".
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.
+
+## D-036: Design round 2 (owner handoff, 2026-12-02)
+
+Source: `design/prototype-d036/` (Prototype.dc.html, Prototype Phone.dc.html, README.md handoff). Section 9's open
+questions (stripe style, the Mandarin highlights switch) stay as they are.
+
+- Article headers use a full-bleed band, a stacked title and summary, and shared speaker attribution where applicable.
+- Reading controls sit at the top of the article rail and move below the header on narrow screens; Mandarin highlights remains available.
+- TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.

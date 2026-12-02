@@ -63,7 +63,7 @@ export function TitleGloss({ gloss, titleZh }: TitleGlossProps) {
       {words.map((word, index) => {
         if (!isWord(word)) {
           return (
-            <span key={`${word.zh}-${index}`} className={styles.zhPlainToken}>
+            <span key={`${word.zh}-${index}`} className={`${styles.zhPlainToken} ${/^[\u3000-\u303f\uff01-\uff65]+$/.test(word.zh) ? styles.zhPunctuation : ''}`}>
               {word.zh}
             </span>
           )

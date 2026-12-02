@@ -121,10 +121,10 @@ export function ReadingToggles({
       {showZh && onZhChange ? (
         <Switch checked={zh} onClick={onOriginal} label="Original Chinese" testId="toggle-zh" />
       ) : null}
+      {showPinyin ? <Switch checked={pinyin} onClick={onPinyin} label="Pinyin" testId="toggle-pinyin" /> : null}
       {showLearning ? (
         <Switch checked={learning} onClick={onLearning} label="Mandarin highlights" testId="toggle-learning" />
       ) : null}
-      {showPinyin ? <Switch checked={pinyin} onClick={onPinyin} label="Pinyin" testId="toggle-pinyin" /> : null}
     </div>
   )
 }

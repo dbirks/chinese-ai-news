@@ -4,6 +4,7 @@
 // Mandarin highlights and pinyin apply to the layer the reader is looking at.
 // Only permitted text is rendered here — a summary-only article never gets a simulated body.
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
 import { AnnotatedText } from '../annotations/AnnotatedText'
@@ -28,9 +29,10 @@ export interface ReadingViewProps {
   segments: Segment[]
   annotations: Annotation[]
   articleId: string
+  controlsTarget?: HTMLElement | null
 }
 
-export function ReadingView({ segments, annotations, articleId }: ReadingViewProps) {
+export function ReadingView({ segments, annotations, articleId, controlsTarget }: ReadingViewProps) {
   const prefs = useReadingPrefs()
   const langs = availableLanguages(segments)
   // English is the reading language; the original is a reader choice, on only for this page view.
@@ -62,7 +64,7 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
         Article text
       </h2>
 
-      {showSwitch || showLearning || showPinyin ? (
+      {(showSwitch || showLearning || showPinyin) && controlsTarget ? createPortal(
         <div className={styles.toolbar} data-testid="reading-toggles-row">
           <ReadingToggles
             showZh={showSwitch}
@@ -71,10 +73,10 @@ export function ReadingView({ segments, annotations, articleId }: ReadingViewPro
             showLearning={showLearning}
             showPinyin={showPinyin}
           />
-        </div>
+        </div>, controlsTarget
       ) : null}
 
-      <div className={styles.panel} data-original={zhOn ? 'on' : 'off'}>
+      <div className={styles.panel} data-original={zhOn ? 'on' : 'off'} data-pinyin={prefs.pinyin ? 'on' : 'off'}>
         {segments.map((segment) => (
           <SegmentView
             key={segment.id}

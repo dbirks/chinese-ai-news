@@ -33,13 +33,18 @@ export interface TldrProps {
   tldr: TldrData | null
   annotations: Annotation[]
   articleId: string
+  facts?: string
 }
 
-export function Tldr({ tldr, annotations, articleId }: TldrProps) {
+export function Tldr({ tldr, annotations, articleId, facts }: TldrProps) {
   const prefs = useReadingPrefs()
+
+  const speakers = tldr?.claims.map((claim) => claim.speaker?.trim()) ?? []
+  const sharedSpeaker = speakers.length > 0 && speakers[0] && !HAS_CJK.test(speakers[0]) && speakers.every((speaker) => speaker === speakers[0]) ? speakers[0] : null
 
   return (
     <section className={styles.inShort} data-testid="tldr" aria-labelledby="tldr-heading">
+      <div className={styles.inShortLeft}>
       <h2 className={styles.inShortLabel} id="tldr-heading">
         In short
       </h2>
@@ -62,22 +67,26 @@ export function Tldr({ tldr, annotations, articleId }: TldrProps) {
             </p>
           ) : null}
 
-          {tldr.claims.length > 0 ? (
+          {sharedSpeaker ? <p className={styles.sharedSpeaker}>According to {sharedSpeaker}</p> : null}
+        </>
+      )}
+      {facts ? <p className={styles.facts} data-testid="reading-facts">{facts}</p> : null}
+      </div>
+      {tldr && tldr.claims.length > 0 ? (
             <ul className={styles.claims}>
               {tldr.claims.map((claim, index) => (
                 <ClaimBullet
                   claim={claim}
                   index={index}
-                  key={claim.segment_ids[0] ?? `claim-${index}`}
+                  key={`claim-${index}`}
                   annotations={annotations}
                   articleId={articleId}
                   learning={prefs.learning}
+                  hideSpeaker={Boolean(sharedSpeaker)}
                 />
               ))}
             </ul>
           ) : null}
-        </>
-      )}
     </section>
   )
 }
@@ -101,18 +110,20 @@ function ClaimBullet({
   annotations,
   articleId,
   learning,
+  hideSpeaker,
 }: {
   claim: Claim
   index: number
   annotations: Annotation[]
   articleId: string
   learning: boolean
+  hideSpeaker: boolean
 }) {
   return (
     <li className={styles.claim} data-testid={`tldr-claim-${index}`}>
       <span className={styles.square} aria-hidden="true" />
       <span className={styles.claimBody}>
-        {claim.speaker && !HAS_CJK.test(claim.speaker) ? (
+        {!hideSpeaker && claim.speaker && !HAS_CJK.test(claim.speaker) ? (
           <span className={styles.speaker} data-testid={`tldr-speaker-${index}`}>
             {claim.speaker}
           </span>
