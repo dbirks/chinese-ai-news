@@ -221,4 +221,7 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
 
 - Article headers use a full-bleed band, a stacked title and summary, and shared speaker attribution where applicable.
 - Reading controls sit at the top of the article rail and move below the header on narrow screens; Mandarin highlights remains available.
+- A revision's title is the feed/list item's headline, the page <title> only as a fallback: OSCHINA's <title> is the
+  site name on every story, and 64 live headlines had been translated from page titles ("OSCHINA - Open Source × AI
+  · Developer Ecosystem Community").
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.

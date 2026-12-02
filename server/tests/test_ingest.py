@@ -1076,7 +1076,7 @@ def test_extract_fills_language_and_revision_title(clean_db, site):
     article = article_for("/c/post.html")
     assert article["language"] == "zh-Hant" and article["status"] == "extracted"
     rev = revision_of(result["revision_id"])
-    assert rev["title"] == "傳統中文的模型訓練說明（合成示例）"
+    assert rev["title"] == "合成傳統條目"  # D-036: the feed item's headline wins over the page <title>
     assert rev["parser_version"] == "extract-1"
     assert rev["simhash"] is not None and -2**63 <= rev["simhash"] < 2**63
     assert rev["raw_meta"]["url"] == site.url("/c/post.html")

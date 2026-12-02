@@ -558,3 +558,12 @@ def test_registry_sync_updates_rights_on_existing_rows(tmp_path):
     after = source_registry.get_source("src_tailnet")
     assert after["rights_mode"] == "full" and after["rights_basis"] == "owner_private_tailnet"
     assert after["max_excerpt_chars"] == 0
+
+
+def test_the_feed_headline_wins_over_the_page_title():
+    """D-036: OSCHINA's <title> is the site name on every story; the feed item's title is the headline."""
+    site = "示例社区 - 开源 × AI · 开发者生态社区"
+    assert extract.revision_title("示例实验室开源推理代码", site) == "示例实验室开源推理代码"
+    assert extract.revision_title("示例标题", "示例标题 - 示例网") == "示例标题"
+    assert extract.revision_title("", "页面标题（合成示例）") == "页面标题（合成示例）"
+    assert extract.revision_title(None, None) == ""

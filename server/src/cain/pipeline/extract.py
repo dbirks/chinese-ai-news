@@ -184,6 +184,16 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def revision_title(feed_title: str | None, page_title: str | None) -> str:
+    """The story's headline: the feed/list item's own title first, the page's <title> only as a fallback (D-036).
+
+    A page <title> is often the site's name ("OSCHINA - 开源 × AI · 开发者生态社区" on every OSCHINA story) or the
+    headline plus " - 智东西"; summarize translated that as the English headline on 64 live stories.
+    """
+    feed = (feed_title or "").strip()
+    return feed or (page_title or "").strip()
+
+
 def _load(job: queue.Job) -> tuple[dict[str, Any], dict[str, Any]]:
     article_id = job.payload.get("article_id")
     if not article_id:
@@ -466,7 +476,7 @@ def handle(job: queue.Job) -> dict:
     elif not segments:
         scope = "title_only"
 
-    title = extracted.title or article["original_title"]
+    title = revision_title(article["original_title"], extracted.title)
     content_hash = sha256_text(normalize_text(body_text))
 
     # 4b. published date: the page is asked directly when the feed did not say (ING-05, ADR 0005)
