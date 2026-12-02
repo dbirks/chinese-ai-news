@@ -464,7 +464,7 @@ def handle(job: queue.Job) -> dict:
     # 4. extract + segment
     if not (html or "").strip():  # a 200 with no body is a flaky answer, not an empty article
         raise TransientError(f"empty response body for {url}")
-    extracted: ExtractResult = extract_article(html, url)
+    extracted: ExtractResult = extract_article(html, url, feed_title=article["original_title"])
     segments = extracted.segments
     scope = extracted.scope
     body_text = extracted.text

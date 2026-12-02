@@ -234,7 +234,7 @@ def _translation_map(translation: dict[str, Any] | None) -> dict[str, str]:
 
 def _reading_segments(
     c: psycopg.Connection, revision_id: str, mode: str, max_excerpt_chars: int | None,
-    translation: dict[str, Any] | None,
+    translation: dict[str, Any] | None, title: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
     """(segments to ship, zh text by short id, en text by short id).
 
@@ -263,10 +263,12 @@ def _reading_segments(
         sid = short_id(row["id"])
         en = en_map.get(sid)
         shipped.append({"id": sid, "kind": row["kind"] or "p", "zh": text, "en": en})
-    # D-036: drop the sidebar "hot news" tail by its Chinese text, taking its paired English with it,
-    # so an already-published story loses the tail on re-projection without re-translation. The maps
-    # are rebuilt from what ships, so no annotation can reference a segment that is not displayed.
-    shipped = trim_published_segments(shipped)
+    # D-036: drop the page chrome at the edges (byline/promo lines, the sidebar "hot news" tail) by
+    # the Chinese text, taking its paired English with it, so an already-published story loses the cruft
+    # on re-projection without re-translation. The article's own title is passed so a headline repeated
+    # as the first paragraph goes too. The maps are rebuilt from what ships, so no annotation can
+    # reference a segment that is not displayed.
+    shipped = trim_published_segments(shipped, title=title)
     for seg in shipped:
         sid = seg["id"]
         zh_by_id[sid] = seg["zh"]
@@ -783,7 +785,8 @@ def build_public_doc(
     mode = decision.mode
     reason = decision.reason
     segments, zh_by_id, en_by_id = _reading_segments(
-        c, ctx["revision_id"], mode, ctx["max_excerpt_chars"], translation
+        c, ctx["revision_id"], mode, ctx["max_excerpt_chars"], translation,
+        title=ctx["original_title"],
     )
     if mode == EXCERPT and not segments:
         # The source's excerpt budget did not fit any segment: fall back, don't ship an empty "excerpt".

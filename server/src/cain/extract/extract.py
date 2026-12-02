@@ -21,7 +21,7 @@ from selectolax.lexbor import LexborHTMLParser
 from trafilatura import bare_extraction
 
 from cain import log
-from cain.extract.boilerplate import trim_trailing_boilerplate
+from cain.extract.boilerplate import trim_body_segments
 from cain.extract.fingerprint import ZERO_WIDTH_CHARS
 from cain.sources.adapters.base import parse_date
 
@@ -309,8 +309,12 @@ def _html_date(tree: LexborHTMLParser) -> str | None:
     return None
 
 
-def extract_article(html: str, url: str) -> ExtractResult:
-    """Extract title/byline/date/segments from an article page (ING-03)."""
+def extract_article(html: str, url: str, *, feed_title: str | None = None) -> ExtractResult:
+    """Extract title/byline/date/segments from an article page (ING-03).
+
+    ``feed_title`` is the headline the feed/list item carried (the revision title's preferred source,
+    D-036); it is only used to drop a body that repeats that headline as its first paragraph.
+    """
     html = html or ""
     doc: Any = None
     try:
@@ -338,9 +342,12 @@ def extract_article(html: str, url: str) -> ExtractResult:
         segments = _fallback_segments(html)
         scope = "partial_text"
 
-    # D-036: a sidebar/footer "hot news" tail (熱門新聞 + date-only lines) is not article body — cut it
-    # here, before the segments are stored, so new content never carries it (see cain.extract.boilerplate).
-    segments = trim_trailing_boilerplate(segments)
+    # D-036: a byline/credit or promo line at the start and a sidebar/footer "hot news" tail at the
+    # end (熱門新聞 + date-only lines) are page chrome, not article body — cut them here, before the
+    # segments are stored, so new content never carries them (see cain.extract.boilerplate). The feed's
+    # own headline is passed so a title repeated as the first paragraph goes too; the page's <h1> is
+    # deliberately not, since trafilatura keeps the headline as the first segment of a real body.
+    segments = trim_body_segments(segments, title=feed_title)
 
     title = _clean(getattr(doc, "title", None) or "").strip() or None
     if title is None:
