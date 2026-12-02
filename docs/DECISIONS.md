@@ -230,3 +230,9 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   masthead and footer, while `.inner` stays a centred `--maxw` column; verified `scrollWidth === innerWidth` (no
   horizontal scroll) at 1600 and 390. ArticleHeader's band and page skeletons follow the same treatment (later workers).
 - Main nav orders Trends ahead of Voices (§2.1): Top · Latest · Trends · Voices · Glossary · Saved (route `/trending`).
+- The source page's "related news" tail is not article body (owner: stop publishing it). iThome Taiwan appends a sidebar
+  heading (熱門新聞 / 延伸阅读 / …) plus date-only lines to the article; the rule lives in one shared module
+  (`cain.extract.boilerplate`) and cuts the body at the FIRST related-content heading in the **last third** (a same-word
+  heading in the first two-thirds is content), then drops trailing empty/date-only segments. It is applied at extraction
+  (`cain.extract.extract`) before segments are stored and at public projection (`cain.publish.projection`) by the
+  segments' Chinese text, so an already-published story loses the tail on its next re-projection without re-translation.

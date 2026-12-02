@@ -23,6 +23,7 @@ from typing import Any
 
 import psycopg
 
+from cain.extract.boilerplate import trim_published_segments
 from cain.glossary import lookup
 from cain.pipeline.article_text import short_id
 from cain.publish import extras, gate
@@ -262,8 +263,14 @@ def _reading_segments(
         sid = short_id(row["id"])
         en = en_map.get(sid)
         shipped.append({"id": sid, "kind": row["kind"] or "p", "zh": text, "en": en})
-        zh_by_id[sid] = text
-        en_by_id[sid] = en or ""
+    # D-036: drop the sidebar "hot news" tail by its Chinese text, taking its paired English with it,
+    # so an already-published story loses the tail on re-projection without re-translation. The maps
+    # are rebuilt from what ships, so no annotation can reference a segment that is not displayed.
+    shipped = trim_published_segments(shipped)
+    for seg in shipped:
+        sid = seg["id"]
+        zh_by_id[sid] = seg["zh"]
+        en_by_id[sid] = seg["en"] or ""
     return shipped, zh_by_id, en_by_id
 
 

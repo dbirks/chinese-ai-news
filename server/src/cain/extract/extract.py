@@ -21,6 +21,7 @@ from selectolax.lexbor import LexborHTMLParser
 from trafilatura import bare_extraction
 
 from cain import log
+from cain.extract.boilerplate import trim_trailing_boilerplate
 from cain.extract.fingerprint import ZERO_WIDTH_CHARS
 from cain.sources.adapters.base import parse_date
 
@@ -336,6 +337,10 @@ def extract_article(html: str, url: str) -> ExtractResult:
     else:
         segments = _fallback_segments(html)
         scope = "partial_text"
+
+    # D-036: a sidebar/footer "hot news" tail (熱門新聞 + date-only lines) is not article body — cut it
+    # here, before the segments are stored, so new content never carries it (see cain.extract.boilerplate).
+    segments = trim_trailing_boilerplate(segments)
 
     title = _clean(getattr(doc, "title", None) or "").strip() or None
     if title is None:
