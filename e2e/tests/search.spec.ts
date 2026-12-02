@@ -40,8 +40,13 @@ test.describe('desktop search panel', () => {
   test.beforeEach(async ({ page }) => { await page.goto('/') })
 
   test('opens with chips and footer hints; a chip starts a search', async ({ page }) => {
-    await page.keyboard.press('/')
-    await expect(panel(page)).toBeVisible()
+    // The '/' shortcut is bound after the first render; on a slow runner a press right after goto can land
+    // before it, so retry the press until the panel answers (it never toggles closed on '/').
+    await expect(input(page)).toBeVisible()
+    await expect(async () => {
+      await page.keyboard.press('/')
+      await expect(panel(page)).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
     for (const chip of CHIPS) await expect(page.getByTestId(`inline-search-chip-${chip}`)).toBeVisible()
     await expect(panel(page)).toContainText('open the top result')
     await expect(panel(page)).toContainText('esc to close')
