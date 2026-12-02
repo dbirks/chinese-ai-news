@@ -1,0 +1,51 @@
+/* The Voices quote jump (D-034): a card that quoted a sentence opens the article at that sentence
+   and pulses it yellow, then stops. The layer creates no stacking context (no z-index of its own),
+   so each box blends with the page behind it rather than with an empty group. */
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* One box per line of the match. Coordinates come from the Range's client rects plus the window
+   scroll, so they are fixed to the document: scrolling during the pulse just moves them with the
+   text, and a resize is deliberately not tracked. */
+.box {
+  position: absolute;
+  /* above the column, under the sticky masthead (50) and the annotation cards (51) */
+  z-index: 20;
+  background: var(--highlight, #ffe066);
+  mix-blend-mode: multiply; /* the ink must stay readable through the yellow */
+  border-radius: 2px;
+  animation: quotePulse 2600ms ease-in-out both;
+}
+
+/* Fade in 150ms, two soft pulses of ~600ms, a hold, fade out — 2.6s in all. */
+@keyframes quotePulse {
+  0% { opacity: 0; }
+  5.7% { opacity: 1; }        /* 150ms */
+  17.3% { opacity: 0.55; }    /* 450ms: dip of the first pulse */
+  28.8% { opacity: 1; }       /* 750ms */
+  40.4% { opacity: 0.55; }    /* 1050ms: dip of the second pulse */
+  51.9% { opacity: 1; }       /* 1350ms */
+  88.5% { opacity: 1; }       /* 2300ms: end of the hold */
+  100% { opacity: 0; }
+}
+
+/* Reduced motion: nothing pulses. The line is shown for 1.5 s and then fades in 300ms. */
+@keyframes quoteStill {
+  0% { opacity: 1; }
+  83.3% { opacity: 1; }       /* 1500ms */
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box {
+    animation-name: quoteStill;
+    animation-duration: 1800ms;
+    animation-timing-function: linear;
+  }
+}

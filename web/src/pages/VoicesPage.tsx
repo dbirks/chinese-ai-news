@@ -77,7 +77,14 @@ function VoiceCard({ story }: { story: StoryCard }) {
         ) : null}
         {role !== null ? <span className={styles.role}>{role}</span> : null}
         <h2 className={styles.title}>
-          <Link to={`/a/${story.id}`} className={styles.titleLink} data-testid={`voice-link-${story.id}`}>
+          {/* A verbatim quote travels with the click as router state (never in the URL): the reading
+              page pulses that sentence where it sits. A summary card hands over nothing. */}
+          <Link
+            to={`/a/${story.id}`}
+            state={quote === null ? null : { highlightQuote: quote }}
+            className={styles.titleLink}
+            data-testid={`voice-link-${story.id}`}
+          >
             {story.title_en}
             <ArrowRight className={styles.arrow} />
           </Link>

@@ -17,6 +17,8 @@
   --ok: #2f6b3f;
   --warn: #a5601a;
   --bad: #8a1c2b;
+  /* the yellow a quoted sentence is pulsed in when a Voices card opens the article (D-034) */
+  --highlight: #ffe066;
 
   /* section colours (dither bands, nav underlines) */
   --sec-models_research: #1f4e79;

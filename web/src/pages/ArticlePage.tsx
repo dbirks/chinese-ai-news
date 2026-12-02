@@ -15,6 +15,7 @@ import { ArticleHeader } from '../components/article/ArticleHeader'
 import { CorrectionNotes, RelatedList } from '../components/article/RelatedList'
 import { HowThisWasMade } from '../components/article/HowThisWasMade'
 import { AuthorBox, WordsInArticle } from '../components/article/Rail'
+import { QuoteHighlight } from '../components/article/QuoteHighlight'
 import { ReadingView } from '../components/article/ReadingView'
 import styles from './ArticlePage.module.css'
 
@@ -164,6 +165,10 @@ export function ArticlePage() {
                 summary and the link.
               </p>
             )}
+            {/* Mounted once the article is on screen: it looks for a quote the Voices card handed
+                over, pulses it, and clears the hand-off either way. `ready` is the article-has-text
+                signal — with no reading column there is nothing to pulse. */}
+            <QuoteHighlight ready={segments.length > 0} />
           </div>
 
           <aside className={styles.rail} data-testid="article-rail">
