@@ -361,3 +361,11 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Phone (D-036 review): the row above already shows the dots, "N sources · Label · age"; the opened detail repeating
+   them as a kicker and a second dots line read as a stutter. The phone prototype's open panel goes straight from the
+   row to the overview and the articles. */
+:global([data-inline-detail]) .kicker,
+:global([data-inline-detail]) .sources {
+  display: none;
+}
