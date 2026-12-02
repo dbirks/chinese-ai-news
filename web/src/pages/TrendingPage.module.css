@@ -129,6 +129,15 @@
   padding-top: 4px;
 }
 
+/* nothing is open until the reader picks a trend (owner, 2026-12-02) */
+.paneHint {
+  margin: 14px 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 /* --- phones: the row opens its detail under itself, in the same black panel --- */
 .inline {
   display: block;
@@ -198,11 +207,6 @@
   gap: 14px;
   max-width: 720px;
   padding-top: 4px;
-}
-
-.skeletonRowOn {
-  background: var(--bar);
-  border-bottom-color: var(--bar);
 }
 
 .skeletonArticles {

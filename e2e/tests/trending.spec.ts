@@ -39,12 +39,16 @@ test('the Trends tab opens the page and it shows the snapshot', async ({ page })
     'page',
   )
 
-  // one row per theme, and the first one is the detail on screen — its row is the black block
+  // one row per theme, all collapsed (owner 2026-12-02): no black row, no card, the pane says how to open one
   await expect(page.getByTestId('trending-list').locator('[data-testid^="trend-item-"]')).toHaveCount(
     trends.items.length,
   )
+  await expect(page.getByTestId('trend-card')).toHaveCount(0)
+  await expect(page.getByTestId('trend-pane-hint')).toBeVisible()
+  await expect(page.locator('[data-testid^="trend-row-"][data-selected]')).toHaveCount(0)
   const first = trends.items[0]!
   const selected = page.getByTestId(`trend-row-${first.id}`)
+  await selected.click()
   await expect(selected).toHaveAttribute('data-selected')
   await expect(selected).toHaveCSS('background-color', 'rgb(26, 23, 21)') // --bar
   await expect(selected.locator('span').first()).toHaveCSS('font-family', /IBM Plex Sans/)
@@ -128,13 +132,14 @@ test.describe('phone width (390x844)', () => {
     await page.goto('/trending')
     await expect(page.getByTestId('trending-list')).toBeVisible()
 
-    // the detail sits inside the first row, not beside it
+    // every row starts collapsed; a tap opens the detail inside that row, not beside it
     const items = page.getByTestId('trending-list').locator('[data-testid^="trend-item-"]')
     await expect(items).toHaveCount(trends.items.length)
+    await expect(page.getByTestId('trend-card')).toHaveCount(0)
+    await items.nth(0).getByRole('button').click()
     await expect(items.nth(0).getByTestId('trend-card')).toBeVisible()
 
     if (trends.items.length > 1) {
-      const second = trends.items[1]!
       await items.nth(1).getByRole('button').click()
       await expect(items.nth(1).getByTestId('trend-card')).toBeVisible()
       await expect(items.nth(0).getByTestId('trend-card')).toHaveCount(0)

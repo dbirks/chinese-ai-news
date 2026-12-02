@@ -311,3 +311,31 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   checked". One-off repair the same day: 232 stories screened below the threshold on 2026-11-29 under the old
   link-card route, then quietly withdrawn to `enriching` when ADR 0005 came in, were set to `skipped` with their
   screen reason; they never had a summary or a job queued.
+- The front-page lead (D-036, owner: "How to Make GDN2 More Stable? (Part 2)" led — "not interesting … too
+  technical … too short"). Three causes, three fixes:
+  - **Choice.** The lead ranked by the screen score alone, and depth/originality/evidence reward a rigorous
+    specialist derivation. Screen **v3** adds `lead_appeal` (0–1: would a curious, technically literate reader who is
+    not a specialist in the sub-field want this as the day's one lead story; math-heavy derivations, part N of a
+    series, tutorials, changelogs, briefs and roundups score low). It is stored in `article_scores.dimensions` but
+    is not one of the score weights, so columns rank as before. The four development rungs of the lead ladder
+    now need `[ranking].top_pick_min_appeal` (0.6) and `top_pick_min_chars` (1,500 source characters) and rank by
+    decayed score × lead_appeal; the last, pre-D-034 rung is unchanged so a quiet day still has a lead. The
+    published card carries `lead_appeal` and `body_chars` so the lead query still reads only public docs.
+    Already-published stories of the last 8 days were re-scored once with the v3 prompt (only `lead_appeal`
+    written).
+  - **Length.** kexue.fm's feed ships the opening of each post and a `[...]` link, and its pages answer non-browsers
+    with a 403 cookie challenge, which we do not get around. The teaser was extracted as `full_text`, so all ten
+    kexue.fm stories on the site were ~500-character openings presented as full translations. A feed body that
+    ends in a "more" marker and is under 2,000 characters is now a teaser: extraction reads the page instead, and
+    when the page is unreadable or no longer than the teaser, the teaser is stored as `feed_excerpt`. Under the
+    full-translation policy an excerpt is skipped at screening (`excerpt_only`, no model call), and the gate takes
+    a live one down to `skipped` with "Only the opening of this article could be read…". kexue.fm stays enabled
+    so a readable page is used if the site ever allows it; until then it publishes nothing.
+  - **LaTeX.** TeX in the text (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) is rendered with KaTeX 0.19.1 (DOM built by
+    `katex.render`, `trust: false`, no HTML injection); display formulas scroll inside the column on phones.
+- Trends start collapsed (owner, 2026-12-02: "we 100% must not have the first trend be expanded by default"). No theme
+  is open on load at any width; `?t=`/`#id` links still open theirs. A second click closes the open theme on the
+  split layout too, and the empty pane says "Choose a trend to see what the sources are saying and the articles
+  behind it." The loading skeleton follows: no black first row, one hint-width bar in the pane.
+- Word card head (owner): the bookmark sits beside the × on phones instead of centred between the headword and the
+  × (`.headline` takes the free space).

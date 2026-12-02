@@ -52,7 +52,7 @@ afterEach(() => {
 describe('trends page (TREND-01/07, AC-12)', () => {
   it('is a Trends page with no time-window pills — one snapshot covers every window', async () => {
     renderAt()
-    await screen.findByTestId('trend-card')
+    await screen.findByTestId('trending-list')
     const band = screen.getByTestId('page-band')
     expect(within(band).getByRole('heading', { name: 'Trends' })).toBeTruthy()
     expect(band.textContent).toContain('Themes that several independent sources are covering.')
@@ -64,13 +64,24 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     expect(api.getTrends).toHaveBeenCalledTimes(1)
   })
 
-  it('lists every theme and shows the first one in the detail, with its articles', async () => {
+  it('lists every theme collapsed, and a click opens one with its articles', async () => {
+    const user = userEvent.setup()
     renderAt()
     const list = await screen.findByTestId('trending-list')
     expect(within(list).getAllByTestId(/^trend-item-/)).toHaveLength(trends.items.length)
+    // owner 2026-12-02: nothing is opened for the reader — no black row, no card, the pane says how
+    for (const item of trends.items) {
+      const button = within(list).getByTestId(`trend-item-${item.id}`).querySelector('button')!
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+      expect(button.hasAttribute('data-selected')).toBe(false)
+    }
+    expect(screen.queryByTestId('trend-card')).toBeNull()
+    expect(screen.getByTestId('trend-pane-hint').textContent).toContain('Choose a trend')
 
     const first = trends.items[0]
     const row = within(list).getByTestId(`trend-item-${first.id}`)
+    expect(row.textContent).toContain(`${first.independent_sources} sources · Established · `)
+    await user.click(within(list).getByRole('button', { name: new RegExp(first.title_en) }))
     expect(row.querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
     // exactly one row is black: the one whose detail is on screen
     expect(row.querySelector('button')?.hasAttribute('data-selected')).toBe(true)
@@ -79,7 +90,6 @@ describe('trends page (TREND-01/07, AC-12)', () => {
         within(list).getByTestId(`trend-item-${other.id}`).querySelector('button')?.hasAttribute('data-selected'),
       ).toBe(false)
     }
-    expect(row.textContent).toContain(`${first.independent_sources} sources · Established · `)
 
     const card = screen.getByTestId('trend-card')
     expect(card.id).toBe(first.id)
@@ -119,25 +129,29 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     ).toBeTruthy()
   })
 
-  it('keeps the first theme when the URL points at one that is gone', async () => {
+  it('opens nothing when the URL points at a theme that is gone', async () => {
     renderAt('/trending?t=tri_removed')
     await screen.findByTestId('trending-list')
-    expect(screen.getByTestId('trend-card').id).toBe(trends.items[0]!.id)
+    expect(screen.queryByTestId('trend-card')).toBeNull()
+    expect(screen.getByTestId('trend-pane-hint')).toBeTruthy()
   })
 
-  it('never deselects the row the split pane is showing', async () => {
+  it('closes the open theme on a second click, on the split layout too', async () => {
     const user = userEvent.setup()
     renderAt()
     const list = await screen.findByTestId('trending-list')
     const first = trends.items[0]!
-    await user.click(within(list).getByRole('button', { name: new RegExp(first.title_en) }))
-    // clicking the selected row leaves the pane filled
+    const button = () => within(list).getByRole('button', { name: new RegExp(first.title_en) })
+    await user.click(button())
     expect(screen.getByTestId('trend-card').id).toBe(first.id)
-    expect(within(list).getByRole('button', { name: new RegExp(first.title_en), expanded: true })).toBeTruthy()
+    await user.click(button())
+    expect(screen.queryByTestId('trend-card')).toBeNull()
+    expect(button().getAttribute('aria-expanded')).toBe('false')
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/trending'))
   })
 
   it('shows the label and the age as one kicker, and hides the kind/confirmation chips', async () => {
-    renderAt()
+    renderAt(`/trending?t=${trends.items[0]!.id}`)
     const card = await screen.findByTestId('trend-card')
     const first = trends.items[0]!
     // "Established · first seen …" — the box and the separate evidence line are gone (handoff §5.2)
@@ -155,7 +169,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     const clustered = structuredClone(trends)
     clustered.items = clustered.items.map((item, i) => (i === 0 ? clusterItem(item) : item))
     api.getTrends.mockResolvedValue(clustered)
-    renderAt()
+    renderAt(`/trending?t=${clustered.items[0]!.id}`)
     const card = await screen.findByTestId('trend-card')
     const first = clustered.items[0]!
     expect(within(card).getByTestId(`trend-kind-${first.id}`).textContent).toBe('Event')
@@ -164,7 +178,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
   })
 
   it('draws one dot per dated article over the days they came out', async () => {
-    renderAt()
+    renderAt(`/trending?t=${trends.items[0]!.id}`)
     const first = trends.items[0]!
     const card = await screen.findByTestId('trend-card')
     const timeline = within(card).getByTestId(`trend-timeline-${first.id}`)
@@ -202,7 +216,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     const bare = structuredClone(trends)
     bare.items[0]!.synthesis = null
     api.getTrends.mockResolvedValue(bare)
-    renderAt()
+    renderAt(`/trending?t=${bare.items[0]!.id}`)
     const card = await screen.findByTestId('trend-card')
     expect(within(card).getByTestId(`trend-no-synthesis-${bare.items[0]!.id}`).textContent).toBe(
       'Summary unavailable — here are the sources.',
@@ -221,7 +235,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     api.getTrends.mockResolvedValue({ ...trends, status: 'stale', stale: true })
     const second = renderAt()
     expect((await screen.findByTestId('trend-status')).textContent).toMatch(/^stale · last updated /)
-    expect(screen.getAllByTestId('trend-card')).toHaveLength(1)
+    expect(screen.queryAllByTestId('trend-card')).toHaveLength(0)
     expect(screen.getByTestId('trending-list').querySelectorAll('[data-testid^="trend-item-"]')).toHaveLength(
       trends.items.length,
     )
@@ -240,7 +254,7 @@ describe('trends page (TREND-01/07, AC-12)', () => {
     expect(await screen.findByTestId('trending-error')).toBeTruthy()
     api.getTrends.mockResolvedValue(trends)
     await user.click(screen.getByTestId('trending-retry'))
-    expect(await screen.findByTestId('trend-card')).toBeTruthy()
+    expect(await screen.findByTestId('trending-list')).toBeTruthy()
   })
 })
 
@@ -254,8 +268,9 @@ describe('trends page on a phone (TREND-01)', () => {
     const list = await screen.findByTestId('trending-list')
     const second = trends.items[1]!
 
-    // the first theme is open under its own row
-    expect(within(list).getByTestId(`trend-item-${trends.items[0]!.id}`).querySelector('[id="trend-detail"]')).toBeTruthy()
+    // owner 2026-12-02: every theme starts collapsed — nothing opened under any row
+    expect(list.querySelector('[id="trend-detail"]')).toBeNull()
+    expect(within(list).queryAllByTestId('trend-card')).toHaveLength(0)
 
     await user.click(within(list).getByRole('button', { name: new RegExp(second.title_en) }))
     const items = within(list).getAllByTestId(/^trend-item-/)
