@@ -1,12 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { TrendBlock, TrendItem } from '../../api/types'
 import { dateHHMM, hhmm, isoTitle, relativeAge } from '../../lib/time'
+import { ArrowRight } from '../icons/ArrowRight'
+import { useFitCount } from './useFitCount'
 import { ChevronDown } from './Icons'
 import styles from './TrendingRail.module.css'
 
-/** Four items on desktop and phone alike (D-033 home, prototype `trends`). */
+/** Rows on the first paint, and on phones where the column is stacked (D-033 home, prototype `trends`). */
 const MAX_ITEMS = 4
+/** Never fewer than this many rows, even when the top pick is short (D-034 fit-to-content). */
+const MIN_ITEMS = 2
 /** One dot per independent source, six at most (prototype `dots`). */
 const MAX_DOTS = 6
 /** Articles listed inside an open trend (prototype `arts`). */
@@ -40,21 +44,64 @@ export function trendStatusLine(trends: TrendBlock): string {
   return `updated ${hhmm(trends.calculated_at)}`
 }
 
+/** One collapsed trend row; also what the hidden measuring copy renders, so the two never drift. */
+function TrendRow({ item, onOpen }: { item: TrendItem; onOpen: () => void }) {
+  return (
+    <button type="button" className={styles.row} aria-expanded="false" onClick={onOpen}>
+      <span className={styles.rowText}>
+        <span className={styles.rowTitle}>{item.title_en}</span>
+        <span className={styles.rowMeta} title={isoTitle(item.first_seen_at)}>
+          {trendMetaLine(item)}
+        </span>
+      </span>
+      <ChevronDown className={styles.chev} />
+    </button>
+  )
+}
+
 /**
  * Trends in the home page's right column (D-033 home, D-034 polish): a mono header row with the update
- * time over a 2px rule, then up to four collapsed rows. Nothing is open on load (D-034): clicking a row
- * opens it and closes the other; clicking the open one closes it. The open item is a black panel that
- * sits flush under the divider line above it and bleeds a little past the column: title, one dot per
- * independent source, the synthesis (only when the pipeline made one) and up to three articles. When
- * the API has no trends at all the rail is not rendered — a heading over a "quiet" line was a box of
- * nothing. `/trending` stays an unlinked URL (DECISIONS D-033).
+ * time over a 2px rule, then collapsed rows, then an "All trends" link to /trending. Nothing is open on
+ * load (D-034): clicking a row opens it and closes the other; clicking the open one closes it. The open
+ * item is a black panel that sits flush under the divider line above it and bleeds a little past the
+ * column: title, one dot per independent source, the synthesis (only when the pipeline made one) and up
+ * to three articles. How many collapsed rows there are is measured, not fixed (D-034): on desktop the
+ * side column ends where the top pick ends, so the rail shows what fits (≥ MIN_ITEMS, never more than the
+ * snapshot). Phones keep the plain four rows. When the API has no trends at all the rail is not rendered
+ * — a heading over a "quiet" line was a box of nothing.
  */
-export function TrendingRail({ trends, className }: { trends: TrendBlock; className?: string }) {
-  const items = (trends.items ?? []).slice(0, MAX_ITEMS)
+export function TrendingRail({
+  trends,
+  className,
+  boundRef,
+}: {
+  trends: TrendBlock
+  className?: string
+  /** Bottom edge the rail must stop at — the top-pick column (HomePage). Absent = no measuring. */
+  boundRef?: RefObject<HTMLElement | null>
+}) {
+  const all = trends.items ?? []
   const stale = trends.status === 'stale' || trends.stale
   // D-034: every item starts collapsed; null = nothing open, an id = the reader opened that one.
   const [picked, setPicked] = useState<string | null>(null)
   const openId = picked
+
+  const listRef = useRef<HTMLUListElement | null>(null)
+  const measureRef = useRef<HTMLUListElement | null>(null)
+  const footerRef = useRef<HTMLAnchorElement | null>(null)
+  // While a row is open the count freezes, so the column may grow past the top pick without rows
+  // disappearing under the reader's hands.
+  const count = useFitCount({
+    total: all.length,
+    min: MIN_ITEMS,
+    initial: MAX_ITEMS,
+    listRef,
+    measureRef,
+    boundRef,
+    footerRef,
+    enabled: openId === null,
+  })
+  const items = all.slice(0, Math.min(count, all.length))
 
   if (items.length === 0) return null
 
@@ -72,7 +119,7 @@ export function TrendingRail({ trends, className }: { trends: TrendBlock; classN
           {trendStatusLine(trends)}
         </span>
       </div>
-      <ul className={styles.items}>
+      <ul ref={listRef} className={styles.items}>
         {items.map((item) => {
           const open = item.id === openId
           const meta = trendMetaLine(item)
@@ -117,25 +164,25 @@ export function TrendingRail({ trends, className }: { trends: TrendBlock; classN
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className={styles.row}
-                  aria-expanded="false"
-                  onClick={() => setPicked(item.id)}
-                >
-                  <span className={styles.rowText}>
-                    <span className={styles.rowTitle}>{item.title_en}</span>
-                    <span className={styles.rowMeta} title={isoTitle(item.first_seen_at)}>
-                      {meta}
-                    </span>
-                  </span>
-                  <ChevronDown className={styles.chev} />
-                </button>
+                <TrendRow item={item} onOpen={() => setPicked(item.id)} />
               )}
             </li>
           )
         })}
       </ul>
+      {/* Hidden copy of every row, laid out at the rail's own width: useFitCount reads its heights so
+          rows that are not rendered can still be measured. Invisible, out of the tab order, no test id. */}
+      <ul ref={measureRef} className={styles.measure} aria-hidden="true">
+        {all.map((item) => (
+          <li key={`measure-${item.id}`} className={styles.item}>
+            <TrendRow item={item} onOpen={() => undefined} />
+          </li>
+        ))}
+      </ul>
+      <Link ref={footerRef} to="/trending" className={styles.more} data-testid="trending-all">
+        All trends
+        <ArrowRight className={styles.moreIcon} />
+      </Link>
     </section>
   )
 }

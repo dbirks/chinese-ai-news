@@ -70,9 +70,12 @@ test('the home top pairs the lead story with a side column carrying the trending
   await expect(pick.getByTestId('trending-rail')).toHaveCount(0)
   await expect(page.getByTestId('trending-strip')).toHaveCount(0)
 
-  // Items say what they are: "N sources · kind".
+  // Items say what they are: "N sources · Label · age". D-034: on desktop the rail shows as many
+  // collapsed rows as fit above the bottom of the top pick (min 2, never more than the snapshot),
+  // so the count is a range here — the exact number is what the screenshots are for.
   const home = await homeApi(page.request)
-  const expected = Math.min(4, home.trending?.items.length ?? 0)
+  const total = home.trending?.items.length ?? 0
+  const expected = Math.min(4, total)
   if (expected === 0) {
     await expect(rail).toHaveCount(0)
     await expect(side.getByRole('heading', { name: 'Trends' })).toHaveCount(0)
@@ -83,7 +86,12 @@ test('the home top pairs the lead story with a side column carrying the trending
   await expect(status).toBeVisible()
   await expect(status).toContainText(STATUS_TEXT)
 
-  await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
+  const shown = await rail.getByTestId('trending-item').count()
+  expect(shown, 'at least the floor, at most the snapshot').toBeGreaterThanOrEqual(Math.min(2, total))
+  expect(shown, 'never more rows than the snapshot has').toBeLessThanOrEqual(total)
+  // the list ends with the link to the whole page
+  await expect(rail.getByRole('link', { name: /All trends/i })).toHaveAttribute('href', '/trending')
+  await expect(side.locator('a[href="/trending"]')).toHaveCount(1)
   await expect(rail.getByRole('heading', { name: 'Trends' })).toBeVisible()
   // D-034: nothing is open on load; the reader opens one row and it is the only open panel.
   await expect(rail.getByRole('button', { expanded: true })).toHaveCount(0)
@@ -142,7 +150,9 @@ test('the top pick prints its teaser bullets in full and no Summary label', asyn
   }
 
   await expect(pick.getByRole('link', { name: /More top stories this week/ })).toHaveAttribute('href', '/top')
-  await expect(page.locator('a[href="/trending"]')).toHaveCount(0)
+  // D-034: the lead block never points at the trends page — the side column's rail does, with its
+  // "All trends" link (checked in the rail test above and in trending.spec.ts).
+  await expect(pick.locator('a[href="/trending"]')).toHaveCount(0)
   await expect(pick.getByText('Summary', { exact: true })).toHaveCount(0)
   await expect(pick).not.toContainText(/generated summary|tl;?dr/i)
 })
@@ -222,6 +232,7 @@ test.describe('phone width (390x844)', () => {
 
     // The phone shows the same four trends as desktop.
     const home = await homeApi(page.request)
+    // no measuring on the phone — the plain first four
     const expected = Math.min(4, home.trending?.items.length ?? 0)
     await expect(rail.getByTestId('trending-item')).toHaveCount(expected)
 

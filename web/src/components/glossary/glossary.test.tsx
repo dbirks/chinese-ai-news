@@ -1,30 +1,27 @@
-// Glossary, word of the day and trends on synthetic fixture data. The saved list and the review
-// deck live in src/pages/saved.test.tsx (D-033). Covers TREND-01/07/08(basic), VOC-01..04,
-// SAVE-01/05 and AC-12/19 at component level.
+// Glossary and word of the day on synthetic fixture data. The saved list lives in
+// src/pages/saved.test.tsx and /trending in src/pages/trending.test.tsx (D-033/D-034). Covers
+// TREND-08(basic), VOC-01..04, SAVE-01/05 and AC-19 at component level.
 // D-033: the card/list browse views and the entry band are tested here; fixtures are
-// src/api/fixtures/{glossary,entry,trends}.json + home.json's featured word.
+// src/api/fixtures/{glossary,entry}.json + home.json's featured word.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import type { FeaturedWord, GlossaryEntry, Page, TrendBlock } from '../../api/types'
+import type { FeaturedWord, GlossaryEntry, Page } from '../../api/types'
 import { ApiError } from '../../api/client'
 import type { GlossaryEntryDetail } from '../../api/glossary'
 import glossaryJson from '../../api/fixtures/glossary.json'
 import entryJson from '../../api/fixtures/entry.json'
-import trendsJson from '../../api/fixtures/trends.json'
 import homeJson from '../../api/fixtures/home.json'
 import { PREFS_STORAGE_KEY } from '../../lib/prefs'
 import { isSaved } from '../../lib/vocab'
 import { GlossaryPage } from '../../pages/GlossaryPage'
 import { GlossaryEntryPage } from '../../pages/GlossaryEntryPage'
-import { TrendingPage } from '../../pages/TrendingPage'
 
 // Keep the pure helpers (categoryLabel, exampleKindLabel, plainPinyin); mock the network-shaped fetchers.
 const api = vi.hoisted(() => ({
   getGlossary: vi.fn(),
   getEntry: vi.fn(),
-  getTrends: vi.fn(),
   getFeaturedWord: vi.fn(),
 }))
 vi.mock('../../api/glossary', async (importOriginal) => ({
@@ -42,7 +39,6 @@ const notFound = () => new ApiError(404, { code: 'not_found' })
 const asPage = (value: unknown) => value as Page<GlossaryEntry>
 const glossaryItems = asPage(glossaryJson).items
 const entry = entryJson as unknown as GlossaryEntryDetail
-const trends = trendsJson as TrendBlock
 const featured = (homeJson as { featured_word: FeaturedWord | null }).featured_word!
 const neijuan = glossaryItems.find((e) => e.id === 'gl_neijuan')!
 
@@ -71,7 +67,6 @@ beforeEach(() => {
   localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ learning: false, pinyin: false }))
   api.getGlossary.mockResolvedValue({ items: glossaryItems.slice(0, 6), next_cursor: '6' })
   api.getEntry.mockResolvedValue(entry)
-  api.getTrends.mockResolvedValue(trends)
   api.getFeaturedWord.mockResolvedValue(featured)
 })
 
@@ -339,72 +334,5 @@ describe('glossary entry page (VOC-01/02, SAVE-05, D-033)', () => {
   it('offers the correction report', async () => {
     renderAt('/glossary/gl_tuili', <GlossaryEntryPage />, '/glossary/:id')
     expect(await screen.findByTestId('entry-correction')).toBeTruthy()
-  })
-})
-
-describe('trending page (TREND-01/07, AC-12)', () => {
-  it('shows the explainer, the evidence line and the supporting articles', async () => {
-    renderAt('/trending', <TrendingPage />)
-    const cards = await screen.findAllByTestId('trend-card')
-    expect(cards).toHaveLength(trends.items.length)
-    expect(cards[0].id).toBe(trends.items[0].id)
-    expect(screen.getByTestId('trend-status').textContent).toContain('updated')
-    expect(cards[0].textContent).toContain('Independently reported')
-    expect(cards[0].textContent).toMatch(/7 independent sources · 23 mentions · first seen .* · latest /)
-    const links = within(cards[0]).getAllByRole('link')
-    expect(links[0].getAttribute('href')).toBe(`/a/${trends.items[0].articles[0].id}`)
-  })
-
-  it('names kind, label and confirmation in words', async () => {
-    renderAt('/trending', <TrendingPage />)
-    await screen.findAllByTestId('trend-card')
-    expect(screen.getByTestId('trend-kind-sample-trend-1').textContent).toBe('Event')
-    expect(screen.getByTestId('trend-kind-sample-trend-3').textContent).toBe('Debate')
-    // Owner 2026-11-28: no "Emerging signal" / "Single source" chips.
-    expect(screen.queryByTestId('trend-label-sample-trend-2')).toBeNull()
-    expect(screen.getByTestId('trend-label-sample-trend-3').textContent).toBe('Renewed discussion')
-    expect(screen.queryByTestId('trend-label-sample-trend-4')).toBeNull()
-    expect(screen.getByTestId('trend-confirmation-sample-trend-4').textContent).toBe('Rumor')
-    expect(screen.getByTestId('trend-confirmation-sample-trend-5').textContent).toBe('Unconfirmed')
-  })
-
-  it('says a summary is unavailable instead of inventing one (TREND-06)', async () => {
-    renderAt('/trending', <TrendingPage />)
-    await screen.findAllByTestId('trend-card')
-    expect(screen.getByTestId('trend-no-synthesis-sample-trend-2').textContent).toBe(
-      'Summary unavailable — here are the sources.',
-    )
-  })
-
-  it('switches window through the URL and refetches', async () => {
-    const user = userEvent.setup()
-    renderAt('/trending', <TrendingPage />)
-    await screen.findAllByTestId('trend-card')
-    await user.click(screen.getByTestId('trend-window-6'))
-    await waitFor(() => expect(location()).toBe('/trending?window=6'))
-    await waitFor(() => expect(api.getTrends).toHaveBeenCalledWith(6))
-  })
-
-  it('is honest about empty, stale and never (AC-12/TREND-07)', async () => {
-    api.getTrends.mockResolvedValue({ ...trends, items: [], status: 'empty' })
-    const first = renderAt('/trending', <TrendingPage />)
-    expect((await screen.findByTestId('trend-status')).textContent).toBe(
-      'quiet: nothing is trending in monitored sources',
-    )
-    expect(screen.getByTestId('trending-empty')).toBeTruthy()
-    expect(screen.queryAllByTestId('trend-card')).toHaveLength(0)
-    first.unmount()
-
-    api.getTrends.mockResolvedValue({ ...trends, status: 'stale', stale: true })
-    const second = renderAt('/trending', <TrendingPage />)
-    expect((await screen.findByTestId('trend-status')).textContent).toMatch(/^stale · last updated /)
-    expect(screen.getByTestId('trending-stale-note')).toBeTruthy()
-    expect(screen.getAllByTestId('trend-card')).toHaveLength(trends.items.length)
-    second.unmount()
-
-    api.getTrends.mockResolvedValue({ ...trends, items: [], status: 'never', calculated_at: null })
-    renderAt('/trending', <TrendingPage />)
-    expect((await screen.findByTestId('trend-status')).textContent).toBe('no trends yet')
-    expect(screen.getByTestId('trending-never')).toBeTruthy()
   })
 })

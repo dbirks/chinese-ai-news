@@ -1,18 +1,22 @@
-// TrendCard: one trend from the snapshot, with its evidence line and the articles behind it
-// (TREND-01/07, AC-12). The card carries the item id so `/trending#<id>` from the home strip lands here.
+// TrendCard: the detail for ONE trend, as drawn in the D-034 "Stories · A" prototype — the label box
+// and the evidence line, the big serif title with its Chinese line under it, the synthesis in full, a
+// coverage timeline and the articles behind it (TREND-01/06/07, AC-12). Theme items (`cluster_id` null,
+// which is everything the 72 h + 7-day snapshot carries) show only the label the pipeline gave them;
+// an event cluster additionally says what kind it is and how far the confirmation got (TREND-05).
+// The card carries the item id so `/trending#<id>` still lands.
 import { Link } from 'react-router'
 import type { TrendItem } from '../../api/types'
-import { isoTitle, relativeAge, shortDate } from '../../lib/time'
+import { isoTitle, parseISO, relativeAge } from '../../lib/time'
+import { TREND_LABELS } from '../home/TrendingRail'
+import { CoverageTimeline } from './CoverageTimeline'
 import styles from './trends.module.css'
+
+const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 
 const KIND_LABEL: Record<string, string> = {
   event: 'Event',
   topic: 'Topic',
   discussion: 'Debate',
-}
-
-const LABEL_CHIP: Record<string, { text: string; className: string }> = {
-  renewed_discussion: { text: 'Renewed discussion', className: 'chipAlt' },
 }
 
 // The API keeps `confirmation` as free text on a rumor-shaped scale; known codes get words a
@@ -31,83 +35,98 @@ export function confirmationWords(confirmation: string): string {
   return confirmation.trim() === '' ? 'Confirmation unknown' : confirmation
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
+/** The one-line evidence the design prints after the label box. */
+export function trendEvidenceLine(item: TrendItem): string {
+  const sources = item.independent_sources
+  const articles = (item.articles ?? []).length
+  return (
+    `first seen ${relativeAge(item.first_seen_at)} · ` +
+    `${sources} independent source${sources === 1 ? '' : 's'} · ` +
+    `${articles} article${articles === 1 ? '' : 's'}`
+  )
 }
 
-function ageOrUnknown(iso: string | null): string {
-  const age = relativeAge(iso)
-  return age === 'date unknown' ? 'unknown' : age
+/** The label word in the design's boxed mono type; an unknown code stays readable, never dropped. */
+export function trendLabelWord(label: TrendItem['label'] | string): string | null {
+  const word = TREND_LABELS[label as TrendItem['label']] ?? String(label ?? '').replace(/_/g, ' ').trim()
+  return word === '' ? null : word
+}
+
+/** "Lab blog · Fri" — the source and the day it published, exact time in the tooltip. */
+function articleMeta(article: TrendItem['articles'][number]): { text: string; title?: string } {
+  const at = parseISO(article.published_at)
+  const day = at ? ` · ${WEEKDAY.format(at)}` : ''
+  return { text: `${article.source}${day}`, title: isoTitle(article.published_at) }
 }
 
 export function TrendCard({ item }: { item: TrendItem }) {
-  const kind = KIND_LABEL[item.kind] ?? item.kind
-  const label = LABEL_CHIP[item.label] ?? null
+  // A theme (cluster_id null) is a generated synthesis over several sources: it has no event kind and
+  // no confirmation state to print, so only the label box shows (owner D-034).
+  const theme = item.cluster_id == null
+  const label = trendLabelWord(item.label)
   const articles = item.articles ?? []
 
   return (
     <article className={styles.card} id={item.id} data-testid="trend-card" aria-labelledby={`trend-${item.id}`}>
-      <div className={styles.rail}>
-        <span className={styles.rank} aria-hidden="true">
-          {String(item.rank).padStart(2, '0')}
+      <div className={styles.head}>
+        {label ? (
+          <span className={styles.labelChip} data-testid={`trend-label-${item.id}`}>
+            {label}
+          </span>
+        ) : null}
+        {theme ? null : (
+          <>
+            <span className={styles.kindChip} data-testid={`trend-kind-${item.id}`}>
+              {KIND_LABEL[item.kind] ?? item.kind}
+            </span>
+            <span className={styles.confirmChip} data-testid={`trend-confirmation-${item.id}`}>
+              {confirmationWords(item.confirmation)}
+            </span>
+          </>
+        )}
+        <span className={styles.evidence} title={isoTitle(item.first_seen_at)}>
+          {trendEvidenceLine(item)}
         </span>
-        <span className="visually-hidden">Rank {item.rank}</span>
       </div>
 
-      <div className={styles.body}>
-        <div className={styles.chips}>
-          <span className={styles.kind} data-testid={`trend-kind-${item.id}`}>
-            {kind}
+      <h2 className={styles.title} id={`trend-${item.id}`}>
+        <span className={styles.titleEn}>{item.title_en}</span>
+        {item.title_zh ? (
+          <span className={styles.titleZh} lang="zh-Hans">
+            {item.title_zh}
           </span>
-          {label ? (
-            <span className={styles[label.className]} data-testid={`trend-label-${item.id}`}>
-              {label.text}
-            </span>
-          ) : null}
-          <span className={styles.confirm} data-testid={`trend-confirmation-${item.id}`}>
-            {confirmationWords(item.confirmation)}
-          </span>
-        </div>
+        ) : null}
+      </h2>
 
-        <h2 className={styles.title} id={`trend-${item.id}`}>
-          <span className={styles.titleEn}>{item.title_en}</span>
-          {item.title_zh ? (
-            <span className={styles.titleZh} lang="zh-Hans">
-              {item.title_zh}
-            </span>
-          ) : null}
-        </h2>
-
-        {item.synthesis ? (
-          <p className={styles.synthesis}>{item.synthesis}</p>
-        ) : (
-          <p className={styles.noSynthesis} data-testid={`trend-no-synthesis-${item.id}`}>
-            Summary unavailable — here are the sources.
-          </p>
-        )}
-
-        <p className={styles.evidence} title={isoTitle(item.last_seen_at)}>
-          {plural(item.independent_sources, 'independent source')} · {plural(item.total_mentions, 'mention')} · first
-          seen {ageOrUnknown(item.first_seen_at)} · latest {ageOrUnknown(item.last_seen_at)}
+      {item.synthesis ? (
+        <p className={styles.synthesis}>{item.synthesis}</p>
+      ) : (
+        <p className={styles.noSynthesis} data-testid={`trend-no-synthesis-${item.id}`}>
+          Summary unavailable — here are the sources.
         </p>
+      )}
 
-        {articles.length > 0 ? (
-          <ul className={styles.articles} data-testid={`trend-articles-${item.id}`}>
-            {articles.map((article) => (
+      <CoverageTimeline articles={articles} testId={`trend-timeline-${item.id}`} />
+
+      {articles.length > 0 ? (
+        <ul className={styles.articles} data-testid={`trend-articles-${item.id}`}>
+          {articles.map((article) => {
+            const meta = articleMeta(article)
+            return (
               <li className={styles.article} key={`${item.id}-${article.id}`}>
                 <Link className={styles.articleTitle} to={`/a/${article.id}`}>
                   {article.title_en}
                 </Link>
-                <span className={styles.articleMeta}>
-                  {article.source} · {article.published_at ? shortDate(article.published_at) : 'unknown date'}
+                <span className={styles.articleMeta} title={meta.title}>
+                  {meta.text}
                 </span>
               </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.noArticles}>No eligible supporting articles are published for this trend yet.</p>
-        )}
-      </div>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className={styles.noArticles}>No eligible supporting articles are published for this trend yet.</p>
+      )}
     </article>
   )
 }

@@ -6,6 +6,7 @@
   "items": [
     {
       "id": "sample-trend-1",
+      "cluster_id": null,
       "rank": 1,
       "kind": "event",
       "label": "established",
@@ -40,6 +41,7 @@
     },
     {
       "id": "sample-trend-2",
+      "cluster_id": null,
       "rank": 2,
       "kind": "topic",
       "label": "emerging",
@@ -68,6 +70,7 @@
     },
     {
       "id": "sample-trend-3",
+      "cluster_id": null,
       "rank": 3,
       "kind": "discussion",
       "label": "renewed_discussion",
@@ -96,6 +99,7 @@
     },
     {
       "id": "sample-trend-4",
+      "cluster_id": null,
       "rank": 4,
       "kind": "event",
       "label": "single_source",
@@ -118,6 +122,7 @@
     },
     {
       "id": "sample-trend-5",
+      "cluster_id": null,
       "rank": 5,
       "kind": "topic",
       "label": "established",

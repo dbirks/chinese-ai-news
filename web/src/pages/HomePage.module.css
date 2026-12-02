@@ -17,6 +17,19 @@
   border-bottom: 1px solid var(--ink);
 }
 
+/* The lead cell is the trends rail's measuring anchor (D-034). It only needs its own content height
+   where the two columns sit side by side (≥ 1100px): the rail shows as many rows as fit above it. */
+.pick {
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .pick {
+    /* a grid row would otherwise stretch the anchor to the side column and the rail could never shrink */
+    align-self: start;
+  }
+}
+
 .side {
   display: flex;
   flex-direction: column;

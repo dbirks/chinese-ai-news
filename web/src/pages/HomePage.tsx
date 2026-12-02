@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getHome } from '../api/client'
 import type { HomeResponse, SectionKey } from '../api/types'
 import { TopPick } from '../components/home/TopPick'
@@ -64,11 +64,14 @@ function LoadingHome() {
 /**
  * Home page (D-032 §3–4, D-033 home): the top pick beside a 340px side column that holds the word of
  * the day (compact box above the trends on desktop and tablet, tall box below them on phones), then
- * four section columns. With no top pick the side column still fills the row.
+ * four section columns. With no top pick the side column still fills the row. The lead column is wrapped
+ * in a plain div (`styles.pick`) that only serves as the measuring anchor for the trends rail: the rail
+ * shows as many collapsed rows as fit above the bottom of that box (D-034).
  */
 export function HomePage() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
+  const pickRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -119,11 +122,13 @@ export function HomePage() {
         data-testid="home-top"
       >
         {home.top_pick ? (
-          <TopPick story={home.top_pick} sectionName={sectionName(home.top_pick.section)} />
+          <div className={styles.pick} ref={pickRef}>
+            <TopPick story={home.top_pick} sectionName={sectionName(home.top_pick.section)} />
+          </div>
         ) : null}
         <aside className={styles.side} aria-label="Word of the day and trends">
           <WordOfDay word={word} variant="compact" className={styles.wordCompact} />
-          {home.trending ? <TrendingRail trends={home.trending} /> : null}
+          {home.trending ? <TrendingRail trends={home.trending} boundRef={home.top_pick ? pickRef : undefined} /> : null}
           <WordOfDay word={word} variant="tall" className={styles.wordTall} />
         </aside>
       </div>

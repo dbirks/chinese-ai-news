@@ -169,7 +169,7 @@ describe('home page', () => {
     expect(screen.getAllByText(/found \d+[mhd]/).length).toBeGreaterThan(0)
   })
 
-  it('puts the trends in the home top beside the top pick, capped at four items', async () => {
+  it('puts the trends in the home top beside the top pick, four rows on the first paint', async () => {
     const many = structuredClone(fixture)
     many.trending.items = Array.from({ length: 6 }, (_, i): TrendItem => ({
       ...many.trending.items[0],
@@ -183,9 +183,14 @@ describe('home page', () => {
     // the trends stayed out of the lead block, in the side column
     expect(within(pick).queryByTestId('trending-rail')).toBeNull()
     expect(within(rail).getByRole('heading', { name: 'Trends' })).toBeTruthy()
+    // jsdom has no ResizeObserver, so nothing is measured: the rail keeps its first-paint four rows
+    // (fitCount decides the rest in the browser; the arithmetic is tested in useFitCount.test.ts).
     expect(within(rail).getAllByTestId('trending-item')).toHaveLength(4)
-    // D-033: trends expand in place; /trending is an unlinked URL, so no rows link away
-    expect(within(rail).queryAllByRole('link', { name: /trending/i })).toHaveLength(0)
+    // D-034: the page is linked — the rows still expand in place, the list ends with "All trends"
+    const more = within(rail).getByRole('link', { name: /All trends/i })
+    expect(more.getAttribute('href')).toBe('/trending')
+    expect(more.querySelector('svg')).toBeTruthy()
+    expect(within(rail).getAllByRole('link')).toHaveLength(1)
     // no invented badges: the label word comes from the API field
     expect(rail.textContent).not.toMatch(/emerging signal/i)
   })

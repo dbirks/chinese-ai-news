@@ -200,4 +200,13 @@ and the "1a watermark" Voices card. Supersedes D-032 where they differ.
 - Headlines translate the original headline faithfully in its own voice (summarize v5): no "allegedly", "reportedly",
   "author argues" unless the Chinese has one. 2 of 217 live headlines had added a hedge. Summaries keep attributing.
 - Concurrency raised by the owner: flash-next 6, qwen3-8-27b 4, inkling 4 (was 2/2/1); worker threads 16, DB pool 20.
+- Trends page (/trending) rebuilt to the design prototype's "Stories · A" screen and linked: a "Trends" nav tab
+  between Voices and Glossary, "All trends →" under the home rail. List left, selected theme right (title, Chinese
+  title, full overview, coverage timeline, articles); phones expand in place; `?t=` keeps the selection. The
+  6h/24h/3 days/7 days pills are gone (every window returned the same snapshot), and theme items show no
+  kind/confirmation chips. Overviews are cut at a sentence end, never mid-word (limit 900).
+- Home trends rail shows as many collapsed trends as fit beside the top pick (≥ 1100px; min 2), freezes that count
+  while one is open, and shows 4 when stacked.
+- Voices quote cards open the article at the quoted sentence and pulse it yellow once (router state, cleared on
+  arrival, so reload/back never replay it). Backlog alarm: see RUNBOOK "Health at a glance".
 - Glossary cards: 14px inset, the category swatch and bookmark sit in the top corners on the same inset.

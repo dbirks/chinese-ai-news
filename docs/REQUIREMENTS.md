@@ -476,6 +476,16 @@ local only, `ci.yml` does not run them).
 | Saved (Cards/List, swipe review deck) | `pages/SavedPage.tsx`, `components/glossary/ReviewDeck.tsx`, `lib/vocab.ts` | `pages/saved.test.tsx`, `e2e/tests/vocab.spec.ts` |
 | People (licence-checked Commons photo, intro, roles), Sources | `pages/PeoplePage.tsx`, `pages/SourcesPage.tsx`; `entities/photos.py`, `/api/people/{id}/photo` | `pages/people.test.tsx`, `pages/sources.test.tsx`, `tests/acceptance/test_ac_d033_people.py` |
 
+## D-035 catch-up and polish (2026-12-01)
+
+| Item | Code | Tests |
+| --- | --- | --- |
+| Trends page to design, nav tab, rail link | `web/src/pages/TrendingPage.tsx`, `components/trends/*`, `components/Masthead.tsx` | `pages/trending.test.tsx`, `e2e/tests/trending.spec.ts` |
+| Rail sized to the top pick | `components/home/useFitCount.ts`, `TrendingRail.tsx` | `useFitCount.test.ts`, `home.test.tsx`, `e2e/tests/home.spec.ts` |
+| Voices quote jump | `components/article/QuoteHighlight.tsx`, `pages/VoicesPage.tsx` | `quoteHighlight.test.tsx`, `e2e/tests/voices.spec.ts` |
+| Backlog alarm | `pipeline/freshness.py`, `/api/health`, `admin/Overview.tsx`, `cain jobs stats` | `tests/test_freshness.py`, `admin.test.tsx` |
+| Faithful headlines (summarize v5); age limit `too_old`; cap 20; reviews on qwen3-8-27b | `prompts/summarize.v5.md`, `pipeline/screen.py`, `config/pipeline.toml` | `tests/test_entity_wiki.py`, `tests/test_enrich_summary.py` |
+
 ## D-034 owner polish pass (2026-12-01)
 
 | Change | Code | Tests |

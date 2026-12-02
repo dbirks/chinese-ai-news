@@ -132,7 +132,7 @@ for (const size of [
       await page.goto('/')
       await expect(page.getByTestId('home-top')).toBeVisible()
       const nav = page.getByRole('navigation', { name: 'Main' })
-      await expect(nav.getByRole('link')).toHaveCount(5)
+      await expect(nav.getByRole('link')).toHaveCount(6) // D-034: six tabs since Trends got its link
       await expect(nav.getByRole('link', { name: 'Top', exact: true })).toHaveAttribute('aria-current', 'page')
       if (size.width < 700) {
         await expect(page.getByRole('search').getByRole('button', { name: 'Search', exact: true })).toBeVisible()

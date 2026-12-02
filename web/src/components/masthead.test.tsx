@@ -1,4 +1,5 @@
-// Masthead structure (D-033 §1): exactly five tabs and the active-tab rules. Pixel checks are screenshots, not here.
+// Masthead structure (D-033 §1, six tabs since the trends page linked): tab order and the active-tab rules.
+// Pixel checks are screenshots, not here.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -11,7 +12,7 @@ vi.mock('../api/feeds', async (importOriginal) => ({
   search,
 }))
 
-const LABELS = ['Top', 'Latest', 'Voices', 'Glossary', 'Saved']
+const LABELS = ['Top', 'Latest', 'Voices', 'Trends', 'Glossary', 'Saved']
 
 afterEach(() => {
   cleanup()
@@ -57,11 +58,11 @@ function linkFor(label: string): HTMLAnchorElement {
 }
 
 describe('masthead', () => {
-  it('renders exactly the five main tabs, in order, with no Trending tab', () => {
+  it('renders exactly the six main tabs, in order, with Trends between Voices and Glossary', () => {
     renderMasthead('/latest')
     expect(navLinks().map((a) => a.textContent)).toEqual(LABELS)
     expect(within(screen.getByTestId('masthead')).getByRole('link', { name: 'Chinese AI News' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Trending' })).toBeNull()
+    expect(linkFor('Trends').getAttribute('href')).toBe('/trending')
   })
 
   it('marks Top active on the home page and on /top', () => {
@@ -84,6 +85,7 @@ describe('masthead', () => {
   it.each([
     ['/latest', 'Latest'],
     ['/voices', 'Voices'],
+    ['/trending', 'Trends'],
     ['/saved', 'Saved'],
   ] as const)('marks only %s active as %s', (path, label) => {
     renderMasthead(path)
@@ -95,7 +97,7 @@ describe('masthead', () => {
     }
   })
 
-  it.each(['/a/chatgpt-openai', '/people/p1', '/sources', '/search', '/trending'])(
+  it.each(['/a/chatgpt-openai', '/people/p1', '/sources', '/search'])(
     'leaves no tab active on %s',
     (path) => {
       renderMasthead(path)

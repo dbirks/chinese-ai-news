@@ -1,207 +1,240 @@
-// /trending — the whole trend snapshot with its coverage limits stated up front
-// (TREND-01/07/08 basic, AC-12). Window selection lives in the URL, so any window is shareable.
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+// /trending (D-034 "Stories · A"): the themes the pipeline found, as a list beside the one it is
+// showing. There is no window selector any more — the API answers with a single snapshot (72 h
+// clusters plus the 7-day theme pass) whatever window is asked for, so the pills would have been
+// pretending. The selected item is carried in the URL (`?t=<item id>`), so a thread about one theme
+// can be linked; the first item is the default. Below 900px the split goes away and a tapped row
+// opens its detail in place, one at a time, like the rail on the front page (TREND-01/06/07, AC-12).
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 import { getTrends } from '../api/glossary'
-import type { TrendBlock } from '../api/types'
+import type { TrendBlock, TrendItem } from '../api/types'
 import { dateHHMM, hhmm, isoTitle } from '../lib/time'
+import { PageBand } from '../components/PageBand'
 import { TrendCard } from '../components/trends/TrendCard'
+import { trendMetaLine } from '../components/home/TrendingRail'
 import styles from './TrendingPage.module.css'
 
-const WINDOWS: { hours: number; label: string }[] = [
-  { hours: 6, label: '6h' },
-  { hours: 24, label: '24h' },
-  { hours: 72, label: '3 days' },
-  { hours: 168, label: '7 days' },
-]
-const DEFAULT_WINDOW = 72
+/** The window the snapshot request names; the server returns its one published snapshot regardless. */
+const SNAPSHOT_WINDOW = 72
+/** One dot per independent source, six at most (the front-page rail draws the same dots). */
+const MAX_DOTS = 6
+/** ≥ this width the list and the detail sit side by side. */
+const SPLIT_QUERY = '(min-width: 900px)'
 
-/** Same wording the home strip uses, so the two views never disagree about what "stale" means. */
-export function trendStatusLine(trends: TrendBlock): string {
+/** What the snapshot is, in one honest mono line (TREND-07). The front-page rail has its own copy. */
+function statusLine(trends: TrendBlock): string {
   if (trends.status === 'never') return 'no trends yet'
-  if (trends.status === 'empty') return 'quiet: nothing is trending in monitored sources'
   if (trends.status === 'stale' || trends.stale) return `stale · last updated ${dateHHMM(trends.calculated_at)}`
-  if (trends.items.length === 0) return 'quiet: nothing is trending in monitored sources'
-  return `monitored sources · updated ${hhmm(trends.calculated_at)}`
+  if (trends.status === 'empty' || (trends.items ?? []).length === 0) return 'nothing trending right now'
+  return `updated ${hhmm(trends.calculated_at)}`
 }
 
-function windowFromParam(raw: string | null): number {
-  const hours = Number(raw)
-  return WINDOWS.some((w) => w.hours === hours) ? hours : DEFAULT_WINDOW
+function subscribeWide(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const mq = window.matchMedia(SPLIT_QUERY)
+  mq.addEventListener('change', onChange)
+  return () => mq.removeEventListener('change', onChange)
+}
+
+function readWide(): boolean {
+  // No matchMedia (jsdom, non-browser shells): fall back to the viewport width.
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia(SPLIT_QUERY).matches
+    : typeof window.innerWidth === 'number' && window.innerWidth >= 900
+}
+
+/** True from 900px up: the list and the detail pane; below it the rows expand in place. */
+function useIsWide(): boolean {
+  return useSyncExternalStore(subscribeWide, readWide, () => true)
 }
 
 type Result =
-  | { attempt: number; hours: number; status: 'ok'; block: TrendBlock }
-  | { attempt: number; hours: number; status: 'error' }
+  | { attempt: number; status: 'ok'; block: TrendBlock }
+  | { attempt: number; status: 'error' }
 
-function TrendingSkeleton() {
+function LoadingSkeleton() {
   return (
     <div className={styles.skeleton} data-testid="trending-loading" aria-busy="true">
-      <span className="visually-hidden">Loading trends…</span>
-      {[0, 1, 2].map((row) => (
-        <div className={styles.skeletonCard} key={row}>
-          <div className={styles.bar} style={{ width: 28 }} />
-          <div className={styles.skeletonBody}>
-            <div className={`${styles.bar} ${styles.barTitle}`} />
-            <div className={styles.bar} style={{ width: '88%' }} />
+      <div className={styles.skeletonList}>
+        {[0, 1, 2, 3].map((row) => (
+          <div className={styles.skeletonRow} key={row}>
+            <div className={styles.bar} style={{ width: '86%' }} />
             <div className={styles.bar} style={{ width: '46%' }} />
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <div className={styles.skeletonDetail}>
+        <div className={styles.bar} style={{ width: 92 }} />
+        <div className={`${styles.bar} ${styles.barTitle}`} />
+        <div className={`${styles.bar} ${styles.barTitle}`} style={{ width: '60%' }} />
+        <div className={styles.bar} style={{ width: '94%' }} />
+        <div className={styles.bar} style={{ width: '88%' }} />
+        <div className={styles.bar} style={{ width: '40%' }} />
+      </div>
+      <span className="visually-hidden">Loading trends…</span>
     </div>
   )
 }
 
-/** One honest paragraph per non-ok status (TREND-07): we never fill the page with invented items. */
-function TrendState({ block }: { block: TrendBlock }) {
-  if (block.status === 'never') {
-    return (
-      <div className={styles.state} data-testid="trending-never">
-        <h2 className={styles.stateTitle}>No trend snapshot yet</h2>
-        <p className={styles.stateBody}>
-          Trends are computed from the sources we monitor; the first calculation has not finished. Nothing here is
-          invented to fill the space. <Link className={styles.stateLink} to="/latest">
-            See the latest published articles
-          </Link>
-          .
-        </p>
-      </div>
-    )
-  }
-  const quiet = (
-    <div className={styles.state} data-testid="trending-empty">
-      <h2 className={styles.stateTitle}>Quiet in this window</h2>
-      <p className={styles.stateBody}>
-        No topic cleared the bar in the monitored sources over the last {block.window_hours} hours. That can mean a
-        genuinely quiet period, or coverage we have not caught up with — we do not label an item as trending without
-        enough independent reporting behind it.
-      </p>
-    </div>
+/** One row of the left list: title, the source dots and "N sources · Label · age". */
+function TrendRow({
+  item,
+  open,
+  panelId,
+  onSelect,
+}: {
+  item: TrendItem
+  open: boolean
+  panelId: string
+  onSelect: () => void
+}) {
+  const sources = item.independent_sources
+  return (
+    <button
+      type="button"
+      className={styles.row}
+      data-testid={`trend-row-${item.id}`}
+      data-selected={open || undefined}
+      aria-expanded={open}
+      aria-controls={open ? panelId : undefined}
+      onClick={onSelect}
+    >
+      <span className={styles.rowTitle}>{item.title_en}</span>
+      <span className={styles.rowInfo}>
+        <span className={styles.dots} aria-hidden="true">
+          {Array.from({ length: MAX_DOTS }, (_, i) => (
+            <span key={i} className={`${styles.dot} ${i < sources ? styles.dotOn : ''}`} />
+          ))}
+        </span>
+        <span className={styles.rowMeta} title={isoTitle(item.first_seen_at)}>
+          {trendMetaLine(item)}
+        </span>
+      </span>
+    </button>
   )
-  if (block.status === 'stale' || block.stale) {
-    return (
-      <div className={styles.state} data-testid="trending-stale-note">
-        <h2 className={styles.stateTitle}>These trends are stale</h2>
-        <p className={styles.stateBody}>
-          The last successful calculation was {dateHHMM(block.calculated_at)}. The list below is that snapshot, not the
-          present: refreshes have not completed since.{' '}
-          {block.items.length === 0 ? 'No topic qualified even in that snapshot.' : ''}
-        </p>
-      </div>
-    )
-  }
-  // 'ok' with items renders the cards only; the quiet block is for a genuinely empty window.
-  return block.items.length === 0 ? quiet : null
 }
 
 export function TrendingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
-  const hours = windowFromParam(searchParams.get('window'))
+  const wide = useIsWide()
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
+  // On phones the reader can close the row they opened; the URL only ever says which one is open.
+  const [closedId, setClosedId] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
-    getTrends(hours)
-      .then((block) => {
-        if (alive) setResult({ attempt, hours, status: 'ok', block })
-      })
-      .catch(() => {
-        if (alive) setResult({ attempt, hours, status: 'error' })
-      })
+    getTrends(SNAPSHOT_WINDOW).then(
+      (block) => {
+        if (alive) setResult({ attempt, status: 'ok', block })
+      },
+      () => {
+        if (alive) setResult({ attempt, status: 'error' })
+      },
+    )
     return () => {
       alive = false
     }
-  }, [hours, attempt])
+  }, [attempt])
 
-  // `/trending#sample-trend-2` from the home strip: scroll to the card once it exists.
-  useEffect(() => {
-    if (!result || result.status !== 'ok' || !location.hash) return
-    const id = decodeURIComponent(location.hash.slice(1))
-    const target = document.getElementById(id)
-    // jsdom has no scrollIntoView; the anchor must never be the reason a page throws.
-    if (typeof target?.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' })
-  }, [result, location.hash])
+  const settled = result !== null && result.attempt === attempt ? result : null
+  const block = settled?.status === 'ok' ? settled.block : null
+  const items = block?.items ?? []
 
-  const settled = result !== null && result.attempt === attempt && result.hours === hours ? result : null
+  // `?t=` wins, then a `#<item id>` link, then the first item (unless the reader just closed it).
+  // An id that isn't in this snapshot any more falls back to the first item rather than an empty pane.
+  const picked = searchParams.get('t')
+  const hashId = location.hash === '' ? null : decodeURIComponent(location.hash.slice(1))
+  const wanted = picked ?? (hashId && items.some((i) => i.id === hashId) ? hashId : null)
+  const openId =
+    wanted !== null && items.some((i) => i.id === wanted)
+      ? wanted
+      : closedId === null
+        ? (items[0]?.id ?? null)
+        : null
+  const selected = items.find((i) => i.id === openId) ?? null
 
-  const setWindow = (next: number) => {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev)
-      if (next === DEFAULT_WINDOW) params.delete('window')
-      else params.set('window', String(next))
-      return params
-    })
+  const selectRow = (id: string) => {
+    // A row that is already open closes only where it is an accordion (phones); on the split layout
+    // the pane must keep something, so clicking the selected row there is a no-op.
+    const opening = wide ? true : id !== openId
+    setClosedId(opening ? null : id)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (opening) next.set('t', id)
+        else next.delete('t')
+        return next
+      },
+      { replace: true },
+    )
   }
+
+  const panelId = 'trend-detail'
+  const detail = selected ? <TrendCard item={selected} /> : null
 
   return (
     <div className={styles.page} data-testid="trending-page">
-      <header className={styles.header}>
-        <h1 className={styles.h1}>Trending</h1>
-        <p className={styles.explainer}>
-          What&apos;s getting unusual attention in the sources we monitor right now — not the whole Chinese internet.
-          Each topic links to the articles behind it.
-        </p>
-        <div className={styles.controls}>
-          <div className={styles.windows} role="group" aria-label="Time window">
-            {WINDOWS.map((w) => (
-              <button
-                key={w.hours}
-                type="button"
-                className={hours === w.hours ? styles.chipActive : styles.chipBtn}
-                aria-pressed={hours === w.hours}
-                data-testid={`trend-window-${w.hours}`}
-                onClick={() => setWindow(w.hours)}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-          {settled?.status === 'ok' ? (
+      <PageBand
+        title="Trends"
+        sub="Themes that several independent sources are covering. Each one gathers the articles behind it."
+        aside={
+          block ? (
             <span
-              className={`${styles.status} ${
-                settled.block.status === 'stale' || settled.block.stale ? styles.statusWarn : ''
-              }`}
-              title={isoTitle(settled.block.calculated_at)}
+              className={`${styles.status} ${block.status === 'stale' || block.stale ? styles.statusWarn : ''}`}
               data-testid="trend-status"
+              title={isoTitle(block.calculated_at)}
             >
-              {trendStatusLine(settled.block)}
+              {statusLine(block)}
             </span>
-          ) : null}
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       {!settled ? (
-        <TrendingSkeleton />
+        <LoadingSkeleton />
       ) : settled.status === 'error' ? (
         <div className={styles.state} data-testid="trending-error" role="alert">
-          <h2 className={styles.stateTitle}>Trends couldn&apos;t load</h2>
           <p className={styles.stateBody}>
-            The snapshot request failed. The site may be updating — try again in a minute.
+            The trends couldn&apos;t load — the site may be updating.
           </p>
           <p className={styles.stateBody}>
-            <button
-              type="button"
-              className={styles.chipBtn}
-              data-testid="trending-retry"
-              onClick={() => setAttempt((a) => a + 1)}
-            >
+            <button type="button" className={styles.retry} data-testid="trending-retry" onClick={() => setAttempt((a) => a + 1)}>
               Retry
             </button>
           </p>
         </div>
+      ) : items.length === 0 ? (
+        <p className={styles.empty} data-testid="trending-empty">
+          Nothing is trending across several sources right now.
+          {block && (block.status === 'stale' || block.stale)
+            ? ` The last calculation that finished was ${dateHHMM(block.calculated_at)}.`
+            : ''}
+        </p>
       ) : (
-        <>
-          <TrendState block={settled.block} />
-          {settled.block.items.length > 0 ? (
-            <div className={styles.list} data-testid="trending-list">
-              {settled.block.items.map((item) => (
-                <TrendCard item={item} key={item.id} />
-              ))}
+        <div className={styles.body}>
+          <ul className={styles.list} data-testid="trending-list">
+            {items.map((item) => {
+              const open = item.id === openId
+              return (
+                <li key={item.id} className={styles.item} data-testid={`trend-item-${item.id}`} data-open={open || undefined}>
+                  <TrendRow item={item} open={open} panelId={panelId} onSelect={() => selectRow(item.id)} />
+                  {open && !wide ? (
+                    <div className={styles.inline} id={panelId} data-inline-detail>
+                      {detail}
+                    </div>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+          {wide ? (
+            <div className={styles.pane} id={panelId}>
+              {detail}
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </div>
   )

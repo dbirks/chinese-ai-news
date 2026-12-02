@@ -6,6 +6,8 @@
   --art-white: #fff; /* the open trend's article headlines, per the prototype */
 
   min-width: 0;
+  /* anchor for the hidden measuring copy below */
+  position: relative;
 }
 
 .head {
@@ -45,6 +47,23 @@
   list-style: none;
   display: flex;
   flex-direction: column;
+}
+
+/* Hidden copy of every row, at the rail's own width, so useFitCount can measure the rows that are
+   not rendered. visibility:hidden keeps it out of the tab order and the accessibility tree; absolute
+   keeps it out of the layout. */
+.measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .item {
@@ -227,9 +246,40 @@
   color: var(--on-bar-faint);
 }
 
+/* "All trends →" under the list: the same small more-link the top pick uses (TopPick `.more`). */
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--accent);
+  text-decoration: none;
+  width: fit-content;
+}
+
+.more:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.moreIcon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: block;
+}
+
 /* Phone: the box bleeds to the page edge, the type steps down and the source dots drop out — the
    phone prototype (Prototype Phone 45) prints only the meta line (ph-home.png). */
 @media (max-width: 699px) {
+  .more {
+    min-height: var(--tap);
+  }
+
   .box {
     margin: 0 -16px;
     padding: 14px 16px;

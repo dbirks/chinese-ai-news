@@ -86,12 +86,12 @@ async function geometry(page: Page): Promise<Geometry> {
   })
 }
 
-const NAV_LABELS = ['Top', 'Latest', 'Voices', 'Glossary', 'Saved'] // D-033: Trending left the nav
+const NAV_LABELS = ['Top', 'Latest', 'Voices', 'Trends', 'Glossary', 'Saved'] // D-034: the trends page got its tab back
 
 test.describe('desktop (1280x900)', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test('a 48px dark bar over a 3px stripe, with five tabs and no word of the day', async ({ page }) => {
+  test('a 48px dark bar over a 3px stripe, with six tabs and no word of the day', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByTestId('masthead')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)

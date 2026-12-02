@@ -5,13 +5,15 @@ import styles from './Masthead.module.css'
 type NavItem = { label: string; to: string; match: (path: string) => boolean }
 
 /**
- * Main nav (D-033 §1): exactly five tabs. "Top" covers the home landing and the ranked /top page, "Glossary"
- * covers the index and every entry; nothing is active on article / people / sources / search / trending.
+ * Main nav (D-033 §1, six tabs since the trends page got its link): "Top" covers the home landing and the
+ * ranked /top page, "Glossary" covers the index and every entry, "Trends" is the /trending page; nothing is
+ * active on article / people / sources / search.
  */
 const NAV: NavItem[] = [
   { label: 'Top', to: '/', match: (p) => p === '/' || p === '/top' },
   { label: 'Latest', to: '/latest', match: (p) => p === '/latest' },
   { label: 'Voices', to: '/voices', match: (p) => p === '/voices' },
+  { label: 'Trends', to: '/trending', match: (p) => p === '/trending' },
   { label: 'Glossary', to: '/glossary', match: (p) => p === '/glossary' || p.startsWith('/glossary/') },
   { label: 'Saved', to: '/saved', match: (p) => p === '/saved' },
 ]
