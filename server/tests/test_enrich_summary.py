@@ -228,7 +228,7 @@ def test_screen_stores_classification_and_score_with_policy_version():
     assert score["policy_version"] == str(pipeline_config()["ranking"]["policy_version"])
     dims = score["dimensions"]
     assert set(dims) == {"depth", "originality", "relevance", "cross_cultural", "evidence",
-                         "freshness"}
+                         "freshness", "lead_appeal"}
     assert dims["freshness"] is not None and 0.2 <= dims["freshness"] <= 1.0
     assert score["score"] is not None and 0.0 < score["score"] <= 1.0
     assert score["run_id"] == _row("processing_runs", article_id=art, stage="screen")["id"]
