@@ -83,6 +83,8 @@ describe('SourcesPage', () => {
       expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(2)
     }
 
+    // Topic tags are shown as words, not slugs (D-036 review: the table printed "technology_culture").
+    expect(screen.getAllByText('Inference, Attention, Evaluation').length).toBeGreaterThanOrEqual(1)
     // Humanised type strings (exact in the table cell; the phone card merges type · topics).
     expect(screen.getAllByText('Trade press').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Research blog').length).toBeGreaterThanOrEqual(1)

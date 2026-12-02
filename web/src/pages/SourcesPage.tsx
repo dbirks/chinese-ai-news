@@ -1,3 +1,4 @@
+import { topicLabel } from '../components/feed/FeedFilters'
 import { useEffect, useState } from 'react'
 import { getSources, type SourceInfo, type SourcesResponse } from '../api/feeds'
 import { FeedError } from '../components/feed/LoadMore'
@@ -381,7 +382,7 @@ export function SourcesPage() {
                     <tr key={s.id} data-testid={`source-row-${s.id}`}>
                       <td><SourceName source={s} /></td>
                       <td className={styles.cellText}>{humanizeSourceType(s.source_type)}</td>
-                      <td className={styles.cellText}>{s.topics?.length ? s.topics.join(', ') : '—'}</td>
+                      <td className={styles.cellText}>{s.topics?.length ? s.topics.map(topicLabel).join(', ') : '—'}</td>
                       <td><RightsChip mode={s.rights_mode} /></td>
                       <td><StatusMark status={s.status} id={s.id} /></td>
                       <td><Checked iso={s.last_success_at} /></td>
@@ -399,7 +400,7 @@ export function SourcesPage() {
                     </div>
                     <p className={styles.cardMeta}>
                       {humanizeSourceType(s.source_type)}
-                      {s.topics?.length ? ` · ${s.topics.join(', ')}` : ''}
+                      {s.topics?.length ? ` · ${s.topics.map(topicLabel).join(', ')}` : ''}
                     </p>
                     <div className={styles.cardBottom}>
                       <RightsChip mode={s.rights_mode} />
