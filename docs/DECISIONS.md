@@ -306,3 +306,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   and checked". The publisher records `review_failed: The translation did not pass review after 2 attempts.` (or
   summary) and moves an `enriching` story to `skipped`; a reprocess or a new version under review makes it work in
   progress again.
+- Skip reasons stick (D-036): when the publisher holds a story that is already `skipped` (a daily_cap item re-run by
+  hand, say), it keeps the reason it was skipped for instead of overwriting it with "Still being translated and
+  checked". One-off repair the same day: 232 stories screened below the threshold on 2026-11-29 under the old
+  link-card route, then quietly withdrawn to `enriching` when ADR 0005 came in, were set to `skipped` with their
+  screen reason; they never had a summary or a job queued.

@@ -224,10 +224,14 @@ def _hold_incomplete(c: psycopg.Connection, article: dict[str, Any], decision: g
                        "snapshots": len(live), "code": gate.INCOMPLETE})),
         )
     # The pointer and the reason are written on every pass (idempotent); the status only moves when
-    # something was actually taken down.
+    # something was actually taken down. A story already `skipped` keeps the reason it was skipped for
+    # (daily_cap, too_old, below_threshold …): "still being translated" would be false there (D-036).
+    # Only a used-up review, which is itself a reason to skip, replaces it.
+    keep_reason = (new_status or article["status"]) == "skipped" and not decision.review_exhausted
     c.execute("UPDATE articles SET current_snapshot_id = NULL, status = COALESCE(%s, status), "
-              "status_reason = %s, updated_at = now() WHERE id = %s",
-              (new_status, _hold_reason(decision), article_id))
+              "status_reason = CASE WHEN %s THEN status_reason ELSE %s END, updated_at = now() "
+              "WHERE id = %s",
+              (new_status, keep_reason, _hold_reason(decision), article_id))
     if live:
         logger.info("publication withdrawn pending completion", extra={
             "article_id": article_id, "snapshots": len(live), "cause": decision.incomplete_cause,

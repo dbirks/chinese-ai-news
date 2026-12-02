@@ -200,6 +200,17 @@ def test_used_up_review_attempts_are_stated_and_the_story_is_skipped(monkeypatch
     assert gate.evaluate(None, art).review_exhausted is False
 
 
+def test_a_skipped_story_keeps_its_skip_reason_when_the_gate_holds_it(full_only):
+    """A daily_cap story later re-run by hand is held while its translation is pending: the reason
+    it was skipped stays, rather than becoming "still being translated" (D-036)."""
+    art, rev = ready_article(status="skipped")
+    with db.conn() as c:
+        c.execute("UPDATE articles SET status_reason = 'daily_cap' WHERE id = %s", (art,))
+    add_summary(rev)
+    assert snapshot.publish(art)["code"] == gate.INCOMPLETE
+    assert article_row(art)["status_reason"] == "daily_cap"
+
+
 def test_complete_and_reviewed_article_publishes_in_full(full_only):
     art, rev = ready_article()
     add_summary(rev)
