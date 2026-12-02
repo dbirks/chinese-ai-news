@@ -251,19 +251,24 @@ def _tail_kept(texts: list[str]) -> int:
     return kept
 
 
-def _kept_slice(items: list[tuple[str, str]], title: str | None) -> tuple[int, int]:
-    """``(start, end)`` bounds of the body, given ``(kind, text)`` pairs in article order."""
+def _kept_indices(items: list[tuple[str, str]], title: str | None) -> list[int]:
+    """Indices of the body to keep, given ``(kind, text)`` pairs in article order.
+
+    Head: any of the first ``HEAD_SCAN_LIMIT`` segments that is page chrome is dropped, contiguous or not — a real
+    opening paragraph used to shield a newsletter pitch or a "发自 凹非寺" dateline right after it (D-036 re-scan:
+    13 INSIDE articles). The headline-echo rule still applies only to the very first segment. Tail: cut as before.
+    """
     n = len(items)
     if n == 0:
-        return 0, 0
-    start = 0
-    # The head scan may never eat the whole body: keep the last segment whatever happens.
-    while start < min(HEAD_SCAN_LIMIT, n - 1) and is_head_boilerplate(
-        items[start][1], kind=items[start][0], first_segment=(start == 0), title=title
-    ):
-        start += 1
-    rest = items[start:]
-    return start, start + _tail_kept([text for _kind, text in rest])
+        return []
+    head = min(HEAD_SCAN_LIMIT, n - 1)  # never drop the whole body
+    dropped = {
+        i for i in range(head)
+        if is_head_boilerplate(items[i][1], kind=items[i][0], first_segment=(i == 0), title=title)
+    }
+    rest = [i for i in range(n) if i not in dropped]
+    kept_tail = _tail_kept([items[i][1] for i in rest])
+    return rest[:kept_tail]
 
 
 def trim_body_segments(segments: list, title: str | None = None) -> list:
@@ -275,8 +280,8 @@ def trim_body_segments(segments: list, title: str | None = None) -> list:
     the first paragraph do not need it published twice.
     """
     items = [(getattr(seg, "kind", "p") or "p", getattr(seg, "text", "") or "") for seg in segments]
-    start, end = _kept_slice(items, title)
-    return list(segments)[start:end]
+    segs = list(segments)
+    return [segs[i] for i in _kept_indices(items, title)]
 
 
 def trim_published_segments(segments: list[dict], title: str | None = None) -> list[dict]:
@@ -285,5 +290,5 @@ def trim_published_segments(segments: list[dict], title: str | None = None) -> l
     with them. A story already published with the cruft loses it on re-projection without
     re-translation. Returns a new list; the input is not mutated."""
     items = [(str(seg.get("kind") or "p"), seg.get("zh") or "") for seg in segments]
-    start, end = _kept_slice(items, title)
-    return list(segments)[start:end]
+    segs = list(segments)
+    return [segs[i] for i in _kept_indices(items, title)]

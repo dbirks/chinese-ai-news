@@ -357,3 +357,16 @@ def test_a_related_heading_followed_by_many_dates_is_still_cut():
     assert [s.text for s in out] == body
     pub = [{"id": f"s{i}", "kind": "p", "zh": t, "en": "Sample."} for i, t in enumerate(texts)]
     assert [s["zh"] for s in trim_published_segments(pub)] == body
+
+
+def test_head_chrome_after_a_real_opening_paragraph_is_still_dropped():
+    """D-036 re-scan: INSIDE's newsletter pitch and QbitAI's dateline sat after a real first paragraph, which used to
+    stop the head scan."""
+    from types import SimpleNamespace
+
+    from cain.extract.boilerplate import trim_body_segments
+
+    texts = ["示例导语：这是一段真实的开头。", "精選文章直送，點擊立刻訂閱示例電子報！", "示例作者 发自 凹非寺",
+             "第一段示例正文（合成示例）。", "第二段示例正文（合成示例）。", "第三段示例正文（合成示例）。"]
+    out = [s.text for s in trim_body_segments([SimpleNamespace(kind="p", text=t) for t in texts])]
+    assert out == [texts[0], texts[3], texts[4], texts[5]]
