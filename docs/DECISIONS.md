@@ -228,8 +228,8 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   the CSP (`font-src 'self'`) blocked them, so those characters fell back to another face. e2e `csp.spec.ts` guards it.
 - Summary reviews back on qwen3-8-27b: at four slots inkling-2-mini answered 6 of 83 calls in 30 minutes (47
   rate-limited, 30 invalid) while the 27B sat idle after the translation reviews.
-- Owner (2026-12-02): off inkling-2-mini for now; flash-next 12 and qwen3-8-27b 8 concurrent calls (doubled), worker
-  threads 24, DB pool 30. The 27B reviews both summaries and translations.
+- Owner (2026-12-02): off inkling-2-mini for now; flash-next 8 and qwen3-8-27b 6 concurrent calls, worker threads 18,
+  DB pool 24. The 27B reviews both summaries and translations.
 - TL;DR claims are keyed by position: two claims citing one paragraph collided on their first segment id.
 - Black page bands render full-bleed (`design/prototype-d036/README.md` §1.1, handoff `d036-shell`): `PageBand .band`
   uses `margin-inline: calc(50% - 50vw)` to break out of the centred `--maxw` shell and span the window like the
