@@ -129,6 +129,9 @@ dispatch_interval_s = 30
 trend_interval_s = 3600
 # /api/health publishing_stalled + hourly `pipeline_stalled` warning after this many hours without a publication.
 stall_alert_hours = 4
+# /api/health backlogged + hourly `pipeline_backlogged` warning once the oldest queued enrichment job is older
+# than this (a slow trickle of publications never trips stall_alert_hours; owner 2026-12-01).
+backlog_alert_hours = 3
 featured_word_tz = "Asia/Shanghai"
 reconcile_interval_s = 86400
 lease_s = 600

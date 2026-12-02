@@ -194,6 +194,19 @@
 }
 .notice { color: var(--muted); font-size: 13px; margin: var(--s2) 0; }
 
+/* Backlog alarm banner: warn amber, not the red .error (nothing failed — work is just waiting).
+   No warn-tint token exists, so this module keeps its own. */
+.warnBanner {
+  --warn-soft: #f6e6d5;
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+  padding: var(--s2) var(--s3);
+  border-radius: 3px;
+  font-size: 13px;
+  margin: var(--s2) 0;
+}
+
 /* ── badges ── */
 .badge {
   display: inline-block;

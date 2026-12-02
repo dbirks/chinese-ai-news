@@ -99,6 +99,44 @@ function errorFrom(status: number, body: unknown): AdminError {
   return new AdminError(status, body, message, code)
 }
 
+// ── public health ──
+
+/**
+ * Shape of the public `GET /api/health` (contract: server/src/cain/api/schemas.py `Health`).
+ * The admin overview reads it for the queue alarms; all fields other than the two alarm flags
+ * are shown elsewhere or ignored.
+ */
+export interface PublicHealth {
+  ok: boolean
+  db: boolean
+  last_poll_at?: string | null
+  last_trend_at?: string | null
+  last_published_at?: string | null
+  /** Nothing published for [schedule] stall_alert_hours while the queue holds work. */
+  publishing_stalled?: boolean
+  /** An enrichment job has waited longer than [schedule] backlog_alert_hours (owner, 2026-12-01). */
+  backlogged?: boolean
+  /** Queued enrichment jobs (the stages between screening and publication). */
+  backlog_jobs?: number
+  queue?: Record<string, unknown>
+}
+
+/**
+ * Fetch the public health endpoint (not under `/api/admin`, so plain fetch). Resolves to `null`
+ * instead of rejecting: the overview must still render when health is unreachable or an older
+ * server has no such route.
+ */
+export async function fetchHealth(signal?: AbortSignal): Promise<PublicHealth | null> {
+  try {
+    const res = await fetch('/api/health', { headers: { accept: 'application/json' }, signal })
+    if (!res.ok) return null
+    const text = await res.text()
+    return text ? (JSON.parse(text) as PublicHealth) : null
+  } catch {
+    return null
+  }
+}
+
 // ── tiny helpers shared by screens ──
 
 /** Pull a human message out of any thrown value for inline error display. */

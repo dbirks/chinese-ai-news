@@ -1,4 +1,4 @@
-"""Publishing-stall alarm (owner, 2026-11-30): /api/health says when nothing has been published for hours."""
+"""Publishing-stall and backlog alarms (owner, 2026-11-30 / 2026-12-01) for /api/health."""
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -23,6 +23,13 @@ def _seed(hours_ago: float, queued_hours_ago: float | None) -> None:
                       "VALUES ('screen', '{}'::jsonb, 'k1', now() - %s * interval '1 hour')", (queued_hours_ago,))
 
 
+def _job(kind: str, hours_ago: float, key: str, state: str = "queued") -> None:
+    with db.conn() as c:
+        c.execute("INSERT INTO jobs (kind, payload, idempotency_key, state, created_at) "
+                  "VALUES (%s, '{}'::jsonb, %s, %s, now() - %s * interval '1 hour')",
+                  (kind, key, state, hours_ago))
+
+
 def test_stalled_when_old_publication_and_old_queue(clean_db):
     _seed(hours_ago=10, queued_hours_ago=8)
     state = freshness.check()
@@ -44,3 +51,68 @@ def test_health_reports_it(clean_db):
     _seed(hours_ago=10, queued_hours_ago=8)
     body = client.get("/api/health").json()
     assert body["publishing_stalled"] is True and body["last_published_at"]
+
+
+# ── backlog alarm (owner, 2026-12-01: ~150 screened stories waited a day unnoticed) ──
+
+
+def test_backlogged_when_enrichment_job_waits_too_long(clean_db):
+    limit = freshness.check()["backlog_alert_hours"]
+    _job("summarize", limit + 5, "b1")
+    _job("review_summary", limit + 5, "b2")
+    _job("annotate", 0.2, "b3")
+    state = freshness.check()
+    assert state["backlogged"] is True
+    assert state["backlog_jobs"] == 3
+    assert state["backlog_by_kind"] == {"summarize": 1, "review_summary": 1, "annotate": 1}
+    assert state["backlog_oldest_h"] >= limit + 4
+
+
+def test_not_backlogged_while_inside_the_alert_window(clean_db):
+    limit = freshness.check()["backlog_alert_hours"]
+    _job("translate", limit - 1, "b4")
+    state = freshness.check()
+    assert state["backlogged"] is False and state["backlog_jobs"] == 1
+
+
+def test_discovery_jobs_alone_are_not_a_backlog(clean_db):
+    # A slow poll/extract/screen queue is normal throughput, not stories stuck before publication.
+    for i, kind in enumerate(("poll_source", "extract", "screen")):
+        _job(kind, 20, f"disc{i}")
+    state = freshness.check()
+    assert state["backlogged"] is False
+    assert state["backlog_jobs"] == 0 and state["backlog_oldest_h"] is None
+    assert state["backlog_by_kind"] == {}
+
+
+def test_empty_queue_is_not_backlogged(clean_db):
+    state = freshness.check()
+    assert state["backlogged"] is False and state["backlog_jobs"] == 0
+    assert state["backlog_oldest_h"] is None
+
+
+def test_running_or_done_jobs_are_not_counted(clean_db):
+    _job("publish", 20, "b5", state="running")
+    _job("summarize", 20, "b6", state="succeeded")
+    state = freshness.check()
+    assert state["backlogged"] is False and state["backlog_jobs"] == 0
+
+
+def test_health_reports_the_backlog(clean_db):
+    client = TestClient(create_app())
+    body = client.get("/api/health").json()
+    assert body["backlogged"] is False and body["backlog_jobs"] == 0
+    _job("review_translation", freshness.check()["backlog_alert_hours"] + 2, "b7")
+    body = client.get("/api/health").json()
+    assert body["backlogged"] is True and body["backlog_jobs"] == 1
+    # No other backlog detail is public.
+    assert "backlog_oldest_h" not in body and "backlog_by_kind" not in body
+
+
+def test_log_if_stalled_warns_about_the_backlog(clean_db, caplog):
+    _job("summarize", freshness.check()["backlog_alert_hours"] + 2, "b8")
+    with caplog.at_level("WARNING"):
+        state = freshness.log_if_stalled()
+    assert state["backlogged"] is True
+    messages = [r.getMessage() for r in caplog.records]
+    assert "pipeline_backlogged" in messages

@@ -1,6 +1,8 @@
 // Admin overview (ADM-02): queue + budget + source health + article counts + trends/corrections +
-// dead jobs with retry. Reads GET /api/admin/overview.
+// dead jobs with retry. Reads GET /api/admin/overview, plus public /api/health for the backlog alarm.
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { fetchHealth, type PublicHealth } from './api'
 import { useAdmin, PageTitle, Msg, Badge, Mono, ReasonForm, fmt } from './adminShared'
 import styles from './admin.module.css'
 
@@ -114,9 +116,44 @@ function kv(pairs: [string, React.ReactNode][]) {
   )
 }
 
+/** Public /api/health, loaded once alongside the overview; null when unreachable or not yet back. */
+function useHealth(): PublicHealth | null {
+  const [health, setHealth] = useState<PublicHealth | null>(null)
+  useEffect(() => {
+    const ac = new AbortController()
+    let alive = true
+    void fetchHealth(ac.signal).then((h) => {
+      if (alive) setHealth(h)
+    })
+    return () => {
+      alive = false
+      ac.abort()
+    }
+  }, [])
+  return health
+}
+
+/**
+ * The backlog alarm (owner, 2026-12-01: ~150 screened stories sat waiting a day and nobody
+ * noticed). `backlogged`/`backlog_jobs` come from health; the wait shown is the oldest queued job
+ * the overview already measures, so it is labelled as that rather than as an enrichment-only age.
+ */
+function BacklogBanner({ health, oldestQueuedS }: { health: PublicHealth | null; oldestQueuedS: number | null }) {
+  if (!health?.backlogged) return null
+  const jobs = health.backlog_jobs ?? 0
+  return (
+    <p className={styles.warnBanner} role="alert" data-testid="overview-backlog">
+      {`Backlog: ${jobs} pipeline jobs waiting`}
+      {oldestQueuedS === null ? '' : `, oldest queued job ${age(oldestQueuedS)}`}. Check the reviewer&apos;s
+      concurrency and the per-source cap.
+    </p>
+  )
+}
+
 export function Overview() {
   const navigate = useNavigate()
   const { data, error, loading, reload } = useAdmin<Overview>('/overview')
+  const health = useHealth()
 
   if (loading && !data) return <p className={styles.notice} data-testid="overview-loading">Loading…</p>
   if (!data) return <Msg error={error ?? 'No data.'} />
@@ -129,6 +166,7 @@ export function Overview() {
   return (
     <div>
       <PageTitle>Overview</PageTitle>
+      <BacklogBanner health={health} oldestQueuedS={data.queue.oldest_queued_s} />
       <Msg error={error} />
       <p className={styles.muted}>Generated <Mono>{fmt(o.generated_at)}</Mono></p>
 

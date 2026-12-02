@@ -375,7 +375,9 @@ def health():
     body = schemas.Health(ok=ok, db=ok, last_poll_at=last_poll_at,
                           last_trend_at=last_trend_at, queue=queue_stats,
                           last_published_at=feeds.iso(fresh.get("last_published_at")),
-                          publishing_stalled=bool(fresh.get("publishing_stalled")))
+                          publishing_stalled=bool(fresh.get("publishing_stalled")),
+                          backlogged=bool(fresh.get("backlogged")),
+                          backlog_jobs=int(fresh.get("backlog_jobs") or 0))
     if not ok:
         return JSONResponse(status_code=503, content=body.model_dump(mode="json"))
     return body

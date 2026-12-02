@@ -206,11 +206,23 @@ def glossary_seed(as_json: bool = typer.Option(False, "--json")) -> None:
 
 @jobs_app.command("stats")
 def jobs_stats(as_json: bool = typer.Option(False, "--json")) -> None:
-    """Queue counters (counts by kind/state, oldest queued age)."""
+    """Queue counters (counts by kind/state, oldest queued age) plus the enrichment backlog alarm."""
     from cain.jobs.queue import stats
 
     data = stats()
-    _emit(data, as_json, _kv_lines({k: json.dumps(v, default=str) for k, v in data.items()}))
+    backlog: dict[str, Any] = {}
+    try:
+        from cain.pipeline import freshness
+
+        fresh = freshness.check()
+        backlog = {k: fresh[k] for k in ("backlogged", "backlog_jobs", "backlog_oldest_h",
+                                        "backlog_by_kind", "backlog_alert_hours")}
+    except Exception as exc:  # noqa: BLE001 - stats must still print queue counters
+        backlog = {"error": str(exc)}
+    data["backlog"] = backlog
+    human = {k: json.dumps(v, default=str) for k, v in data.items()}
+    human["backlogged"] = "YES - stories are waiting" if backlog.get("backlogged") else "no"
+    _emit(data, as_json, _kv_lines(human))
 
 
 # ─────────────── config / bootstrap ───────────────

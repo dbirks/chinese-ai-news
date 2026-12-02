@@ -553,3 +553,55 @@ describe('publish lag (NFR-04)', () => {
     expect(screen.getByTestId('overview-lag-missing').textContent).toContain('Not reported by this server')
   })
 })
+
+// ── backlog alarm (owner, 2026-12-01: ~150 screened stories waited a day and nobody noticed) ──
+
+const healthBase = {
+  ok: true, db: true, last_poll_at: null, last_trend_at: null, last_published_at: null,
+  publishing_stalled: false, backlogged: false, backlog_jobs: 0, queue: {},
+}
+
+/** Serve the overview (with a 12 h old queued job) plus a chosen /api/health body. */
+function mockHealthFetch(health: unknown, opts: { healthStatus?: number } = {}) {
+  const fn = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url === '/api/health') {
+      return opts.healthStatus && opts.healthStatus !== 200
+        ? json(opts.healthStatus, { error: { code: 'unavailable', message: 'no health' } })
+        : json(200, health)
+    }
+    if (url === '/api/admin/overview') {
+      return json(200, { ...overviewFixture, queue: { by_state: { queued: 42 }, oldest_queued_s: 12 * 3600 } })
+    }
+    return json(404, { error: { code: 'not_found', message: 'not found' } })
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+describe('backlog alarm (ADM-02 / pipeline_backlogged)', () => {
+  it('warns at the top of the overview when health says the queue is backlogged', async () => {
+    mockHealthFetch({ ...healthBase, backlogged: true, backlog_jobs: 42 })
+    renderAdmin('/admin')
+    const banner = await screen.findByTestId('overview-backlog')
+    expect(banner.textContent).toContain("Backlog: 42 pipeline jobs waiting")
+    expect(banner.textContent).toContain('oldest queued job 12h 0m')
+    expect(banner.textContent).toContain("Check the reviewer's concurrency and the per-source cap.")
+  })
+
+  it('stays quiet when health reports no backlog', async () => {
+    const fn = mockHealthFetch(healthBase)
+    renderAdmin('/admin')
+    await screen.findByTestId('overview-lag-card')
+    await waitFor(() => expect(callsTo(fn, 'GET', '/api/health').length).toBe(1))
+    expect(screen.queryByTestId('overview-backlog')).toBeNull()
+  })
+
+  it('stays quiet and still renders when the server has no /api/health', async () => {
+    const fn = mockHealthFetch(null, { healthStatus: 404 })
+    renderAdmin('/admin')
+    await screen.findByTestId('overview-lag-card')
+    await waitFor(() => expect(callsTo(fn, 'GET', '/api/health').length).toBe(1))
+    expect(screen.queryByTestId('overview-backlog')).toBeNull()
+  })
+})

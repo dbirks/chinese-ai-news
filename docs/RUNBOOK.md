@@ -13,6 +13,10 @@ $K exec deploy/chinese-ai-news-worker -- cain jobs stats --json
 - `/admin` → Overview: queue by state, budget, source health, articles by status, publish lag (24 h p50/p90 against the
   two-hour aim, with the source's own delay reported separately), open corrections, recent dead jobs.
 - `cain jobs stats --json`: look at `oldest_queued_s` and dead counts.
+- Backlog alarm (D-035): `backlogged` in `/api/health`, an amber banner on the admin Overview, a `pipeline_backlogged`
+  warning in the worker log (hourly) and a `backlog` block in `cain jobs stats` once any summarize/review/translate/
+  annotate/publish job has waited longer than `[schedule].backlog_alert_hours` (3). Usual causes: a reviewer slot
+  count too low for the volume (`[concurrency]`), a model outage, or the daily budget.
 
 The public site stays readable during outages; it shows the stale state honestly ("Sources haven't been checked
 since…", trending "stale · last updated…"). A *quiet* site is not necessarily an outage: under ADR 0005 an item is

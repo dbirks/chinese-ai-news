@@ -481,6 +481,9 @@ class Health(BaseModel):
     last_published_at: str | None = None
     # True when nothing has been published for [schedule] stall_alert_hours while work waits in the queue.
     publishing_stalled: bool = False
+    # True when the oldest queued enrichment job is older than [schedule] backlog_alert_hours (owner 2026-12-01).
+    backlogged: bool = False
+    backlog_jobs: int = 0
     queue: dict[str, Any] = Field(default_factory=dict)
 
 
