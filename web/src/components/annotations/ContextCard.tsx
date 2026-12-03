@@ -28,6 +28,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Annotation, EntityCard, GlossaryEntry } from '../../api/types'
 import { SaveWordButton, SaveWordLimitation } from './SaveWordButton'
+import { SafeLink } from '../SafeLink'
 import { ArrowRight } from '../icons/ArrowRight'
 import styles from './annotations.module.css'
 
@@ -609,15 +610,13 @@ function SourcesDisclosure({ sources }: { sources: { title: string; url: string 
         <ul className={styles.sourceList} id={listId}>
           {sources.map((src, index) => (
             <li key={`${src.url}-${index}`}>
-              <a
+              <SafeLink
+                url={src.url}
                 className={styles.sourceLink}
-                href={src.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid={index === 0 ? 'entity-source' : undefined}
+                testId={index === 0 ? 'entity-source' : undefined}
               >
                 {`${labelFor(src)} ↗`}
-              </a>
+              </SafeLink>
             </li>
           ))}
         </ul>
@@ -671,9 +670,9 @@ function EntityBody({ entity, annotation }: { entity: EntityCard; annotation: An
                 {role.source_url ? (
                   <>
                     {' '}
-                    <a className={styles.sourceLink} href={role.source_url} target="_blank" rel="noopener noreferrer">
+                    <SafeLink url={role.source_url} className={styles.sourceLink}>
                       source
-                    </a>
+                    </SafeLink>
                   </>
                 ) : null}
               </li>

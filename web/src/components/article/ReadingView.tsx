@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Annotation, ArticleView } from '../../api/types'
 import { useReadingPrefs } from '../../lib/prefs'
+import { decodeFragment } from '../../lib/safe-url'
 import { AnnotatedText } from '../annotations/AnnotatedText'
 import { ReadingToggles } from '../annotations/ReadingToggles'
 import styles from './article.module.css'
@@ -40,9 +41,9 @@ export function ReadingView({ segments, annotations, articleId, controlsTarget }
 
   // A `#seg-<id>` link should land on that paragraph (READ-03). jsdom has no scrollIntoView.
   useEffect(() => {
-    const hash = decodeURIComponent(window.location.hash || '')
-    if (!hash.startsWith('#seg-')) return
-    const el = document.getElementById(hash.slice(1))
+    const hash = decodeFragment(window.location.hash)
+    if (!hash.startsWith('seg-')) return
+    const el = document.getElementById(hash)
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ block: 'start' })
     }

@@ -5,6 +5,7 @@ import { bylineName } from '../../lib/byline'
 import { Link } from 'react-router'
 import type { Annotation, ArticleView, GlossaryEntry } from '../../api/types'
 import { isAvailable, VOCAB_UNAVAILABLE_MESSAGE } from '../../lib/vocab'
+import { SafeLink } from '../SafeLink'
 import { ArrowRight } from '../icons/ArrowRight'
 import { SaveWordButton } from '../annotations/SaveWordButton'
 import { pickUsedSenseId } from '../annotations/ContextCard'
@@ -82,9 +83,9 @@ export function AuthorBox({ article }: AuthorBoxProps) {
           {sources.map((src, index) => (
             <span key={`${src.url}-${index}`}>
               {index > 0 ? ' · ' : ''}
-              <a className={styles.authorLink} href={src.url} target="_blank" rel="noopener noreferrer">
+              <SafeLink url={src.url} className={styles.authorLink}>
                 {`${sourceLabel(src.url, src.title, sources, index)} ↗`}
-              </a>
+              </SafeLink>
             </span>
           ))}
         </p>

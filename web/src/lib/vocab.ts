@@ -57,7 +57,31 @@ interface VocabDoc {
 function emptyDoc(): VocabDoc {
   // A fresh object every time: `save`/`remove` mutate `doc.entries`, so a shared singleton would
   // leak unsaved entries between reads (and between tests).
-  return { version: VOCAB_VERSION, entries: {} }
+  return { version: VOCAB_VERSION, entries: nullProtoRecord<VocabEntry>() }
+}
+
+/** A saved-word field is a headword, its pinyin and a short gloss — anything enormous is junk or an
+ *  attack on the parser, and is dropped rather than rendered. */
+const MAX_FIELD_CHARS = 400
+/** Bound on a hand-edited/oversized document; far above what the review deck can show, and read once
+ *  per change, so the cap protects every save list from turning into a freeze. */
+const MAX_ENTRIES = 5000
+
+/**
+ * Keys a stored/accepted id must never have. `doc.entries[id] = entry` with `__proto__` is a prototype
+ * setter, not a new word, and `constructor`/`prototype` read back as functions off the prototype chain;
+ * a saved-word id is a glossary id (`gl_…`), so refusing these costs nothing and keeps a hand-edited
+ * or future document from reaching the object-prototype machinery at all.
+ */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+export function isSafeId(id: unknown): id is string {
+  return typeof id === 'string' && id !== '' && !UNSAFE_KEYS.has(id)
+}
+
+/** A map with no prototype: inherited names cannot be read through it, nor written into it. */
+function nullProtoRecord<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>
 }
 
 function storage(): Storage | null {
@@ -84,7 +108,7 @@ export function isAvailable(): boolean {
 }
 
 function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.length > 0 ? v : undefined
+  return typeof v === 'string' && v.length > 0 && v.length <= MAX_FIELD_CHARS ? v : undefined
 }
 
 function coerceEntry(raw: unknown): VocabEntry | null {
@@ -109,8 +133,9 @@ function coerceDoc(raw: unknown): VocabDoc {
   const o = raw as Record<string, unknown>
   const source = o.entries
   if (!source || typeof source !== 'object') return emptyDoc()
-  const entries: Record<string, VocabEntry> = {}
+  const entries: Record<string, VocabEntry> = nullProtoRecord<VocabEntry>()
   for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+    if (!isSafeId(id) || Object.keys(entries).length >= MAX_ENTRIES) continue
     const entry = coerceEntry(value)
     if (entry) entries[id] = entry
   }
@@ -163,12 +188,15 @@ export function list(): SavedItem[] {
 }
 
 export function isSaved(id: string): boolean {
-  if (!id) return false
+  if (!isSafeId(id)) return false
   return Object.prototype.hasOwnProperty.call(read().entries, id)
 }
 
 /** Idempotent: a repeated save keeps the original saved_at and only fills in metadata (SAVE-01). */
 export function save(input: SaveInput): void {
+  // The id normally comes from a glossary entry, but it is still data: never let it name a prototype
+  // slot, where `doc.entries[id] = entry` would write onto `Object.prototype`.
+  if (!isSafeId(input.id)) throw new Error('This word cannot be saved in this browser.')
   const doc = read()
   const existing = doc.entries[input.id]
   const entry: VocabEntry = existing ?? { saved_at: new Date().toISOString() }
@@ -188,7 +216,7 @@ export function save(input: SaveInput): void {
 
 export function remove(id: string): void {
   const doc = read()
-  if (!(id in doc.entries)) return
+  if (!isSafeId(id) || !Object.prototype.hasOwnProperty.call(doc.entries, id)) return
   delete doc.entries[id]
   write(doc)
 }

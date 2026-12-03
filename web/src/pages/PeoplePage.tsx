@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getPerson, type PersonProfile } from '../api/feeds'
 import { PageBand } from '../components/PageBand'
+import { SafeLink } from '../components/SafeLink'
+import { safeHref } from '../lib/safe-url'
 import { parseISO, storyAge } from '../lib/time'
 import styles from './PeoplePage.module.css'
 
@@ -97,7 +99,10 @@ export function reviewNote(status: string): string | null {
 
 function Band({ person }: { person: PersonProfile }) {
   const [photoBroken, setPhotoBroken] = useState(false)
-  const photo = photoBroken ? null : person.photo ?? null
+  // The photo is served by our own API (`/api/people/<id>/photo`); an address that is not an http(s)
+  // link or a same-origin path never reaches `src` — the initials block stands in.
+  const photoUrl = safeHref(person.photo?.url)
+  const photo = photoBroken || photoUrl === undefined ? null : person.photo ?? null
   const name = person.name_en ?? person.name_zh ?? 'Unnamed person'
   const zh = person.name_zh && person.name_en ? person.name_zh : null
   const role = headlineRole(person)
@@ -114,7 +119,7 @@ function Band({ person }: { person: PersonProfile }) {
           <div className={styles.photoFrame}>
             <img
               className={styles.photo}
-              src={photo.url}
+              src={photoUrl}
               alt={`${name} — photo`}
               width={150}
               height={180}
@@ -156,15 +161,14 @@ function Band({ person }: { person: PersonProfile }) {
                 </span>
               ) : null}
               {photo && credit ? (
-                <a
+                <SafeLink
+                  url={photo.file_page_url}
                   className={styles.credit}
-                  href={photo.file_page_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="person-photo-credit"
+                  testId="person-photo-credit"
+                  withheldTitle="The file page for this photo is not a clickable web link."
                 >
                   {`Photo: ${credit}`} <span aria-hidden="true">↗</span>
-                </a>
+                </SafeLink>
               ) : null}
             </p>
           ) : null}
@@ -311,10 +315,14 @@ export function PeoplePage() {
               <p className={styles.bgText}>{background.text_en}</p>
               {background.source_url ? (
                 <p className={styles.bgSource}>
-                  <a href={background.source_url} target="_blank" rel="noopener noreferrer" className={styles.bgLink}>
+                  <SafeLink
+                    url={background.source_url}
+                    className={styles.bgLink}
+                    withheldTitle="The source page for this intro is not a clickable web link."
+                  >
                     {`Summarised from ${background.source_title?.trim() || 'the source page'}`}{' '}
                     <span aria-hidden="true">↗</span>
-                  </a>
+                  </SafeLink>
                 </p>
               ) : (
                 <p className={styles.bgSource}>Summarised by our pipeline; no source page recorded.</p>
@@ -323,9 +331,7 @@ export function PeoplePage() {
                 <ul className={styles.srcList} data-testid="person-bg-sources">
                   {extraSources.map((source) => (
                     <li key={source.url}>
-                      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.bgLink}>
-                        {source.title || source.url} <span aria-hidden="true">↗</span>
-                      </a>
+                      <SafeLink url={source.url} className={styles.bgLink}>{source.title || source.url} <span aria-hidden="true">↗</span></SafeLink>
                     </li>
                   ))}
                 </ul>
@@ -352,15 +358,13 @@ export function PeoplePage() {
                     {role.source_url ? (
                       <>
                         {' · '}
-                        <a
-                          href={role.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <SafeLink
+                          url={role.source_url}
                           className={styles.bgLink}
-                          data-testid={`role-source-${i}`}
+                          testId={`role-source-${i}`}
                         >
                           source <span aria-hidden="true">↗</span>
-                        </a>
+                        </SafeLink>
                       </>
                     ) : null}
                   </span>

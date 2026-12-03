@@ -11,6 +11,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { getTrends } from '../api/glossary'
 import type { TrendBlock, TrendItem } from '../api/types'
 import { dateHHMM, hhmm, isoTitle } from '../lib/time'
+import { decodeFragment } from '../lib/safe-url'
 import { PageBand } from '../components/PageBand'
 import { TrendCard } from '../components/trends/TrendCard'
 import { trendMetaLine } from '../components/home/TrendingRail'
@@ -153,7 +154,8 @@ export function TrendingPage() {
   // `?t=` wins, then a `#<item id>` link; otherwise nothing is open (owner, 2026-12-02). An id that
   // isn't in this snapshot any more opens nothing either.
   const picked = searchParams.get('t')
-  const hashId = location.hash === '' ? null : decodeURIComponent(location.hash.slice(1))
+  const hashFragment = decodeFragment(location.hash)
+  const hashId = hashFragment === '' ? null : hashFragment
   const wanted = picked ?? hashId
   const openId = wanted !== null && items.some((i) => i.id === wanted) ? wanted : null
   const selected = items.find((i) => i.id === openId) ?? null

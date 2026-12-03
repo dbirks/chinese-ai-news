@@ -6,6 +6,7 @@ import type { ArticleView, Provenance, ReviewInfo, RunInfo } from '../../api/typ
 import { modelName, runModelName } from '../../lib/models'
 import { hhmm, isoTitle, parseISO, shortDate } from '../../lib/time'
 import { articleDomain } from './ArticleHeader'
+import { SafeLink } from '../SafeLink'
 import styles from './article.module.css'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -136,16 +137,15 @@ export function HowThisWasMade({ provenance, originalUrl }: HowThisWasMadeProps)
         </p>
       ) : null}
 
-      <a
+      <SafeLink
+        url={originalUrl}
         className={styles.madeOriginal}
-        href={originalUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-testid="original-link"
+        testId="original-link"
+        withheldTitle="The recorded link to the original is not a web address we can open."
       >
         Original article <span aria-hidden="true">↗</span>
         {domain ? <span className={styles.madeHost}>{domain}</span> : null}
-      </a>
+      </SafeLink>
 
       {lines.length > 0 ? (
         <details className={styles.madeDetails} data-testid="how-made-details">
