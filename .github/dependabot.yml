@@ -1,4 +1,6 @@
-# SEC-06: automated dependency update / vulnerability PRs for every lockfile in the repo.
+# SEC-06: automated dependency update / vulnerability PRs for every lockfile and image reference in the
+# repo. GitHub's separate "Dependabot security updates" switch (and secret scanning / push protection) are
+# repo settings, not file settings — they are enabled in Settings → Code security and analysis.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -9,9 +11,22 @@ updates:
     directory: /web
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+  # The Playwright/browser harness has its own lockfile and is the dependency that runs unsandboxed.
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+  # deploy/Dockerfile: FROM lines, all digest-pinned; dependabot rebumps the digests.
   - package-ecosystem: docker
     directory: /deploy
     schedule: { interval: monthly }
+  # compose.yaml (local stack) pins postgres too.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+  # Not covered by dependabot: the `services: postgres:` image in .github/workflows/ci.yml (dependabot
+  # does not parse workflow service containers — dependabot/dependabot-core#5819) and the pnpm binary
+  # downloaded by deploy/Dockerfile (ARG PNPM_VERSION + sha256). Both are rebumped by hand.

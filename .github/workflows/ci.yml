@@ -2,13 +2,37 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request: {}
+# Least privilege for the built-in token; jobs that need more say so themselves. No pull_request_target /
+# workflow_run anywhere: PR code from forks is never run with base-repo secrets or a write token.
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a main build (it pushes the image); PR runs supersede each other.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  secret-scan:
+    name: secret scan (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the scan reads commits, so it needs all of them
+      - name: gitleaks over every commit
+        # Image pinned by digest (v8.30.1, linux/amd64+arm64 index). Read-only bind mount, --redact keeps
+        # matched values out of the log, --exit-code 1 fails the job on any leak, --log-opts=--all covers
+        # every fetched ref. Bump the digest deliberately, like any other dependency.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --exit-code 1 --log-opts=--all
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
+        # Not covered by dependabot (it does not update images in workflow `services:`); rebump by hand.
         image: postgres:18
         env: { POSTGRES_USER: cain, POSTGRES_PASSWORD: cain, POSTGRES_DB: cain }
         ports: ["55433:5432"]
@@ -18,7 +42,9 @@ jobs:
       - uses: astral-sh/setup-uv@6ee6290f1cbc4156c0bdd66691b2c144ef8df19a # v7.4.0
       - name: server tests
         working-directory: server
-        run: uv run pytest -q
+        # --locked: test exactly what uv.lock pins and fail if pyproject.toml drifted from it; uv run
+        # would otherwise re-resolve and green-light versions that were never reviewed or built into the image.
+        run: uv run --locked pytest -q
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: 12.23.0 }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -27,9 +53,10 @@ jobs:
         working-directory: web
         run: pnpm install --frozen-lockfile && pnpm exec tsc -b && pnpm exec vitest run && pnpm exec vite build
   image:
-    needs: [test, e2e]
+    needs: [test, e2e, secret-scan]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -50,8 +77,10 @@ jobs:
           cache-to: type=gha,mode=max
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
+        # Not covered by dependabot (it does not update images in workflow `services:`); rebump by hand.
         image: postgres:18
         env: { POSTGRES_USER: cain, POSTGRES_PASSWORD: cain, POSTGRES_DB: cain }
         ports: ["55433:5432"]
@@ -65,7 +94,7 @@ jobs:
         with: { node-version: 26 }
       - name: install
         run: |
-          (cd server && uv sync)
+          (cd server && uv sync --locked)
           (cd web && pnpm install --frozen-lockfile)
           (cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium)
       - name: playwright (AC-13/17/18/20/29, axe a11y)
