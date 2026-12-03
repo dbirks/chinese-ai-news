@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _ALLOW = ConfigDict(extra="ignore")
 
@@ -456,15 +456,27 @@ class CorrectionIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     target_type: str = Field(pattern="^(article|term|trend|source)$")
-    target_id: str = Field(min_length=1)
-    target_version: str | None = None
-    segment_id: str | None = None
+    target_id: str = Field(min_length=1, max_length=120)
+    target_version: str | None = Field(default=None, max_length=120)
+    segment_id: str | None = Field(default=None, max_length=120)
     category: str = Field(
         pattern="^(mistranslation|wrong_name|missing_context|misleading_summary|"
         "wrong_trend|rights_concern|source_unavailable|other)$"
     )
     message: str = Field(min_length=5, max_length=2000)
-    contact: str | None = None
+    # contact / version / segment are attacker-controlled free text inserted straight into the
+    # corrections table and later shown to the editor: bound every field so one 202 cannot store a
+    # multi-hundred-kilobyte row (a storage/admin-UI-fill DoS).
+    contact: str | None = Field(default=None, max_length=320)
+
+    @field_validator("target_id", "target_version", "segment_id", "message", "contact")
+    @classmethod
+    def _reject_nul(cls, v: str | None) -> str | None:
+        # Postgres text cannot hold a NUL byte; a crafted body would otherwise reach the INSERT and
+        # raise an unhandled DataError (500). Reject it as a clean 422 instead.
+        if isinstance(v, str) and "\x00" in v:
+            raise ValueError("field contains a disallowed character")
+        return v
 
 
 class CorrectionReceipt(BaseModel):

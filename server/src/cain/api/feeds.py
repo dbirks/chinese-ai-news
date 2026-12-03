@@ -26,6 +26,11 @@ SECTION_NAMES = {
 LIMIT_DEFAULT = 30
 LIMIT_MAX = 50
 
+# OFFSET cursors (ranked / search) are capped so a crafted deep cursor cannot force Postgres to sort
+# and discard an unbounded number of rows (a CPU/latency DoS on every keystroke) and so an absurd
+# value never overflows the int8 the OFFSET binds to (a 500). ~20 pages at LIMIT_MAX.
+MAX_OFFSET = 1000
+
 # D-034: Voices is personal writing. Membership needs both halves:
 #   * the *source* is a personal blog (`sources.source_type`; joined live, not the copy the publish
 #     step wrote into public_doc), and
@@ -114,6 +119,8 @@ def decode_offset_cursor(cursor: str | None) -> int:
     except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
         raise ValueError("Invalid cursor") from exc
     if value < 0:
+        raise ValueError("Invalid cursor")
+    if value > MAX_OFFSET:
         raise ValueError("Invalid cursor")
     return value
 
@@ -227,7 +234,7 @@ def ranked(*, cursor: str | None = None, limit: int | None = None, form: str | N
         if len(items) >= limit:
             break
     next_cursor = None
-    if items and (has_more or scanned < len(rows)):
+    if items and (has_more or scanned < len(rows)) and offset + scanned <= MAX_OFFSET:
         next_cursor = encode_offset_cursor(offset + scanned)
     page = schemas.Page[schemas.StoryCard]
     return page(items=items, next_cursor=next_cursor)
@@ -320,7 +327,9 @@ def trending_block(window_hours: int | None = None) -> schemas.TrendBlock:
 
 def trend_by_id(snapshot_id: str) -> schemas.TrendBlock | None:
     with db.conn() as c:
-        snap = c.execute("SELECT * FROM trend_snapshots WHERE id = %s", (snapshot_id,)).fetchone()
+        snap = c.execute(
+            "SELECT * FROM trend_snapshots WHERE id = %s AND status IN ('published','empty')",
+            (snapshot_id,)).fetchone()
         if snap is None:
             return None
         items = _item_rows(c, snap["id"])
@@ -649,7 +658,8 @@ def search(q: str, *, cursor: str | None = None, limit: int | None = None) -> Se
     if exact_id:
         story_count += _annotated_only_count(where, cond, cond_params, exact_id)
 
-    next_cursor = encode_offset_cursor(offset + len(page_rows)) if has_more and page_rows else None
+    next_cursor = (encode_offset_cursor(offset + len(page_rows))
+                   if has_more and page_rows and offset + len(page_rows) <= MAX_OFFSET else None)
     return SearchResults(
         schemas.Page[schemas.SearchHit](items=items, next_cursor=next_cursor),
         glossary_hits,

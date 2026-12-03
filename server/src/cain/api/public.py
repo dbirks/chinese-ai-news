@@ -4,15 +4,13 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ConfigDict
 
 from cain import db
 from cain.api import feeds, ratelimit, schemas
 from cain.ids import new_id
-
-router = APIRouter(prefix="/api", tags=["public"])
 
 
 class GlossaryDetail(schemas.GlossaryDetail):
@@ -21,6 +19,22 @@ class GlossaryDetail(schemas.GlossaryDetail):
 
 def _err(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+def _reject_nul_params(request: Request) -> None:
+    """Router dependency: reject any query or path parameter containing a NUL byte.
+
+    PostgreSQL text columns/parameters cannot hold ``0x00``, so a crafted request (e.g. ``?form=%00``
+    or ``/api/articles/art%00``) otherwise reaches a SQL bind and raises an unhandled ``DataError``,
+    returning a 500 on a trivial public request. Reject it as a clean 400 instead.
+    """
+    for value in list(request.query_params.values()) + [v for v in request.path_params.values()
+                                                        if isinstance(v, str)]:
+        if "\x00" in value:
+            raise _err(400, "invalid_input", "Request contains a disallowed character.")
+
+
+router = APIRouter(prefix="/api", tags=["public"], dependencies=[Depends(_reject_nul_params)])
 
 
 def _current_article_row(article_id: str) -> dict[str, Any] | None:
@@ -85,6 +99,11 @@ def article_view(article_id: str = Path(min_length=1)):
     row = _current_article_row(article_id)
     if row is None:
         raise _err(404, "not_found", "Article not found.")
+    # RNK-03 (documented): suppressing a story de-lists it from every feed/search/ranked surface but
+    # deliberately keeps its /api/articles/{id} address alive — suppression is editorial de-listing,
+    # not a takedown. Only a *withdrawn* story 410s. So `suppressed` is intentionally NOT checked here
+    # (see docs/REQUIREMENTS.md RNK-03 and tests/test_final_gaps.py). The suppressed row still exposes
+    # nothing private: the public_doc allowlist (API-01) applies to whatever body it returns.
     if row["status"] == "withdrawn" or row["snap_withdrawn"] is not None:
         reason = "This article has been withdrawn."
         with db.conn() as c:
@@ -127,7 +146,7 @@ def trend_detail(snapshot_id: str = Path(min_length=1)) -> schemas.TrendBlock:
 # ─────────────── glossary ───────────────
 
 @router.get("/glossary", response_model=schemas.Page[schemas.GlossaryEntry])
-def glossary(q: str = Query(default=""), category: str | None = None,
+def glossary(q: str = Query(default="", max_length=200), category: str | None = Query(default=None, max_length=60),
              cursor: str | None = None,
              limit: int = Query(default=30, ge=1, le=200)):
     try:
@@ -145,7 +164,9 @@ def glossary_entry(entry_id: str = Path(min_length=1)):
     except ImportError as exc:
         raise _err(503, "unavailable", "Glossary module unavailable.") from exc
     entry = lookup.get_entry(entry_id)
-    if entry is None:
+    if entry is None or entry["status"] == "candidate":
+        # A candidate entry is an unreviewed model draft that has not passed editorial approval; the
+        # list search excludes it (`status <> 'candidate'`), so the by-id route must not leak it either.
         raise _err(404, "not_found", "Glossary entry not found.")
     related = feeds.articles_for_glossary(entry["id"], limit=6)
     detail = GlossaryDetail.model_validate({
@@ -324,10 +345,7 @@ def _target_is_public(target_type: str, target_id: str) -> bool:
 def post_correction(payload: schemas.CorrectionIn, request: Request):
     if not _target_is_public(payload.target_type, payload.target_id):
         raise _err(404, "target_not_found", "Correction target not found or not public.")
-    client_hash = ratelimit.correction_client_hash(
-        request.client.host if request.client else None,
-        request.headers.get("user-agent"),
-    )
+    client_hash = ratelimit.correction_identity(request)
     if not ratelimit.correction_allowed(client_hash):
         raise _err(429, "rate_limited", "Too many corrections submitted. Try again later.")
     cid = new_id("cor")
