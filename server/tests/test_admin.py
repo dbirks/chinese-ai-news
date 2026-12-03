@@ -142,10 +142,11 @@ def test_login_rate_limit_429(client):
     assert r.status_code == 429
 
 
-def test_login_disabled_503(client, monkeypatch):
+def test_login_disabled_is_an_ordinary_401(client, monkeypatch):
+    # A disabled admin (no CAIN_ADMIN_TOKEN) must look exactly like a wrong token from outside.
     monkeypatch.setattr(config.settings(), "admin_token", "")
     r = client.post("/api/admin/login", json={"token": ADMIN_TOKEN})
-    assert r.status_code == 503
+    assert r.status_code == 401
 
 
 def test_unauthenticated_admin_401_no_data(client):

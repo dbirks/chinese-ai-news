@@ -7,246 +7,301 @@ editorial audit trail are identical whether an action arrives over HTTP or the c
 
 Errors: service ``AdminError`` maps to its ``status``; FastAPI validation is handled app-wide. The
 shared router is attached by :func:`cain.api.app.create_app` when this module is importable.
+
+Hardening (security review 2026-12-03): every body field carries an explicit length/count ceiling,
+list query filters are length-bounded, job ids must be positive, and logout replays the cookie
+attributes so the session really dies. Destructive routes without an editorial reason (retention
+prune, trend recompute, logout) log the acting admin.
 """
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from pydantic import BaseModel, Field, field_validator
 
+from cain import log
 from cain.admin import auth, service
 from cain.admin.service import AdminError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+logger = log.get("api.admin")
+
+# Input ceilings (SEC, 2026-12-03). Every admin write is audited and stored as text, so an unbounded
+# string/array is a storage + memory DoS on an unauthenticated-reachable (token-gated) endpoint.
+# The limits are far above anything the admin UI or CLI produces.
+_REASON = Field(min_length=1, max_length=4000)
+_TEXT_R = Field(min_length=1, max_length=2000)
+_TEXT_O = Field(default=None, max_length=2000)
+_NAME_R = Field(min_length=1, max_length=200)
+_NAME_O = Field(default=None, max_length=200)
+_URL_R = Field(min_length=1, max_length=2048)
+_URL_O = Field(default=None, max_length=2048)
+_ID_R = Field(min_length=1, max_length=64)
+_ID_O = Field(default=None, max_length=64)
+_TAG_ITEM = Annotated[str, Field(max_length=32)]
+_ALIAS_ITEM = Annotated[str, Field(max_length=200)]
+_FORM_ITEM = Annotated[str, Field(max_length=40)]
+_ID_ITEM = Annotated[str, Field(max_length=64)]
+_TAGS_O = Field(default=None, max_length=40)
+_TOKEN_MAX = 4096
+_CONFIG_MAX_BYTES = 16_384
+
+
+def _json_within_limit(value: Any, limit: int = _CONFIG_MAX_BYTES) -> Any:
+    """Cap the serialized size of a free-form JSON blob before it reaches a jsonb column."""
+    if value is not None and len(json.dumps(value, ensure_ascii=False, default=str)) > limit:
+        raise ValueError(f"value exceeds the {limit} byte limit")
+    return value
 
 
 # ─────────────── request bodies ───────────────
 
 class LoginBody(BaseModel):
-    token: str = ""
+    token: str = Field(default="", max_length=_TOKEN_MAX)
 
 
 class ReasonBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
 
 
 class SourceCreate(BaseModel):
-    reason: str = Field(min_length=1)
-    id: str
-    name: str
-    homepage: str
-    adapter: str
+    reason: str = _REASON
+    id: str = Field(min_length=1, max_length=64)
+    name: str = _NAME_R
+    homepage: str = _URL_R
+    adapter: str = Field(min_length=1, max_length=20)
     adapter_config: dict[str, Any] = Field(default_factory=dict)
-    name_zh: str | None = None
-    source_type: str = "other"
-    languages: list[str] | None = None
-    topics: list[str] | None = None
-    region: str | None = None
-    section_hint: str | None = None
+    name_zh: str | None = _NAME_O
+    source_type: str = Field(default="other", max_length=40)
+    languages: list[_TAG_ITEM] | None = _TAGS_O
+    topics: list[_TAG_ITEM] | None = _TAGS_O
+    region: str | None = Field(default=None, max_length=60)
+    section_hint: str | None = Field(default=None, max_length=40)
     rights_mode: str = "link_only"  # D-038: a new source publishes nothing until its terms are checked
-    rights_basis: str = "unknown"
+    rights_basis: str = Field(default="unknown", max_length=200)
     enabled: bool = False
-    poll_interval_s: int | None = None
-    priority: int | None = None
-    max_excerpt_chars: int | None = None
+    poll_interval_s: int | None = Field(default=None, ge=1, le=604_800)
+    priority: int | None = Field(default=None, ge=0, le=1000)
+    max_excerpt_chars: int | None = Field(default=None, ge=0, le=100_000)
     allow_model_processing: bool | None = None
-    attribution: str | None = None
+    attribution: str | None = _TEXT_O
+
+    @field_validator("adapter_config")
+    @classmethod
+    def _config_size(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return _json_within_limit(value)
 
 
 class SourcePatch(BaseModel):
-    reason: str = Field(min_length=1)
-    name: str | None = None
-    name_zh: str | None = None
-    homepage: str | None = None
-    adapter: str | None = None
+    reason: str = _REASON
+    name: str | None = _NAME_O
+    name_zh: str | None = _NAME_O
+    homepage: str | None = _URL_O
+    adapter: str | None = Field(default=None, max_length=20)
     adapter_config: dict[str, Any] | None = None
-    source_type: str | None = None
-    languages: list[str] | None = None
-    topics: list[str] | None = None
-    region: str | None = None
-    section_hint: str | None = None
-    rights_mode: str | None = None
-    rights_basis: str | None = None
+    source_type: str | None = Field(default=None, max_length=40)
+    languages: list[_TAG_ITEM] | None = _TAGS_O
+    topics: list[_TAG_ITEM] | None = _TAGS_O
+    region: str | None = Field(default=None, max_length=60)
+    section_hint: str | None = Field(default=None, max_length=40)
+    rights_mode: str | None = Field(default=None, max_length=20)
+    rights_basis: str | None = Field(default=None, max_length=200)
     enabled: bool | None = None
-    poll_interval_s: int | None = None
-    priority: int | None = None
-    max_excerpt_chars: int | None = None
+    poll_interval_s: int | None = Field(default=None, ge=1, le=604_800)
+    priority: int | None = Field(default=None, ge=0, le=1000)
+    max_excerpt_chars: int | None = Field(default=None, ge=0, le=100_000)
     allow_model_processing: bool | None = None
-    attribution: str | None = None
+    attribution: str | None = _TEXT_O
+
+    @field_validator("adapter_config")
+    @classmethod
+    def _config_size(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _json_within_limit(value)
 
     def changes(self) -> dict[str, Any]:
         return {k: v for k, v in self.model_dump().items() if k != "reason" and v is not None}
 
 
 class EnableBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
 
 
 class SubmitUrlBody(BaseModel):
-    url: str
-    source_id: str | None = None
-    reason: str = Field(min_length=1)
+    url: str = _URL_R
+    source_id: str | None = _ID_O
+    reason: str = _REASON
 
 
 class ApproveBody(BaseModel):
-    target_type: str
-    target_id: str
-    reason: str = Field(min_length=1)
+    target_type: str = Field(min_length=1, max_length=40)
+    target_id: str = _ID_R
+    reason: str = _REASON
 
 
 class HoldBody(BaseModel):
-    reason: str = Field(min_length=1)
-    target_type: str | None = None
-    target_id: str | None = None
+    reason: str = _REASON
+    target_type: str | None = Field(default=None, max_length=40)
+    target_id: str | None = _ID_O
 
 
 class ReprocessBody(BaseModel):
-    stage: str
-    reason: str = Field(min_length=1)
+    stage: str = Field(min_length=1, max_length=40)
+    reason: str = _REASON
 
 
 class RollbackBody(BaseModel):
-    snapshot_id: str = Field(min_length=1)
-    reason: str = Field(min_length=1)
+    snapshot_id: str = Field(min_length=1, max_length=64)
+    reason: str = _REASON
 
 
 class EntityCreate(BaseModel):
-    reason: str = Field(min_length=1)
-    kind: str
-    name_zh: str | None = None
-    name_en: str | None = None
-    aliases: list[str] | None = None
-    disambiguation: str | None = None
+    reason: str = _REASON
+    kind: str = Field(min_length=1, max_length=40)
+    name_zh: str | None = _NAME_O
+    name_en: str | None = _NAME_O
+    aliases: list[_ALIAS_ITEM] | None = _TAGS_O
+    disambiguation: str | None = _TEXT_O
     # The profile shape (dated, sourced roles) is validated by cain.admin.entities, which the
     # CLI drives with the same rules — one validator, two entry points.
     profile: dict[str, Any] | None = None
-    status: str | None = None
-    id: str | None = None
+    status: str | None = Field(default=None, max_length=40)
+    id: str | None = _ID_O
+
+    @field_validator("profile")
+    @classmethod
+    def _profile_size(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _json_within_limit(value)
 
     def data(self) -> dict[str, Any]:
         return {k: v for k, v in self.model_dump().items() if k != "reason" and v is not None}
 
 
 class EntityPatch(BaseModel):
-    reason: str = Field(min_length=1)
-    kind: str | None = None
-    name_zh: str | None = None
-    name_en: str | None = None
-    aliases: list[str] | None = None
-    disambiguation: str | None = None
+    reason: str = _REASON
+    kind: str | None = Field(default=None, max_length=40)
+    name_zh: str | None = _NAME_O
+    name_en: str | None = _NAME_O
+    aliases: list[_ALIAS_ITEM] | None = _TAGS_O
+    disambiguation: str | None = _TEXT_O
     profile: dict[str, Any] | None = None
-    status: str | None = None
+    status: str | None = Field(default=None, max_length=40)
+
+    @field_validator("profile")
+    @classmethod
+    def _profile_size(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _json_within_limit(value)
 
     def data(self) -> dict[str, Any]:
         return {k: v for k, v in self.model_dump().items() if k != "reason" and v is not None}
 
 
 class ApproveEntityBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
 
 
 class PinBody(BaseModel):
-    reason: str = Field(min_length=1)
-    until: str | None = None
+    reason: str = _REASON
+    until: str | None = Field(default=None, max_length=64)
 
 
 class SuppressBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
     suppressed: bool = True
 
 
 class ReclassifyBody(BaseModel):
-    reason: str = Field(min_length=1)
-    section: str | None = None
-    forms: list[str] | None = None
+    reason: str = _REASON
+    section: str | None = Field(default=None, max_length=40)
+    forms: list[_FORM_ITEM] | None = Field(default=None, max_length=20)
 
 
 class SegmentFix(BaseModel):
-    id: str
-    text: str
+    id: str = _ID_R
+    text: str = Field(max_length=20_000)
 
 
 class CorrectBody(BaseModel):
-    reason: str = Field(min_length=1)
-    segments: list[SegmentFix] = Field(min_length=1)
+    reason: str = _REASON
+    segments: list[SegmentFix] = Field(min_length=1, max_length=500)
 
 
 class RightsBody(BaseModel):
-    reason: str = Field(min_length=1)
-    rights_mode: str
-    rights_basis: str = "unknown"
+    reason: str = _REASON
+    rights_mode: str = Field(min_length=1, max_length=20)
+    rights_basis: str = Field(default="unknown", max_length=200)
 
 
 class MergeBody(BaseModel):
-    reason: str = Field(min_length=1)
-    into: str
+    reason: str = _REASON
+    into: str = _ID_R
 
 
 class SplitBody(BaseModel):
-    reason: str = Field(min_length=1)
-    article_ids: list[str] = Field(min_length=1)
+    reason: str = _REASON
+    article_ids: list[_ID_ITEM] = Field(min_length=1, max_length=500)
 
 
 class MarkBody(BaseModel):
-    reason: str = Field(min_length=1)
-    confirmation: str
+    reason: str = _REASON
+    confirmation: str = Field(min_length=1, max_length=40)
 
 
 class PinClusterBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
     pinned: bool = True
 
 
 class Sense(BaseModel):
-    english: str
-    note: str | None = None
-    example_zh: str | None = None
-    example_en: str | None = None
-    example_kind: str | None = None
-    example_source_url: str | None = None
+    english: str = Field(min_length=1, max_length=1000)
+    note: str | None = Field(default=None, max_length=1000)
+    example_zh: str | None = Field(default=None, max_length=1000)
+    example_en: str | None = Field(default=None, max_length=1000)
+    example_kind: str | None = Field(default=None, max_length=40)
+    example_source_url: str | None = _URL_O
 
 
 class GlossaryCreate(BaseModel):
-    reason: str = Field(min_length=1)
-    simplified: str
-    pinyin: str
-    traditional: str | None = None
-    category: str = "vocab"
-    status: str = "approved"
-    senses: list[Sense] | None = None
+    reason: str = _REASON
+    simplified: str = Field(min_length=1, max_length=200)
+    pinyin: str = Field(min_length=1, max_length=200)
+    traditional: str | None = Field(default=None, max_length=200)
+    category: str = Field(default="vocab", max_length=40)
+    status: str = Field(default="approved", max_length=40)
+    senses: list[Sense] | None = Field(default=None, max_length=40)
 
 
 class GlossaryPatch(BaseModel):
-    reason: str = Field(min_length=1)
-    simplified: str | None = None
-    pinyin: str | None = None
-    traditional: str | None = None
-    category: str | None = None
-    status: str | None = None
-    senses: list[Sense] | None = None
+    reason: str = _REASON
+    simplified: str | None = Field(default=None, max_length=200)
+    pinyin: str | None = Field(default=None, max_length=200)
+    traditional: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=40)
+    status: str | None = Field(default=None, max_length=40)
+    senses: list[Sense] | None = Field(default=None, max_length=40)
 
 
 class RetireBody(BaseModel):
-    reason: str = Field(min_length=1)
-    redirect_to: str | None = None
+    reason: str = _REASON
+    redirect_to: str | None = _ID_O
 
 
 class FeatureBody(BaseModel):
-    reason: str = Field(min_length=1)
-    day: str
-    entry_id: str
+    reason: str = _REASON
+    day: str = Field(min_length=1, max_length=40)
+    entry_id: str = _ID_R
 
 
 class ResolveBody(BaseModel):
-    status: str
-    resolution: str = Field(min_length=1)
-    public_note: str | None = None
+    status: str = Field(min_length=1, max_length=40)
+    resolution: str = _REASON
+    public_note: str | None = _TEXT_O
 
 
 class JobReasonBody(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = _REASON
 
 
 # ─────────────── helpers ───────────────
@@ -279,7 +334,12 @@ Actor = Depends(auth.require_admin)
 
 @router.post("/login")
 def login(body: LoginBody, request: Request, response: Response) -> dict[str, Any]:
-    """Exchange the bootstrap admin token for a session cookie (ADM-01)."""
+    """Exchange the bootstrap admin token for a session cookie (ADM-01).
+
+    The cookie is ``HttpOnly`` (no script can read it), ``SameSite=Strict`` + ``X-CSRF`` (AC-26),
+    scoped to ``/api/admin`` only, and ``Secure`` whenever the request arrived over TLS — force it
+    with ``CAIN_ADMIN_COOKIE_SECURE=1`` (SEC, 2026-12-03).
+    """
     raw, expires = auth.login(request, body.token)
     response.set_cookie(
         key=auth.COOKIE_NAME, value=raw, httponly=True, secure=auth.cookie_secure(request),
@@ -290,10 +350,14 @@ def login(body: LoginBody, request: Request, response: Response) -> dict[str, An
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response, _: str = Actor) -> dict[str, Any]:
+def logout(request: Request, response: Response, actor: str = Actor) -> dict[str, Any]:
     token = request.cookies.get(auth.COOKIE_NAME)
     revoked = auth.revoke_session(token) if token else False
-    response.delete_cookie(auth.COOKIE_NAME, path="/api/admin")
+    # The removal cookie must repeat the original Path/SameSite/HttpOnly attributes or the browser
+    # keeps the live session cookie and "logout" silently does nothing.
+    response.delete_cookie(auth.COOKIE_NAME, path="/api/admin", httponly=True,
+                           secure=auth.cookie_secure(request), samesite="strict")
+    logger.info("admin logout", extra={"actor": actor, "revoked": revoked})
     return {"ok": True, "revoked": revoked}
 
 
@@ -375,8 +439,9 @@ def submit_url(body: SubmitUrlBody, actor: str = Actor) -> dict[str, Any]:
 # ─────────────── articles ───────────────
 
 @router.get("/articles")
-def list_articles(status: str | None = None, source: str | None = None,
-                  cursor: str | None = None, limit: int = Query(default=25, ge=1, le=100),
+def list_articles(status: str | None = Query(default=None, max_length=40),
+                  source: str | None = Query(default=None, max_length=64),
+                  cursor: str | None = Query(default=None, max_length=512), limit: int = Query(default=25, ge=1, le=100),
                   _: str = Actor) -> dict[str, Any]:
     try:
         return service.list_articles(status=status, source=source, cursor=cursor, limit=limit)
@@ -496,7 +561,9 @@ def suppress_annotation(annotation_id: str, body: ReasonBody, actor: str = Actor
 # ─────────────── entities (ENT-01, ADM-05) ───────────────
 
 @router.get("/entities")
-def list_entities(q: str | None = None, kind: str | None = None, status: str | None = None,
+def list_entities(q: str | None = Query(default=None, max_length=200),
+                  kind: str | None = Query(default=None, max_length=40),
+                  status: str | None = Query(default=None, max_length=40),
                   limit: int = Query(default=25, ge=1, le=100), _: str = Actor) -> dict[str, Any]:
     from cain.admin import entities
 
@@ -547,12 +614,16 @@ def retire_entity(entity_id: str, body: ApproveEntityBody, actor: str = Actor) -
 # ─────────────── retention (RIGHTS-04) ───────────────
 
 @router.post("/retention/prune")
-def retention_prune(_: str = Actor) -> dict[str, Any]:
+def retention_prune(actor: str = Actor) -> dict[str, Any]:
     """Apply the retention windows now instead of waiting for tonight's sweep (admin only: this
     deletes stored text). The windows live in ``[retention]``; see ``cain retention prune``."""
     from cain.admin import retention
 
-    return retention.prune()
+    result = retention.prune()
+    # Destructive and reasonless by design (the windows are the policy), so the actor at least goes
+    # to the application log (SEC, 2026-12-03).
+    logger.info("admin retention prune", extra={"actor": actor, "revisions": result.get("revisions")})
+    return result
 
 
 # ─────────────── translation correction (AC-25) ───────────────
@@ -604,8 +675,10 @@ def pin_cluster(cluster_id: str, body: PinClusterBody, actor: str = Actor) -> di
 
 
 @router.post("/trends/recompute")
-def recompute_trends(_: str = Actor) -> dict[str, Any]:
-    return service.recompute_trends()
+def recompute_trends(actor: str = Actor) -> dict[str, Any]:
+    result = service.recompute_trends()
+    logger.info("admin trends recomputed", extra={"actor": actor})
+    return result
 
 
 # ─────────────── glossary ───────────────
@@ -654,7 +727,8 @@ def featured_word(body: FeatureBody, actor: str = Actor) -> dict[str, Any]:
 # ─────────────── corrections ───────────────
 
 @router.get("/corrections")
-def list_corrections(status: str | None = None, cursor: str | None = None,
+def list_corrections(status: str | None = Query(default=None, max_length=40),
+                     cursor: str | None = Query(default=None, max_length=512),
                      limit: int = Query(default=25, ge=1, le=100),
                      _: str = Actor) -> dict[str, Any]:
     try:
@@ -676,18 +750,21 @@ def resolve_correction(correction_id: str, body: ResolveBody, actor: str = Actor
 # ─────────────── jobs & budget ───────────────
 
 @router.get("/jobs")
-def jobs(state: str | None = None, kind: str | None = None,
+def jobs(state: str | None = Query(default=None, max_length=40),
+         kind: str | None = Query(default=None, max_length=40),
          limit: int = Query(default=50, ge=1, le=200), _: str = Actor) -> dict[str, Any]:
     return service.jobs_overview(state=state, kind=kind, limit=limit)
 
 
 @router.post("/jobs/{job_id}/retry")
-def retry_job(job_id: int, body: JobReasonBody, actor: str = Actor) -> dict[str, Any]:
+def retry_job(body: JobReasonBody, job_id: int = Path(ge=1, le=9_007_199_254_740_991),
+              actor: str = Actor) -> dict[str, Any]:
     return service.retry_job(job_id, reason=body.reason, actor=actor)
 
 
 @router.post("/jobs/{job_id}/cancel")
-def cancel_job(job_id: int, body: JobReasonBody, actor: str = Actor) -> dict[str, Any]:
+def cancel_job(body: JobReasonBody, job_id: int = Path(ge=1, le=9_007_199_254_740_991),
+               actor: str = Actor) -> dict[str, Any]:
     return service.cancel_job(job_id, reason=body.reason, actor=actor)
 
 

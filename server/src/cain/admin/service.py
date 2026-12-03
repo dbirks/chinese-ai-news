@@ -7,9 +7,16 @@ same behaviour with the same audit trail. ``actor`` distinguishes ``"admin"`` fr
 Writes always carry a non-empty ``reason`` and record an ``editorial_actions`` row (AC-21 style),
 except where a lower-level module (``withdraw``, ``revoke_source_rights``, ``featured.override``)
 already writes its own audit row — those are called rather than duplicated.
+
+Hardening (security review 2026-12-03): reasons are length-capped here (so the CLI cannot smuggle
+an unbounded one past the HTTP limits), ``adapter_config`` must stay a small flat map whose URLs are
+public https addresses, cursors are bounded, and a new source is always created ``link_only`` and
+disabled (D-038) however the caller phrases the request.
 """
 from __future__ import annotations
 
+import ipaddress
+import json
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -75,6 +82,22 @@ from cain.admin import auth
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _ADAPTERS = ("rss", "html_list")
+# Input ceilings enforced here too, so the CLI/HTTP paths cannot drift apart (SEC, 2026-12-03).
+_REASON_MAX = 4000
+_TEXT_MAX = 2000
+_URL_MAX = 2048
+_CONFIG_MAX_KEYS = 32
+_CONFIG_MAX_BYTES = 16_384
+_CONFIG_MAX_DEPTH = 2
+_CONFIG_STR_MAX = 2000
+_CONFIG_LIST_MAX = 50
+_CONFIG_INT_MAX = 100_000
+_CONFIG_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+#: one inet_aton-style label (decimal, octal or hex): the shape getaddrinfo resolves to an address.
+_ATON_LABEL_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|0[0-7]*|[0-9]+)$")
+#: Cursor offsets are plain integers; refuse absurd values before they reach the planner.
+_CURSOR_MAX_OFFSET = 1_000_000
+_CURSOR_MAX_CHARS = 512
 #: D-038: the site publishes full translations only, so ``summary_only`` and ``excerpt`` are gone —
 #: a source is either ``full`` (publish the whole reviewed translation) or ``link_only`` (off).
 RIGHTS_MODES = ("link_only", "full")
@@ -120,7 +143,10 @@ class AdminError(Exception):
 def _require_reason(reason: str | None) -> str:
     if not reason or not reason.strip():
         raise AdminError("reason is required", status=400)
-    return reason.strip()
+    reason = reason.strip()
+    if len(reason) > _REASON_MAX:
+        raise AdminError(f"reason is too long ({len(reason)} chars, max {_REASON_MAX})", status=400)
+    return reason
 
 
 def _is_https(url: str) -> bool:
@@ -129,6 +155,50 @@ def _is_https(url: str) -> bool:
     except ValueError:
         return False
     return parts.scheme == "https" and bool(parts.hostname)
+
+
+def _public_https_url(url: str) -> bool:
+    """True when an operator-supplied URL may ever be handed to :mod:`cain.fetch.safe`.
+
+    ``https`` only, no credentials, port 443 (or none), and no address/names that point inside the
+    network: uses the same allowlist-shaped IP rule as the fetcher (``fetch.safe._blocked_ip``, so a
+    metadata endpoint or an IPv6-mapped loopback cannot pass here and fail there) plus a name check
+    for ``localhost``/``*.local``/``*.internal``/single-label hosts. inet_aton spellings of loopback
+    (``2130706433``, ``0x7f.1``, ``0177.0.0.1``) are refused too, because ``getaddrinfo`` accepts
+    them and they have no business in a feed URL. This is a write-time gate: the fetcher repeats the
+    IP check on the *resolved* address and pins DNS (SEC-02), so a public name that later rotates to
+    127.0.0.1 is still refused when the poll runs.
+    """
+    from cain.fetch.safe import _blocked_ip
+
+    if not _is_https(url):
+        return False
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower().rstrip(".")
+        port = parts.port
+    except ValueError:
+        return False
+    if not host or parts.username or parts.password:
+        return False
+    if any(ch in url for ch in ("\r", "\n", "\x00", " ", "\t")):
+        return False  # request-splitting / parser-differential material, never a real feed URL
+    if port not in (None, 443):
+        return False
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".home.arpa")):
+        return False
+    if "." not in host:  # single-label name: resolved through the cluster's search domains
+        return False
+    if all(_ATON_LABEL_RE.match(label) for label in host.split(".")):
+        # inet_aton forms — every label is decimal, octal or hex ("2130706433", "0177.0.0.1",
+        # "0x7f.1") — which getaddrinfo turns straight back into 127.0.0.1. A real hostname always
+        # has at least one alphabetic label.
+        return False
+    try:  # literal addresses are checked without a DNS lookup
+        ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    return not _blocked_ip(host)
 
 
 def _canonical_ok(url: str) -> bool:
@@ -431,23 +501,96 @@ def _validate_source_fields(data: dict[str, Any], *, new: bool) -> None:
             raise AdminError("source name is required")
         if not data.get("homepage"):
             raise AdminError("source homepage is required")
-    if "homepage" in data and not _is_https(data["homepage"] or ""):
-        raise AdminError("source homepage must be an https:// URL")
+    if "homepage" in data and data["homepage"] is not None:
+        if len(str(data["homepage"])) > _URL_MAX:
+            raise AdminError(f"source homepage must be at most {_URL_MAX} characters")
+        if not _public_https_url(str(data["homepage"])):
+            raise AdminError("source homepage must be a public https:// URL "
+                             "(no credentials, no explicit port, no internal address)")
+    if "name" in data and data["name"] is not None and len(str(data["name"])) > _TEXT_MAX:
+        raise AdminError(f"source name must be at most {_TEXT_MAX} characters")
     if "adapter" in data and data["adapter"] not in _ADAPTERS:
         raise AdminError(f"adapter must be one of {list(_ADAPTERS)}")
-    if "adapter_config" in data and isinstance(data["adapter_config"], dict):
-        cfg = data["adapter_config"]
-        for url_key in ("feed_url", "list_url"):
-            url = cfg.get(url_key)
-            if url:
-                if not _is_https(url):
-                    raise AdminError(f"adapter_config.{url_key} must be an https:// URL")
-                if not _canonical_ok(url):
-                    raise AdminError(f"adapter_config.{url_key} is not canonicalizable")
+    if "adapter_config" in data:
+        _validate_adapter_config(data["adapter_config"])
     if "rights_mode" in data and data["rights_mode"] not in RIGHTS_MODES:
         raise AdminError(f"rights_mode must be one of {list(RIGHTS_MODES)}")
     if "enabled" in data and not isinstance(data["enabled"], bool):
         raise AdminError("enabled must be a boolean")
+
+
+def _validate_adapter_config(cfg: Any) -> None:
+    """Keep ``adapter_config`` a small, flat, machine-shaped map (SRC-06, SEC 2026-12-03).
+
+    The blob is stored as jsonb, copied into audit rows and read by the adapters (URLs, CSS
+    selectors, an int/bool knob). Anything deeper/larger than that is either a mistake or a way to
+    park an oversized payload in the database, so it is refused rather than truncated.
+    """
+    if cfg is None:
+        return
+    if not isinstance(cfg, dict):
+        raise AdminError("adapter_config must be a JSON object")
+    if len(cfg) > _CONFIG_MAX_KEYS:
+        raise AdminError(f"adapter_config accepts at most {_CONFIG_MAX_KEYS} keys")
+    for key, value in cfg.items():
+        if not isinstance(key, str) or not _CONFIG_KEY_RE.match(key):
+            raise AdminError(f"adapter_config key {key!r} must be a lowercase identifier")
+        _validate_config_value(f"adapter_config.{key}", value)
+    if len(json.dumps(cfg, ensure_ascii=False, default=str).encode()) > _CONFIG_MAX_BYTES:
+        raise AdminError(f"adapter_config must serialize to at most {_CONFIG_MAX_BYTES} bytes")
+
+
+def _validate_config_value(path: str, value: Any, depth: int = 1) -> None:
+    if isinstance(value, bool) or value is None:
+        return
+    if isinstance(value, int):
+        if not 0 <= int(value) <= _CONFIG_INT_MAX:
+            raise AdminError(f"{path} must be an integer between 0 and {_CONFIG_INT_MAX}")
+        return
+    if isinstance(value, str):
+        if len(value) > _CONFIG_STR_MAX:
+            raise AdminError(f"{path} must be at most {_CONFIG_STR_MAX} characters")
+        if path.endswith("_url"):
+            if not value.strip():
+                raise AdminError(f"{path} must be a non-empty https:// URL (omit the key to use "
+                                 "the homepage)")
+            if not _public_https_url(value):
+                raise AdminError(f"{path} must be a public https:// URL "
+                                 "(no credentials, no explicit port, no internal address)")
+            if not _canonical_ok(value):
+                raise AdminError(f"{path} is not canonicalizable")
+        return
+    if isinstance(value, list):
+        if len(value) > _CONFIG_LIST_MAX:
+            raise AdminError(f"{path} accepts at most {_CONFIG_LIST_MAX} items")
+        for item in value:
+            if not isinstance(item, str):
+                raise AdminError(f"{path} items must be strings")
+            _validate_config_value(f"{path}[]", item, depth + 1)
+        return
+    if isinstance(value, dict):
+        if depth >= _CONFIG_MAX_DEPTH or len(value) > _CONFIG_MAX_KEYS:
+            raise AdminError(f"{path} must be a flat map of at most {_CONFIG_MAX_KEYS} entries")
+        for sub_key, sub_value in value.items():
+            if not isinstance(sub_key, str) or not _CONFIG_KEY_RE.match(sub_key):
+                raise AdminError(f"{path}.{sub_key} must use lowercase identifier keys")
+            _validate_config_value(f"{path}.{sub_key}", sub_value, depth + 1)
+        return
+    raise AdminError(f"{path} must be a string, integer, boolean, list of strings or flat map")
+
+
+#: D-038 + AC-21: onboarding must not pre-approve anything; the rights action is the one that raises
+#: the ceiling, and enabling is a separate audited step after the terms were checked.
+_CREATE_FORCED = {"rights_mode": "link_only", "enabled": False}
+
+
+def _force_link_only_on_create(data: dict[str, Any]) -> None:
+    """Clamp the D-038 invariants at create time; the effective row is what the caller sees back."""
+    clamped = sorted(key for key, value in _CREATE_FORCED.items() if data.get(key) != value)
+    if clamped:
+        logger.info("new source clamped to link_only/disabled (D-038)",
+                    extra={"source_id": data.get("id"), "clamped": clamped})
+    data.update(_CREATE_FORCED)
 
 
 # column types psycopg needs coerced (arrays/jsonb) for INSERT/UPDATE of sources
@@ -458,6 +601,7 @@ _JSONB_COLS = {"adapter_config"}
 def create_source(data: dict[str, Any], *, actor: str, reason: str) -> dict[str, Any]:
     reason = _require_reason(reason)
     _validate_source_fields(data, new=True)
+    _force_link_only_on_create(data)
     sid = str(data["id"])
     with db.conn() as c:
         if c.execute("SELECT 1 FROM sources WHERE id = %s", (sid,)).fetchone():
@@ -536,6 +680,19 @@ def poll_source_now(source_id: str, *, actor: str) -> dict[str, Any]:
     return {"source_id": source_id, "job_id": job_id, "key": key, "enqueued": job_id is not None}
 
 
+#: Columns an operator may write through create/update. Everything else in ``sources`` is either
+#: machine state (health, etag, parser/connector versions, timestamps) or written by a dedicated
+#: audited action — so it is filtered out here even if a caller (a future CLI flag, a changed body
+#: model) puts it in the payload. Column names are additionally checked against the live schema in
+#: :func:`_coerce_source`, so the SQL identifiers in the INSERT/SET builders stay allowlist-derived.
+_SOURCE_WRITABLE = frozenset({
+    "id", "name", "name_zh", "homepage", "languages", "region", "source_type", "affiliation",
+    "affiliation_evidence", "topics", "section_hint", "adapter", "adapter_config", "enabled",
+    "poll_interval_s", "priority", "rights_mode", "rights_basis", "allow_model_processing",
+    "max_excerpt_chars", "attribution", "license_url", "terms_notes", "editor_notes",
+})
+
+
 def _source_columns(c: Any) -> dict[str, str]:
     rows = c.execute(
         "SELECT column_name, data_type FROM information_schema.columns "
@@ -547,7 +704,7 @@ def _source_columns(c: Any) -> dict[str, str]:
 def _coerce_source(data: dict[str, Any], cols: dict[str, str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in data.items():
-        if key not in cols or key == "id" and value is None:
+        if key not in cols or key not in _SOURCE_WRITABLE or key == "id" and value is None:
             continue
         if key in _ARRAY_COLS:
             out[key] = list(value or [])
@@ -711,13 +868,21 @@ def _decode_cursor(cursor: str | None) -> int:
         return 0
     import base64
 
+    if len(cursor) > _CURSOR_MAX_CHARS:  # a cursor is short; anything bigger is an attack or a bug
+        raise AdminError("invalid cursor", status=400)
     try:
         raw = base64.urlsafe_b64decode(cursor.encode()).decode()
-        if not raw.startswith("o"):
+        if not raw.startswith("o") or not raw[1:].isdigit():
             raise ValueError
-        return max(0, int(raw[1:]))
+        offset = int(raw[1:])
     except Exception as exc:
-        raise AdminError(f"invalid cursor: {cursor}") from exc
+        # The value is never echoed: it is attacker-controlled text heading into a response body
+        # and the logs.
+        raise AdminError("invalid cursor", status=400) from exc
+    if offset > _CURSOR_MAX_OFFSET:
+        raise AdminError(f"cursor beyond {_CURSOR_MAX_OFFSET} results; narrow the filter",
+                         status=400)
+    return offset
 
 
 def list_articles(*, status: str | None = None, source: str | None = None,
