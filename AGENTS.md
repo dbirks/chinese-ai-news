@@ -45,7 +45,8 @@ uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jo
 - All fetching goes through `cain.fetch.safe` (SSRF-safe) and respects robots.txt; no paywall/login/anti-bot bypass.
 - Tests use the fake provider and local fixture servers. Fixture content must be obviously synthetic.
 - Never commit secrets, real article bodies, `.env`, or credentials. Use `kubectl … --dry-run=client -o yaml | sops
-  encrypt` for cluster secrets (the infrastructure repo is public).
+  encrypt` for cluster secrets (the infrastructure repo is public). The pre-push hook (`.githooks/pre-push`,
+  enabled with `git config core.hooksPath .githooks`) runs gitleaks; never bypass it with `--no-verify`.
 - Visual design: Claude Design concept 10d ("Column paper", see `design/`) with the D-032 masthead and home
   top; Latin fonts are Source Serif 4 + IBM Plex only, Chinese is KingHwa OldSong (regular weight only, never bold).
   Use tokens from `web/src/styles/tokens.css`; check phone (390px) and desktop (1280px) with Playwright screenshots.

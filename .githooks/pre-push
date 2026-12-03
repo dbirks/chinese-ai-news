@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Pre-push secret check: scans only the commits being pushed, with gitleaks (local binary, or the
+# pinned container image), and refuses files that must never be committed. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Optional private patterns (hostnames, cluster names) go in .githooks/denylist.local — one
+# extended regex per line; that file is gitignored so the patterns themselves never get pushed.
+# Bypass in an emergency only: git push --no-verify
+set -euo pipefail
+
+GITLEAKS_IMAGE="ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854"
+ZERO=0000000000000000000000000000000000000000
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+fail=0
+
+run_gitleaks() { # $1 = git log range
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git . --redact --no-banner --log-opts="$1"
+  elif command -v docker >/dev/null 2>&1; then
+    # Same absolute paths inside the container, plus the common git dir, so worktrees resolve too.
+    local common; common=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+    docker run --rm -v "$root":"$root":ro -v "$common":"$common":ro -w "$root" "$GITLEAKS_IMAGE" \
+      git "$root" --redact --no-banner --log-opts="$1"
+  else
+    echo "pre-push: neither gitleaks nor docker is available — install one, or push with --no-verify" >&2
+    return 1
+  fi
+}
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO" ] && continue   # deleting a branch
+  if [ "$remote_sha" = "$ZERO" ]; then
+    range="$local_sha --not --remotes"      # new branch: only commits no remote has yet
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  [ -z "$(git rev-list $range)" ] && continue
+
+  # 1. Files that are never committed, whatever they contain.
+  bad=$(git log --name-only --format= --diff-filter=AM $range | sort -u)
+  if echo "$bad" | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|id_(rsa|ed25519)|kubeconfig|\.agents/skills/[^/]+/local\.md$|\.cainbak' \
+       | grep -v '\.env\.example$'; then
+    echo "pre-push: the files above must not be pushed" >&2; fail=1
+  fi
+
+  # 2. Private patterns kept outside the repo.
+  if [ -s .githooks/denylist.local ]; then
+    patterns=$(grep -vE '^\s*(#|$)' .githooks/denylist.local || true)
+    if [ -n "$patterns" ] && git log -p --format= $range | grep -E '^\+' | grep -nE -f <(echo "$patterns") >/dev/null; then
+      echo "pre-push: a pattern from .githooks/denylist.local appears in the pushed changes:" >&2
+      git log -p --format= $range | grep -E '^\+' | grep -E -o -f <(echo "$patterns") | sort -u | sed 's/^/  /' >&2
+      fail=1
+    fi
+  fi
+
+  # 3. Secrets.
+  if ! run_gitleaks "$range"; then
+    echo "pre-push: gitleaks found possible secrets (false positive? add its fingerprint to .gitleaksignore)" >&2
+    fail=1
+  fi
+done
+
+exit $fail

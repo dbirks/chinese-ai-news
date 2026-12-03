@@ -16,3 +16,4 @@ playwright-report/
 web/src/api/schema.gen.ts
 screenshots/
 .agents/skills/*/local.md
+.githooks/denylist.local

@@ -48,6 +48,10 @@ nothing is invented to fill it.
 
 Prerequisites: uv, pnpm, Docker (for Postgres).
 
+Enable the pre-push secret check once per clone: `git config core.hooksPath .githooks`. It runs gitleaks over
+the commits being pushed, refuses `.env`/key files, and checks any private patterns you list in the gitignored
+`.githooks/denylist.local`.
+
 ```sh
 docker run -d --name cain-pg -e POSTGRES_USER=cain -e POSTGRES_PASSWORD=cain -e POSTGRES_DB=cain \
   -p 127.0.0.1:55433:5432 postgres:18

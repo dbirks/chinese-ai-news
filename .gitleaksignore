@@ -1,0 +1,3 @@
+# False positives (reviewed): a localStorage key name, not a credential.
+02d16d07020968fea184af2ff1b3e20f03785f8d:web/src/lib/prefs.ts:generic-api-key:6
+web/src/lib/prefs.ts:generic-api-key:6
