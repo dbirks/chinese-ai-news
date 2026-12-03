@@ -64,7 +64,7 @@ def login(client: TestClient, token: str = ADMIN_TOKEN) -> None:
 # ─────────────── seeding helpers ───────────────
 
 def add_source(sid="src_exlab", *, name="Example Lab", adapter="rss",
-               feed_url=None, enabled=True, rights_mode="summary_only") -> str:
+               feed_url=None, enabled=True, rights_mode="full") -> str:
     with db.conn() as c:
         c.execute(
             "INSERT INTO sources (id, name, homepage, source_type, adapter, adapter_config, "
@@ -75,7 +75,7 @@ def add_source(sid="src_exlab", *, name="Example Lab", adapter="rss",
     return sid
 
 
-def _doc(article_id: str, source_id: str, *, mode="summary_only", title_en="Sample story") -> dict:
+def _doc(article_id: str, source_id: str, *, mode="full", title_en="Sample story") -> dict:
     published = datetime.now(UTC) - timedelta(hours=2)
     return {
         "id": article_id, "title_en": title_en, "title_zh": None,
@@ -94,7 +94,7 @@ def _doc(article_id: str, source_id: str, *, mode="summary_only", title_en="Samp
     }
 
 
-def add_published_article(source_id: str, *, mode="summary_only") -> str:
+def add_published_article(source_id: str, *, mode="full") -> str:
     art_id, rev_id, snap_id = new_id("art"), new_id("rev"), new_id("pub")
     doc = _doc(art_id, source_id, mode=mode)
     with db.conn() as c:
@@ -217,6 +217,32 @@ def test_create_source_valid(client):
     with db.conn() as c:
         assert c.execute("SELECT 1 FROM sources WHERE id='src_alpha'").fetchone()
         assert c.execute("SELECT 1 FROM editorial_actions WHERE target_id='src_alpha'").fetchone()
+
+
+def test_create_source_defaults_to_link_only(client):
+    """D-038: a new source publishes nothing until an editor has checked its terms."""
+    login(client)
+    r = client.post("/api/admin/sources", json={
+        "reason": "onboarding", "id": "src_new", "name": "New Blog",
+        "homepage": "https://new.example", "adapter": "rss",
+        "adapter_config": {"feed_url": "https://new.example/feed.xml"}})
+    assert r.status_code == 200, r.text
+    with db.conn() as c:
+        row = c.execute("SELECT rights_mode, enabled FROM sources WHERE id='src_new'").fetchone()
+    assert row["rights_mode"] == "link_only" and row["enabled"] is False
+
+
+def test_only_two_rights_modes_exist(client):
+    """D-038: the admin surface accepts `full` and `link_only`, nothing else."""
+    from cain.admin.service import RIGHTS_MODES
+
+    assert RIGHTS_MODES == ("link_only", "full")
+    login(client)
+    sid = add_source("src_modes", rights_mode="full")
+    r = client.post(f"/api/admin/sources/{sid}/rights",
+                    json={"reason": "typo", "rights_mode": "ful", "rights_basis": "permission:x"})
+    assert r.status_code == 422
+    assert "link_only" in r.json()["error"]["message"] and "full" in r.json()["error"]["message"]
 
 
 def test_create_source_invalid_homepage_422(client):
@@ -345,7 +371,7 @@ def test_approve_keeps_rights_ceiling(client):
 
 def test_translation_correction(client):
     login(client)
-    sid = add_source("src_trn", rights_mode="excerpt")
+    sid = add_source("src_trn", rights_mode="full")
     art_id = new_id("art")
     rev_id = new_id("rev")
     run_id = new_id("run")
@@ -359,7 +385,7 @@ def test_translation_correction(client):
         c.execute(
             "INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title, "
             "extraction_scope, parser_version, rights_mode) VALUES (%s, %s, 1, %s, 'Story', "
-            "'full_text', 'test', 'excerpt')", (rev_id, art_id, new_id("h")))
+            "'full_text', 'test', 'full')", (rev_id, art_id, new_id("h")))
         for idx in (1, 2):
             sid_seg = f"{rev_id}:s{idx}"
             seg_ids.append(sid_seg)
@@ -405,7 +431,7 @@ def test_translation_correction(client):
 
 def test_rights_downgrade_uses_revoke(client):
     login(client)
-    sid = add_source("src_rights", rights_mode="excerpt")
+    sid = add_source("src_rights", rights_mode="full")
     r = client.post(f"/api/admin/sources/{sid}/rights",
                     json={"reason": "tighten", "rights_mode": "link_only", "rights_basis": "unknown"})
     assert r.status_code == 200
@@ -417,11 +443,26 @@ def test_rights_upgrade_requires_basis(client):
     login(client)
     sid = add_source("src_up", rights_mode="link_only")
     r = client.post(f"/api/admin/sources/{sid}/rights",
-                    json={"reason": "loosen", "rights_mode": "excerpt", "rights_basis": "unknown"})
+                    json={"reason": "loosen", "rights_mode": "full", "rights_basis": "unknown"})
     assert r.status_code == 422
     r = client.post(f"/api/admin/sources/{sid}/rights",
-                    json={"reason": "loosen", "rights_mode": "excerpt", "rights_basis": "permission:x"})
+                    json={"reason": "loosen", "rights_mode": "full", "rights_basis": "permission:x"})
     assert r.status_code == 200
+
+
+def test_a_removed_rights_mode_is_rejected(client):
+    """D-038: summary_only and excerpt are not rights modes any more."""
+    login(client)
+    sid = add_source("src_removed", rights_mode="link_only")
+    for gone in ("summary_only", "excerpt"):
+        r = client.post(f"/api/admin/sources/{sid}/rights",
+                        json={"reason": "old card mode", "rights_mode": gone,
+                              "rights_basis": "permission:x"})
+        assert r.status_code == 422, gone
+        assert r.json()["error"]["code"] == "validation_error", gone
+    with db.conn() as c:
+        mode = c.execute("SELECT rights_mode FROM sources WHERE id=%s", (sid,)).fetchone()["rights_mode"]
+    assert mode == "link_only"
 
 
 # ─────────────── budget (PIPE-09) ───────────────

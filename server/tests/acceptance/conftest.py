@@ -70,16 +70,16 @@ def _env(monkeypatch, clean_db):
 
 @pytest.fixture(autouse=True)
 def _publication_policy(monkeypatch):
-    """Run the acceptance walkthroughs under the pre-ADR-0005 publication policy.
+    """Run the acceptance walkthroughs under the shipped publication policy (ADR 0005, D-038).
 
-    The AC scenarios describe the *modes* (summary cards, link cards) and the funnel that used to
-    publish them; the completeness policy is a single config read, pinned off here through
-    :mod:`publication_policy` so those contracts stay under test. ADR 0005 itself — complete
-    articles only, quiet withdrawal, the new routing — is covered in tests/test_full_publish.py.
+    The scenarios drive the whole pipeline, so every story they publish ends up with a complete,
+    reviewed translation and an approved summary — exactly what the site requires. The policy is
+    pinned here through :mod:`publication_policy` so the walkthroughs do not depend on what the
+    operator happens to have tuned in ``config/pipeline.toml`` today.
     """
     from publication_policy import set_publication
 
-    return set_publication(monkeypatch)
+    return set_publication(monkeypatch, require_summary=True, max_chars=20000)
 
 
 @pytest.fixture
@@ -191,8 +191,8 @@ class Pipe:
     def __init__(self, web: Web):
         self.web = web
 
-    def source(self, source_id: str, *, items: list[dict], rights_mode: str = "summary_only",
-               rights_basis: str = "public_feed_summary", source_type: str = "independent_blog",
+    def source(self, source_id: str, *, items: list[dict], rights_mode: str = "full",
+               rights_basis: str = "owner_accepted", source_type: str = "independent_blog",
                priority: int = 50, affiliation: str | None = None, max_excerpt_chars: int = 0,
                section_hint: str = "open_source") -> dict:
         feed_path = f"/{source_id}/feed.xml"

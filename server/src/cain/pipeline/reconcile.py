@@ -8,8 +8,9 @@ Five things the rest of the pipeline can assume are *not* automatically true:
    intervals is broken or ignored, and operators need one place to see that
    (``kv_state['source_health']``).
 3. **Published artefacts that no longer deserve to be public** — an article withdrawn behind our
-   back, or a source whose rights basis was downgraded to ``link_only`` while its snapshot still
-   carries a summary/excerpt, must be re-run through the publication gate. The gate, not this
+   back, or a source whose rights basis was lowered to ``link_only`` while its snapshot is still
+   live, must be re-run through the publication gate. Since D-038 a ``link_only`` source publishes
+   nothing at all, so every live snapshot under one is revalidated. The gate, not this
    sweep, decides the resulting mode; we only trigger a republish.
 4. **Retention windows (RIGHTS-04)** — stored page text the source never allowed us to republish,
    and raw diagnostics from old run failures, are pruned by :mod:`cain.admin.retention`. The sweep
@@ -73,7 +74,7 @@ _REVALIDATE_SQL = """
     WHERE ps.withdrawn_at IS NULL
       AND a.current_snapshot_id = ps.id
       AND (a.status IN ('withdrawn', 'blocked')
-           OR (s.rights_mode = 'link_only' AND ps.mode <> 'link_only'))
+           OR s.rights_mode = 'link_only')
     ORDER BY ps.id
 """
 

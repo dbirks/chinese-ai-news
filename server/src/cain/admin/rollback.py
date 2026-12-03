@@ -7,10 +7,11 @@ misplaced the story — the editor's move is not to edit history but to *point b
 snapshot, with a recorded reason.
 
 The word that does the work is **eligible**. Rights can be reduced after a version was published
-(ADR 0004: live sources default to ``summary_only``; a revocation lowers the ceiling), and a
-version that was lawful to publish then may be unlawful now. So a rollback re-runs the same rules
-the publication gate applies — the snapshot's mode must still fit under the *current* ceiling of
-its own revision's rights decision and the source's live rights mode, and the summary / translation
+(D-038: a source is either `full` or `link_only`, and a revocation lowers the ceiling to the point
+where the story may not be shown at all), and a version that was lawful to publish then may be
+unlawful now. So a rollback re-runs the same rules the publication gate applies — the snapshot's mode
+must still fit under the *current* ceiling of its own revision's rights decision and the source's
+live rights mode, and the summary / translation
 it displays must still be approved and not superseded — rather than trusting the snapshot's own
 historical ``mode``. A withdrawn article is never brought back by a rollback: that is the restore
 path's job, with its own audit.
@@ -79,9 +80,8 @@ def _translation_still_shows(c: Any, snapshot: dict[str, Any]) -> bool:
     result = _latest_review(c, "translation", snapshot["translation_id"])
     if result is None or result not in gate.review_pass_results():
         return False
-    if snapshot["mode"] == gate.FULL:
-        return bool(trn["complete"])
-    return bool(trn["complete"]) or trn["scope"] == gate.EXCERPT
+    # D-038: the only mode that shows text is `full`, and that needs the whole article translated.
+    return bool(trn["complete"])
 
 
 def eligible_snapshot(c: Any, article: dict[str, Any], snapshot: dict[str, Any]) -> tuple[bool, str]:
@@ -90,6 +90,9 @@ def eligible_snapshot(c: Any, article: dict[str, Any], snapshot: dict[str, Any])
         return False, "that version was withdrawn"
     if snapshot["article_id"] != article["id"]:
         return False, "that snapshot does not belong to this article"
+    if snapshot["mode"] not in gate.MODE_ORDER:
+        # A card from before D-038 (summary_only / excerpt): the site publishes no such mode now.
+        return False, "that version was a card, and the site publishes full translations only"
 
     rights = _min_mode(snapshot["revision_rights_mode"], article["source_rights_mode"])
     if _mode_index(snapshot["mode"]) > _mode_index(rights):
@@ -102,7 +105,7 @@ def eligible_snapshot(c: Any, article: dict[str, Any], snapshot: dict[str, Any])
         return True, ""
     if not _summary_still_shows(c, snapshot):
         return False, "the summary in that version is no longer approved"
-    if snapshot["mode"] in (gate.EXCERPT, gate.FULL) and not _translation_still_shows(c, snapshot):
+    if snapshot["mode"] == gate.FULL and not _translation_still_shows(c, snapshot):
         return False, "the translation in that version is no longer approved"
     return True, ""
 

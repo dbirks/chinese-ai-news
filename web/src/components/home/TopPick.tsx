@@ -40,7 +40,11 @@ export function TopPick({
           ))}
         </ul>
       ) : (
-        <p className={styles.none}>This story is linked only, so there is no summary.</p>
+        <p className={styles.none}>
+          {story.mode === 'link_only'
+            ? 'This story is linked only, so there is no summary.'
+            : 'No summary yet — the headline and the link are all there is so far.'}
+        </p>
       )}
       <Link to="/top" className={styles.more}>
         More top stories this week

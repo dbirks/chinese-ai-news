@@ -29,6 +29,9 @@ HEALTH_COLUMNS = frozenset({
     "consecutive_errors", "next_due_at", "backoff_until", "item_count", "updated_at", "created_at",
 })
 REQUIRED = ("id", "name", "homepage", "source_type", "adapter")
+#: D-038: the only rights modes that exist. A source we may not republish in full is `link_only`:
+#: nothing of its articles is published.
+RIGHTS_MODES = ("link_only", "full")
 
 
 def _columns(c: psycopg.Connection) -> dict[str, str]:
@@ -77,6 +80,18 @@ def _unknown_notes(entry: dict[str, Any], known: set[str]) -> str | None:
         return json.dumps({k: str(v) for k, v in leftovers.items()}, ensure_ascii=False)
 
 
+def _check_rights_mode(entry: dict[str, Any], file_path: pathlib.Path) -> None:
+    """Reject a removed rights mode with a clear message, before touching the database."""
+    mode = entry.get("rights_mode")
+    if mode is None or mode in RIGHTS_MODES:
+        return
+    raise ValueError(
+        f"{file_path}: source {entry.get('id') or '(no id)'}: rights_mode {str(mode)!r} no longer "
+        f"exists — since D-038 the only modes are {', '.join(RIGHTS_MODES)} "
+        "(summary_only/excerpt were mapped to link_only by migration 0007)"
+    )
+
+
 def sync_from_yaml(path: str | pathlib.Path | None = None) -> dict:
     """Upsert every yaml source by id. Returns {'inserted': n, 'updated': n, 'unchanged': n}."""
     # default comes from settings() so CAIN_SOURCES_FILE works in ops tooling
@@ -86,6 +101,10 @@ def sync_from_yaml(path: str | pathlib.Path | None = None) -> dict:
     if not isinstance(entries, list):
         raise TypeError(f"{file_path}: expected a mapping with a 'sources' list, got "
                         f"{type(entries).__name__}")
+    if not all(isinstance(e, dict) for e in entries):
+        raise TypeError(f"{file_path}: source entries must be mappings")
+    for entry in entries:
+        _check_rights_mode(entry, file_path)
 
     counts = {"inserted": 0, "updated": 0, "unchanged": 0}
     with db.conn() as c:

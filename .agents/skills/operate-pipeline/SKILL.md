@@ -17,8 +17,8 @@ Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`
 - Article: `cain articles show <id> --json` (revisions, runs with exact model ids, reviews, snapshots),
   `cain article reprocess <id> --stage summarize`, `cain article withdraw <id> --reason "…"` (removes it from every public
   surface immediately).
-- Rights change / takedown: admin UI → Sources → Rights (or `POST /api/admin/sources/<id>/rights`); all
-  articles from that source are republished in the lower mode or withdrawn.
+- Rights change / takedown: admin UI → Sources → Rights (or `POST /api/admin/sources/<id>/rights`); since D-038 the
+  only lowering move is `full → link_only`, which withdraws every published article under that source.
 - Trends: `cain trends recompute`.
 
 Rules: never edit the database by hand for normal operations; every editorial action needs a reason and is audited in

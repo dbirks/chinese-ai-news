@@ -1,6 +1,8 @@
 // Mirrors server/src/cain/api/schemas.py (contract: docs/ARCHITECTURE.md §8).
 // Will be cross-checked against the generated schema (pnpm gen:api).
-export type Mode = 'link_only' | 'summary_only' | 'excerpt' | 'full'
+// D-038: the site publishes full translations only, so a public story is either `full` or not
+// published at all (`link_only`, source off). There is no summary/excerpt mode any more.
+export type Mode = 'link_only' | 'full'
 export type SectionKey = 'models_research' | 'voices' | 'open_source' | 'industry_society'
 export interface SourceRef { id: string; name: string; name_zh: string | null; source_type: string; homepage: string }
 export interface StoryCard {

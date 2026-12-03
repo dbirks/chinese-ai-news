@@ -71,7 +71,7 @@ def login(client: TestClient) -> None:
 
 
 # ───────────────────────────── seeding helpers ─────────────────────────────
-def add_source(sid: str | None = None, *, rights_mode: str = "summary_only") -> str:
+def add_source(sid: str | None = None, *, rights_mode: str = "full") -> str:
     sid = sid or f"src_{new_id('x')[:8]}"
     with db.conn() as c:
         c.execute(
@@ -103,7 +103,7 @@ def add_article(source_id: str, *, url: str | None = None, feed_summary: str | N
             "extraction_scope, parser_version, rights_mode, stored_text, created_at) "
             "VALUES (%s, %s, 1, %s, 'Sample story', 'full_text', 'test', %s, %s, "
             "now() - make_interval(days => %s))",
-            (rev_id, art_id, new_id("h"), rev_rights or "summary_only", bool(segments), rev_age_days),
+            (rev_id, art_id, new_id("h"), rev_rights or "full", bool(segments), rev_age_days),
         )
         for ordinal, text in enumerate(segments, start=1):
             c.execute(
@@ -174,11 +174,13 @@ def add_snapshot(article_id: str, revision_id: str, mode: str, *, age_hours: flo
                  withdrawn: bool = False) -> dict[str, Any]:
     """A snapshot of this revision, made ``age_hours`` ago; the live one unless withdrawn."""
     snap_id = new_id("pub")
-    shows_text = mode in ("excerpt", "full")
+    shows_text = mode == "full"  # D-038: full is the only mode that displays text
     needs_summary = mode != "link_only" and (with_summary is None or with_summary)
     with db.conn() as c:
         summary_id = add_summary(revision_id) if needs_summary else None
-        translation_id = add_translation(revision_id) if (shows_text and with_translation) else None
+        # the gate re-checks the review of the exact displayed version, so the fixture carries one
+        translation_id = (add_translation(revision_id, review="passed")
+                          if (shows_text and with_translation) else None)
         c.execute(
             "INSERT INTO publication_snapshots (id, article_id, revision_id, mode, mode_reason, "
             "summary_id, translation_id, public_doc, search_text, search_tsv, published_at, "
@@ -244,16 +246,19 @@ def cli(args: list[str], *, expect_exit: int = 0) -> Any:
 
 # ───────────────────────────── 1. RIGHTS-04 retention ─────────────────────────────
 def seed_retention_corpus() -> dict[str, str]:
-    """Old restricted text (prunable), old full-rights text (never), old-but-in-review (kept),
-    recent restricted text (kept), and run diagnostics on both sides of the failure window."""
-    src = add_source("src_retention", rights_mode="summary_only")
+    """Old ``link_only`` text (prunable), old full-rights text (never), old-but-in-review (kept),
+    recent restricted text (kept), and run diagnostics on both sides of the failure window.
+
+    D-038: ``link_only`` is the only rights decision whose stored text may go — anything below
+    ``full`` publishes nothing, so keeping its page text serves no reader."""
+    src = add_source("src_retention", rights_mode="link_only")
     src_full = add_source("src_retention_full", rights_mode="full")
-    aged = add_article(src, rev_age_days=120)
+    aged = add_article(src, rev_rights="link_only", rev_age_days=120)
     aged_link = add_article(src, rev_rights="link_only", rev_age_days=200,
                             segments=("Old link-only text.",))
-    recent = add_article(src, rev_age_days=10)
+    recent = add_article(src, rev_rights="link_only", rev_age_days=10)
     full = add_article(src_full, rev_rights="full", rev_age_days=400)
-    review = add_article(src, rev_age_days=120, status="review_required")
+    review = add_article(src, rev_rights="link_only", rev_age_days=120, status="review_required")
     with db.conn() as c:
         for days, diag in ((45, "old raw model output"), (2, "recent raw model output")):
             c.execute(
@@ -417,11 +422,13 @@ def test_monthly_ceiling_is_configured() -> None:
 
 
 # ───────────────────────────── 3. PROV-04 rollback ─────────────────────────────
-def seed_rollback_article(*, rights: str = "summary_only") -> dict[str, Any]:
+def seed_rollback_article(*, rights: str = "full") -> dict[str, Any]:
     src = add_source(rights_mode=rights)
-    art = add_article(src, status="published")
-    old = add_snapshot(art["article_id"], art["revision_id"], "summary_only", age_hours=48)
-    new = add_snapshot(art["article_id"], art["revision_id"], "summary_only", age_hours=1)
+    art = add_article(src, status="published", rev_rights=rights)
+    old = add_snapshot(art["article_id"], art["revision_id"], "full", age_hours=48,
+                       with_translation=True)
+    new = add_snapshot(art["article_id"], art["revision_id"], "full", age_hours=1,
+                       with_translation=True)
     return {"source": src, "article": art["article_id"], "revision": art["revision_id"],
             "old": old["snapshot_id"], "new": new["snapshot_id"],
             "old_summary": old["summary_id"], "new_summary": new["summary_id"]}
@@ -434,7 +441,7 @@ def test_rollback_points_back_and_records_why(clean_db):
     result = rollback.rollback(ids["article"], ids["old"], actor="editor",
                                reason="the newer summary dropped the caveat")
     assert result["rolled_back"] is True and result["previous_snapshot_id"] == ids["new"]
-    assert result["mode"] == "summary_only"
+    assert result["mode"] == "full"
     assert current_snapshot(ids["article"]) == ids["old"]
 
     action = row("editorial_actions", action="rollback")
@@ -457,8 +464,8 @@ def test_rollback_refuses_versions_it_must_not_publish(clean_db):
     assert exc.value.status == 404
 
     with pytest.raises(AdminError) as exc:  # a withdrawn version
-        gone = add_snapshot(ids["article"], ids["revision"], "summary_only", age_hours=72,
-                            withdrawn=True)["snapshot_id"]
+        gone = add_snapshot(ids["article"], ids["revision"], "full", age_hours=72,
+                            with_translation=True, withdrawn=True)["snapshot_id"]
         rollback.rollback(ids["article"], gone, actor="editor", reason="x")
     assert "withdrawn" in exc.value.message
 
@@ -482,36 +489,37 @@ def test_rollback_refuses_versions_it_must_not_publish(clean_db):
 def test_rollback_refuses_a_version_whose_rights_were_reduced(clean_db):
     """AC-21 + PROV-04: rights can go down after publication; the old version must clear the
     *current* ceiling, not the one that was in force when it was published."""
-    ids = seed_rollback_article(rights="excerpt")
-    with db.conn() as c:
-        c.execute("UPDATE article_revisions SET rights_mode = 'excerpt' WHERE id = %s",
-                  (ids["revision"],))
-        trn_run = c.execute(
-            "INSERT INTO processing_runs (id, stage, revision_id, provider, requested_model, started_at, "
-            "completed_at, outcome) VALUES (%s, 'translate', %s, 'fake', 'm', now(), now(), 'ok') "
-            "RETURNING id", (new_id("run"), ids["revision"])).fetchone()["id"]
-        trn = c.execute(
-            "INSERT INTO translation_versions (id, revision_id, run_id, version, scope, complete, "
-            "source_lang, segments, status) VALUES (%s, %s, %s, 1, 'full', true, 'zh-Hans', "
-            "'[]'::jsonb, 'passed') RETURNING id",
-            (new_id("trn"), ids["revision"], trn_run),
-        ).fetchone()["id"]
-        add_review(c, "translation", trn, "passed")
-        excerpt_snap = c.execute(
-            "INSERT INTO publication_snapshots (id, article_id, revision_id, mode, mode_reason, "
-            "summary_id, translation_id, public_doc, search_text, published_at) "
-            "VALUES (%s, %s, %s, 'excerpt', 'fixture', %s, %s, %s, 'sample', "
-            "now() - interval '72 hours') RETURNING id",
-            (new_id("pub"), ids["article"], ids["revision"], ids["old_summary"], trn,
-             Jsonb({"id": ids["article"], "mode": "excerpt"})),
-        ).fetchone()["id"]
+    ids = seed_rollback_article()
+    old_full = add_snapshot(ids["article"], ids["revision"], "full", age_hours=72,
+                            with_translation=True)["snapshot_id"]
+    with db.conn() as c:  # the 72 h one is history, not the live pointer; rights were then lowered
+        c.execute("UPDATE articles SET current_snapshot_id = %s WHERE id = %s",
+                  (ids["new"], ids["article"]))
         c.execute("UPDATE sources SET rights_mode = 'link_only' WHERE id = %s", (ids["source"],))
 
     with pytest.raises(AdminError) as exc:
-        rollback.rollback(ids["article"], excerpt_snap, actor="editor", reason="bring the excerpt back")
+        rollback.rollback(ids["article"], old_full, actor="editor", reason="bring the old version back")
     assert exc.value.status == 409
     assert "rights were reduced to link_only" in exc.value.message
     assert current_snapshot(ids["article"]) == ids["new"]
+
+
+def test_rollback_refuses_a_card_removed_by_d038(clean_db):
+    """D-038: a snapshot published as summary_only/excerpt is no longer a publishable mode."""
+    ids = seed_rollback_article()
+    with db.conn() as c:
+        historic = c.execute(
+            "INSERT INTO publication_snapshots (id, article_id, revision_id, mode, mode_reason, "
+            "summary_id, public_doc, search_text, published_at) VALUES (%s, %s, %s, 'summary_only', "
+            "'before D-038', %s, %s, 'sample', now() - interval '240 hours') RETURNING id",
+            (new_id("pub"), ids["article"], ids["revision"], ids["old_summary"],
+             Jsonb({"id": ids["article"], "mode": "summary_only"})),
+        ).fetchone()["id"]
+
+    with pytest.raises(AdminError) as exc:
+        rollback.rollback(ids["article"], historic, actor="editor", reason="bring the card back")
+    assert exc.value.status == 409
+    assert "full translations only" in exc.value.message
 
 
 def test_rollback_never_resurrects_a_withdrawn_article(clean_db):
@@ -542,7 +550,7 @@ def test_rollback_route(client):
     r = client.post(f"/api/admin/articles/{ids['article']}/rollback",
                     json={"snapshot_id": ids["old"], "reason": "the first summary was accurate"})
     assert r.status_code == 200, r.text
-    assert r.json()["mode"] == "summary_only"
+    assert r.json()["mode"] == "full"
     assert current_snapshot(ids["article"]) == ids["old"]
 
     again = client.post(f"/api/admin/articles/{ids['article']}/rollback",
@@ -757,11 +765,11 @@ def test_overview_reports_lag_and_source_delay(clean_db):
     now = datetime.now(UTC)
     a = add_article(src, discovered_at=now - timedelta(hours=3), published_at=now - timedelta(hours=4))
     b = add_article(src, discovered_at=now - timedelta(hours=5), published_at=now - timedelta(hours=5))
-    add_snapshot(a["article_id"], a["revision_id"], "summary_only", age_hours=2)
-    add_snapshot(b["article_id"], b["revision_id"], "summary_only", age_hours=2)
+    add_snapshot(a["article_id"], a["revision_id"], "full", age_hours=2, with_translation=True)
+    add_snapshot(b["article_id"], b["revision_id"], "full", age_hours=2, with_translation=True)
     # Published 60 h ago (outside the 24 h window) and never published at all: both excluded.
     old = add_article(src, discovered_at=now - timedelta(days=4), published_at=now - timedelta(days=4))
-    add_snapshot(old["article_id"], old["revision_id"], "summary_only", age_hours=60)
+    add_snapshot(old["article_id"], old["revision_id"], "full", age_hours=60, with_translation=True)
     add_article(src)
 
     lag = service.overview()["lag"]
@@ -787,8 +795,8 @@ def test_overview_lag_measures_the_first_publication(clean_db):
 
     src = add_source()
     art = add_article(src, discovered_at=datetime.now(UTC) - timedelta(hours=12))
-    add_snapshot(art["article_id"], art["revision_id"], "summary_only", age_hours=6)
-    add_snapshot(art["article_id"], art["revision_id"], "summary_only", age_hours=1)
+    add_snapshot(art["article_id"], art["revision_id"], "full", age_hours=6, with_translation=True)
+    add_snapshot(art["article_id"], art["revision_id"], "full", age_hours=1, with_translation=True)
     lag = service.overview()["lag"]
     assert lag["n"] == 1 and 350 <= lag["p50_minutes"] <= 370  # ≈360 min, not the ≈660 of the newest
 

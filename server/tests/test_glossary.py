@@ -253,14 +253,14 @@ def test_featured_word_recent_article_and_override(clean_db):
             c.execute(
                 """
                 INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title, extraction_scope, parser_version, rights_mode)
-                VALUES (%s, %s, 1, %s, 'Sample Article', 'feed_excerpt', 'test', 'summary_only')
+                VALUES (%s, %s, 1, %s, 'Sample Article', 'feed_excerpt', 'test', 'full')
                 """,
                 (rev_id, art_id, rev_id),
             )
             c.execute(
                 """
                 INSERT INTO publication_snapshots (id, article_id, revision_id, mode, mode_reason, public_doc, published_at)
-                VALUES (%s, %s, %s, 'summary_only', 'test', %s, %s)
+                VALUES (%s, %s, %s, 'full', 'test', %s, %s)
                 """,
                 (pub_id, art_id, rev_id, Jsonb({"id": art_id}), pub_at),
             )

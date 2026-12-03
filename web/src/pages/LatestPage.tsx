@@ -104,7 +104,7 @@ export function isFiltered(searchParams: URLSearchParams): boolean {
 function modeWords(story: StoryCard): string[] {
   const words: string[] = []
   // UX-01: anything we cannot publish in full is marked on the row.
-  if (story.mode !== 'full') words.push(MODE_LABELS[story.mode] ?? 'summary')
+  if (story.mode === 'link_only') words.push(MODE_LABELS[story.mode])
   if (story.is_archival) words.push('archive')
   return words
 }

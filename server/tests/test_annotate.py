@@ -26,8 +26,8 @@ from cain.ids import new_id
 from cain.pipeline import annotate, registry
 from cain.providers import router
 
-#: The annotation tests publish summary_only cards to reach a document; ADR 0005's completeness
-#: policy is exercised in test_full_publish.py.
+#: The annotation tests publish full translations to reach a document; the completeness policy is
+#: exercised in test_full_publish.py, and since D-038 a card is not a publishable mode.
 pytestmark = pytest.mark.usefixtures("legacy_publication")
 
 # ─────────────────────────── synthetic content ───────────────────────────
@@ -93,7 +93,7 @@ def add_glossary(simplified: str, senses: list[tuple[str, str]], *, category: st
     return {"id": entry_id, "senses": [s for _e, s in senses]}
 
 
-def add_article(*, segments: dict[int, str], rights_mode: str = "summary_only",
+def add_article(*, segments: dict[int, str], rights_mode: str = "full",
                 author: str | None = AUTHOR, status: str = "enriching") -> tuple[str, str]:
     art_id, rev_id = new_id("art"), new_id("rev")
     sid = new_id("src")
@@ -102,7 +102,7 @@ def add_article(*, segments: dict[int, str], rights_mode: str = "summary_only",
             "INSERT INTO sources (id, name, homepage, source_type, adapter, enabled, rights_mode, "
             "rights_basis, max_excerpt_chars) VALUES (%s, 'Example Lab', 'https://example.test', "
             "'independent_blog', 'rss', true, %s, 'owned_fixture', 400)",
-            (sid, "excerpt" if rights_mode in ("excerpt", "full") else rights_mode),
+            (sid, rights_mode),
         )
         c.execute(
             "INSERT INTO articles (id, source_id, canonical_url, url_fingerprint, original_title, "
@@ -389,7 +389,7 @@ def test_occurrence_guard_rejects_any_imperfect_span():
 def test_translation_layer_anchors_only_on_a_real_gloss_match(fake):
     """ANN-02: a Chinese term maps to the English text only when a dictionary gloss appears there."""
     tuili = add_glossary("推理", [("Inference", "sns_inf")])
-    art, rev = add_article(segments={1: "推理成本很高。", 2: "团队讨论了推理的边界。"}, rights_mode="excerpt")
+    art, rev = add_article(segments={1: "推理成本很高。", 2: "团队讨论了推理的边界。"}, rights_mode="full")
     add_summary(rev, claims=[claim(TLDR_TEXT)])
     add_translation(rev, segments=[
         {"id": "t1", "source_segment_ids": ["s1"], "text": "Inference cost stays high."},
@@ -410,7 +410,7 @@ def test_translation_layer_anchors_only_on_a_real_gloss_match(fake):
 def test_translation_layer_skips_acronym_glosses_and_respects_word_bounds(fake):
     """ANN-01/02: the English anchor needs a real gloss; a bare acronym is never underlined."""
     xiancun = add_glossary("显存", [("Video memory; VRAM", "sns_vram")])
-    art, rev = add_article(segments={1: "显存不够，只能量化。", 2: "显存已经用完了。"}, rights_mode="excerpt")
+    art, rev = add_article(segments={1: "显存不够，只能量化。", 2: "显存已经用完了。"}, rights_mode="full")
     add_summary(rev, claims=[claim(TLDR_TEXT)])
     add_translation(rev, segments=[
         {"id": "t1", "source_segment_ids": ["s1"], "text": "The video memory is short, so we quantize."},
@@ -644,7 +644,7 @@ def test_public_document_carries_the_annotations(fake):
 
     tuili = add_glossary("推理", [("Inference", "sns_inf")])
     neijuan = add_glossary("内卷", [("Involution", "sns_nj")], category="cultural")
-    art, rev = add_article(segments={1: SEG_MAIN}, rights_mode="excerpt")
+    art, rev = add_article(segments={1: SEG_MAIN}, rights_mode="full")
     add_summary(rev, claims=[claim(TLDR_TEXT)])
     add_translation(rev, segments=[{"id": "t1", "source_segment_ids": ["s1"],
                                     "text": "Engineers say involution and inference costs stay high."}])

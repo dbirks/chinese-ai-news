@@ -29,9 +29,9 @@
         "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
         "Reported cost per million tokens drops by roughly a third on the demo cluster."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/lab-blog/sparse-attention-sample",
-      "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+      "why_selected": "Sample fixture: shows a full lead story with a Chinese title.",
       "score": 0.91,
       "dither_seed": 7,
       "snippet": "…long-context serving is now bound by memory, not FLOPs. The sample team's 推理 cost analysis…"
@@ -61,7 +61,7 @@
       "teaser": [
         "Character-level tokenising costs 18 percent more on the sample corpus."
       ],
-      "mode": "excerpt",
+      "mode": "full",
       "original_url": "https://example.org/engineer-notes/tokenizers-sample",
       "why_selected": null,
       "score": 0.61,

@@ -95,8 +95,7 @@ def test_ac06_major_translation_finding_blocks_reading(pipe, client, fake):
     ]
     source(pipe)
     pipe.drain()
-    doc = article(client)
-    assert doc['mode'] == 'summary_only'
-    assert doc['reading']['segments'] == []
+    # D-038: an unreviewed translation does not downgrade the story to a card — it is not on the site
+    assert client.get('/api/latest').json()['items'] == []
     reviews = rows("SELECT findings FROM review_versions WHERE target_type = 'translation'")
     assert any(f['severity'] == 'major' for review in reviews for f in review['findings'])

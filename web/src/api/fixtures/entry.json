@@ -60,7 +60,7 @@
       "teaser": [
         "The sample team argues long-context serving is now bound by memory bandwidth, not FLOPs."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/lab-blog/sparse-attention-sample",
       "why_selected": null,
       "score": 0.91,

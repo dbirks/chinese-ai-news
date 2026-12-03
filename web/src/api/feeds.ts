@@ -293,17 +293,14 @@ export function formLabel(form: string): string {
   return FORM_OPTIONS.find((f) => f.value === form)?.label ?? form.replace(/_/g, ' ')
 }
 
+// D-038: two rights modes only — `link_only` (source off, nothing published) and `full`.
 export const MODE_LABELS: Record<Mode, string> = {
   link_only: 'link only',
-  summary_only: 'summary',
-  excerpt: 'excerpt',
   full: 'full translation',
 }
 
 export const RIGHTS_MODE_WORDS: Record<string, string> = {
   link_only: 'links only',
-  summary_only: 'summaries and links',
-  excerpt: 'excerpts',
   full: 'full translations',
 }
 

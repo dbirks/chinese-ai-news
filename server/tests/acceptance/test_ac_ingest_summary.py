@@ -356,8 +356,8 @@ def test_ac03_unknown_date_stays_unknown_and_is_never_invented(pipe, client):
     doc = client.get(f"/api/articles/{art}").json()
     assert doc["published_at"] is None, "unknown date is null in the card (API §8)"
     assert doc["provenance"]["source_published_at"] is None
-    assert doc["discovered_at"] and doc["mode"] == "summary_only"
-    assert doc["provenance"]["translation"] is None, "no translation was claimed"
+    assert doc["discovered_at"] and doc["mode"] == "full"
+    assert doc["provenance"]["source_published_at"] is None, "the source's own unknown date was not invented"
     cards = client.get("/api/latest").json()["items"]
     assert [c["published_at"] for c in cards if c["id"] == art] == [None]
     # freshness is *absent*, not zero: an unknown date must not be scored as if it were worthless
@@ -376,10 +376,10 @@ def test_ac03_truncated_page_summary_is_not_claimed_as_full_text(pipe, client):
     scope = scalar("SELECT extraction_scope FROM article_revisions")
     assert scope == "feed_excerpt", f"expected the longer feed excerpt to win, got {scope}"
 
-    doc = client.get(f"/api/articles/{art}").json()
-    assert doc["tldr"]["input_scope"] in ("feed_excerpt", "partial_text")
-    assert doc["tldr"]["input_scope"] != "full_text", "no complete-text claim (PROV-04)"
-    assert doc["reading"]["segments"] == [] and doc["mode"] == "summary_only"
+    # D-036 / D-038: a teaser we could not read in full is never translated and never published
+    assert client.get(f"/api/articles/{art}").status_code == 404
+    assert scalar("SELECT status FROM articles WHERE id = %s", art) == "skipped"
+    assert scalar("SELECT count(*) FROM translation_versions") == 0
 
 
 def test_ac03_corrected_page_supersedes_the_old_summary_and_reaches_the_public_doc(pipe, web, client):
@@ -587,7 +587,7 @@ def test_ac09_lab_record_claim_stays_a_claim_and_is_only_reviewed_not_fact_check
         "event_candidates": [{"kind": "paper", "subject": "示例实验室 sample benchmark record",
                               "event_date": None, "modality": "announced", "segment_ids": ["s2"]}],
     }})
-    pipe.source("ac09_lab", source_type="lab", rights_mode="excerpt", max_excerpt_chars=2000,
+    pipe.source("ac09_lab", source_type="lab", rights_mode="full",
                 rights_basis="owned_fixture", items=[{"slug": "record", "title": LAB_TITLE,
                                                       "paragraphs": LAB_PARAS,
                                                       "date": rfc822(datetime.now(UTC) - timedelta(hours=4))}])

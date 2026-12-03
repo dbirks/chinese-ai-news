@@ -11,7 +11,7 @@
         "attention",
         "evaluation"
       ],
-      "rights_mode": "summary_only",
+      "rights_mode": "full",
       "region": "China (mainland)",
       "affiliation": "Example Lab",
       "last_success_at": "2026-11-28T20:10:00Z",
@@ -27,7 +27,7 @@
         "licensing",
         "policy"
       ],
-      "rights_mode": "excerpt",
+      "rights_mode": "full",
       "region": null,
       "affiliation": null,
       "last_success_at": "2026-11-28T19:55:00Z",

@@ -75,7 +75,9 @@ from cain.admin import auth
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _ADAPTERS = ("rss", "html_list")
-RIGHTS_MODES = ("link_only", "summary_only", "excerpt", "full")
+#: D-038: the site publishes full translations only, so ``summary_only`` and ``excerpt`` are gone —
+#: a source is either ``full`` (publish the whole reviewed translation) or ``link_only`` (off).
+RIGHTS_MODES = ("link_only", "full")
 _SECTIONS = ("models_research", "voices", "open_source", "industry_society")
 #: NFR-04: the ingest-to-publish window the overview measures (the spec's freshness target is 2 h)
 LAG_WINDOW_HOURS = 24

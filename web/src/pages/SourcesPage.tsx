@@ -21,8 +21,6 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
 
 const RIGHTS_LABELS: Record<string, string> = {
   full: 'Full translation',
-  excerpt: 'Excerpt',
-  summary_only: 'Summary',
   link_only: 'Not published',
 }
 
@@ -40,11 +38,9 @@ export function rightsLabel(mode: string): string {
   return RIGHTS_LABELS[mode] ?? mode.replace(/_/g, ' ').trim().replace(/^./, (c) => c.toUpperCase())
 }
 
-/** CSS-module class for the rights chip: full = filled black, link_only = muted, else outline. */
+/** CSS-module class for the rights chip: full = filled black, anything else (link_only) = muted. */
 export function rightsChipClass(mode: string): string {
-  if (mode === 'full') return styles.chipFull
-  if (mode === 'link_only') return styles.chipMuted
-  return styles.chipOutline
+  return mode === 'full' ? styles.chipFull : styles.chipMuted
 }
 
 /** Public status word (falls back to the raw code so nothing is hidden). */

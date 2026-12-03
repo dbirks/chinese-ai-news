@@ -47,7 +47,8 @@ def test_ac06_major_omission(pipe, client, fake):
     assert translations and all(s['source_segment_ids'] for t in translations for s in t['segments'])
     assert any('意味着' in s['text'] and '并不意味着' not in s['text']
                for t in translations for s in t['segments'])
-    assert article(client)['mode'] == 'summary_only'
+    # D-038: a translation whose review failed never shows — the story is not on the site at all
+    assert client.get('/api/latest').json()['items'] == []
     reviews = rows("SELECT result, findings FROM review_versions WHERE target_type = 'translation'")
     assert any(r['result'] == 'issues' and any(f['severity'] == 'major' for f in r['findings']) for r in reviews)
 
@@ -96,7 +97,8 @@ def test_ac08_invalid_review(pipe, client, fake):
     assert scalar("SELECT count(*) FROM jobs WHERE kind = 'review_translation' AND state = 'dead'") == 1
     assert scalar("SELECT count(*) FROM review_versions WHERE target_type = 'translation' "
                   "AND result IN ('passed', 'passed_minor')") == 0
-    assert article(client)['mode'] == 'summary_only'
+    # D-038: no reviewed translation means no story, not a summary card
+    assert client.get('/api/latest').json()['items'] == []
 
 
 def trend_sources(pipe, fake):

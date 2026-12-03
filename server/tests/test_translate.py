@@ -227,9 +227,8 @@ def test_handlers_are_registered():
     assert "translate" in runner.HANDLERS and "review_translation" in runner.HANDLERS
 
 
-@pytest.mark.parametrize("rights", ["summary_only", "link_only"])
-def test_translate_refuses_without_translation_rights(rights: str):  # AC-20, VER-05
-    art, rev = seed(eval_fixture(), rights=rights)
+def test_translate_refuses_a_link_only_revision():  # AC-20, VER-05, D-038
+    art, rev = seed(eval_fixture(), rights="link_only")
     with pytest.raises(RightsDenied):
         run_translate(art, rev)
     assert _rows("translation_versions", revision_id=rev) == []
@@ -245,8 +244,9 @@ def test_translate_refuses_when_the_source_forbids_model_processing():  # TRN-07
     assert _rows("processing_runs", stage="translate") == []
 
 
-def test_translate_refuses_an_excerpt_budget_that_fits_nothing():
-    art, rev = seed(eval_fixture(), rights="excerpt", max_excerpt=4)
+def test_translate_refuses_a_revision_with_no_stored_text():
+    """D-038: there is no excerpt budget any more; an empty revision translates nothing."""
+    art, rev = seed(eval_fixture(), rights="full", segments=[])
     with pytest.raises(RightsDenied):
         run_translate(art, rev)
     assert _rows("translation_versions", revision_id=rev) == []
@@ -309,8 +309,8 @@ def test_glossary_hints_from_approved_entries_reach_the_system_prompt(calls):  #
     assert "{glossary_hints}" not in system  # never ship an unfilled template to a model
 
 
-def test_an_excerpt_of_only_code_calls_no_model_and_moves_on(fake, calls):  # TRN-03/07
-    art, rev = seed(eval_fixture(), rights="excerpt", max_excerpt=400, source_id="src-codeonly",
+def test_an_article_of_only_code_calls_no_model_and_moves_on(fake, calls):  # TRN-03/07
+    art, rev = seed(eval_fixture(), rights="full", source_id="src-codeonly",
                     segments=[{"kind": "code", "text": "print(1)  # 示例输出"},
                               {"kind": "code", "text": "echo 示例"}])
     out = run_translate(art, rev)
@@ -339,18 +339,14 @@ def test_translation_versions_increment_and_never_overwrite(fake):  # TRN-05
     assert len(_jobs("review_translation")) == 2  # one review job per version, never shared
 
 
-def test_excerpt_rights_translates_only_what_the_excerpt_may_show():  # AC-20, VER-05
-    art, rev = seed(eval_fixture(), rights="excerpt", max_excerpt=150, source_id="src-excerpt")
+def test_full_rights_translates_every_stored_segment():  # AC-20, VER-05, D-038
+    """The only translation scope is `full`: no excerpt budget can shrink what a run covers."""
+    art, rev = seed(eval_fixture(), rights="full", max_excerpt=150, source_id="src-full-only")
     run_translate(art, rev)
     trn = latest_translation(rev)
-    assert trn["scope"] == "excerpt" and trn["complete"] is True
+    assert trn["scope"] == "full" and trn["complete"] is True
     segs = sorted(_rows("source_segments", revision_id=rev), key=lambda s: s["ordinal"])
-    shown = [s for s in segs if s["id"] in set(covered_ids(trn))]
-    excluded = [s for s in segs if s["id"] not in set(covered_ids(trn))]
-    assert shown and excluded, "an excerpt must translate a prefix, not everything or nothing"
-    assert [s["ordinal"] for s in shown] == list(range(1, len(shown) + 1))
-    used = sum(len(s["text"]) for s in shown)
-    assert used <= 150 and used + len(excluded[0]["text"]) > 150  # budget honoured, not arbitrary
+    assert set(covered_ids(trn)) == {s["id"] for s in segs}, "max_excerpt_chars is not a limit"
 
 
 def test_merged_segments_keep_every_source_id_and_are_emitted_once(fake):  # TRN-03

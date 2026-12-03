@@ -25,7 +25,7 @@
       "teaser": [
         "The sample author argues audits should start with weights, not cards."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/community/licence-audit-sample",
       "why_selected": null,
       "score": 0.58,
@@ -58,7 +58,7 @@
       "teaser": [
         "The sample guest asks for a written floor per reviewed hour."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/review-digest/annotator-sample",
       "why_selected": null,
       "score": 0.5,
@@ -118,7 +118,7 @@
       "published_at": "2026-11-26T10:00:00Z",
       "discovered_at": "2026-11-26T11:30:00Z",
       "is_archival": false,
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/community/evals-factory-sample",
       "why_selected": null,
       "score": 0.5,
@@ -151,7 +151,7 @@
       "teaser": [
         "Most sample labs cannot finish the pretraining runs they start."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/engineer-notes/stop-pretraining-sample",
       "why_selected": null,
       "score": 0.47,
@@ -184,7 +184,7 @@
       "teaser": [
         "Releasing sample weights brought more job applicants than customers."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/review-digest/open-weights-sample",
       "why_selected": null,
       "score": 0.52,

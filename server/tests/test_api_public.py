@@ -26,7 +26,7 @@ def _ago(**kw) -> str:
 
 def _doc(article_id: str, source: dict, *, title_en: str = "A synthetic story",
          section="models_research", forms=("news",), topics=("open_weights",),
-         mode="summary_only", teaser=("Sample teaser bullet.",), published_at=None,
+         mode="full", teaser=("Sample teaser bullet.",), published_at=None,
          score=0.5, extra: dict | None = None) -> dict:
     published_at = published_at if published_at is not None else _ago(hours=2)
     doc = {
@@ -65,7 +65,7 @@ def _doc(article_id: str, source: dict, *, title_en: str = "A synthetic story",
 def add_source(sid="src-exlab", name="Example Lab", *, enabled=True, **kw) -> str:
     cols = {"id": sid, "name": name, "homepage": "https://example.org",
             "source_type": "independent_blog", "adapter": "rss", "enabled": enabled,
-            "rights_mode": kw.get("rights_mode", "summary_only")}
+            "rights_mode": kw.get("rights_mode", "full")}
     cols["last_success_at"] = kw.get("last_success_at", datetime.now(UTC) - timedelta(minutes=10))
     cols["consecutive_errors"] = kw.get("consecutive_errors", 0)
     keys = ", ".join(cols)
@@ -99,7 +99,7 @@ def add_article(source: str, *, doc: dict | None = None, status="published",
             """
             INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title,
                                            extraction_scope, parser_version, rights_mode)
-            VALUES (%s, %s, 1, %s, %s, 'full_text', 'test', 'summary_only')
+            VALUES (%s, %s, 1, %s, %s, 'full_text', 'test', 'full')
             """,
             (rev_id, art_id, new_id("h"), doc.get("title_en", "t")),
         )
@@ -171,7 +171,7 @@ def client(clean_db) -> TestClient:
 def test_home_shape_and_sections(client):
     add_source()
     add_article("src-exlab", title_en="Top pick story", score=0.9,
-                section="models_research", mode="summary_only")
+                section="models_research", mode="full")
     add_article("src-exlab", title_en="Second story", score=0.3,
                 section="models_research")
     r = client.get("/api/home")

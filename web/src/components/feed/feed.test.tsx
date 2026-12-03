@@ -123,8 +123,8 @@ describe('/sources', () => {
     expect(methods.textContent).toContain('What we monitor')
     expect(methods.textContent).toContain('not a representative sample')
     expect(screen.queryByTestId('sources-note')).toBeNull()
-    // rights_mode → the D-033 chip label
-    expect(within(table).getByTestId('source-row-example-lab-blog').textContent).toContain('Summary')
+    // rights_mode → the chip label (D-038: a source is either published in full or not at all)
+    expect(within(table).getByTestId('source-row-example-lab-blog').textContent).toContain('Full translation')
     expect(within(table).getByTestId('source-row-demo-community').textContent).toContain('Not published')
     expect(within(table).getByTestId('source-row-prototype-weekly').textContent).toContain('Full translation')
     expect(within(table).getByTestId('source-status-demo-community').textContent).toContain('Having trouble')

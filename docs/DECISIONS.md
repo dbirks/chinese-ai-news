@@ -368,3 +368,28 @@ questions (stripe style, the Mandarin highlights switch) stay as they are.
   `CAIN_SESSION_SECRET` has no default; CI permissions are per job and every action is pinned by commit; the image
   carries only the docs it reads. Licence: Apache-2.0.
 
+
+## D-038: Full translations only — summary_only and excerpt modes removed (owner, 2026-12-02)
+
+- Owner decision (verbatim): "I want full translations. I don't want to even support summary only."
+- The only rights modes are now `full` (publish a complete, reviewed translation of the whole article) and
+  `link_only` (the source is off or taken down: nothing of its articles is published). `summary_only` and `excerpt`
+  are gone from `admin.service.RIGHTS_MODES`, from the publication gate, from the projection, from the translation
+  scope choice and from the admin API; `sources.rights_mode` defaults to `link_only`, so a newly registered source
+  publishes nothing until an editor has checked its terms and raised it to `full`.
+- The gate's publishable decisions always have `mode = 'full'`; what used to be
+  `[publication].require_full_translation` is now the rule rather than a switch (`gate._incomplete_cause` behaves as
+  if it were always on). `require_summary` stays a config switch — a full article still carries a reviewed TL;DR —
+  and so does the `max_chars` throughput guard. `sources.max_excerpt_chars` keeps existing as an unused column: no
+  schema churn for a field nothing reads.
+- A takedown is `rights_mode = link_only` **plus** disabling the source through the audited rights path
+  (`POST /api/admin/sources/<id>/rights` → `publish.withdraw.revoke_source_rights`), which withdraws every published
+  article under it. Rollback refuses a snapshot whose mode is not a current one, so a card published before this
+  decision cannot be brought back.
+- Migration `0007_full_only.sql` maps every `summary_only`/`excerpt` row in `sources` and `article_revisions` to
+  `link_only`, replaces the `sources` CHECK constraint and sets the new column default. Published
+  `publication_snapshots` rows and their `public_doc` are left as they are: the daily `reconcile` sweep revalidates
+  every live snapshot under a `link_only` source, and the gate takes those stories down quietly.
+- Consequence for the pipeline: only `full` sources are fetched, translated and annotated. The `extract` stage never
+  reads a `link_only` source's page, so its text is not even stored; `screen`/`review_summary` route nothing below
+  `full`; retention prunes the stored text of `link_only` revisions after `[retention].raw_text_days`.

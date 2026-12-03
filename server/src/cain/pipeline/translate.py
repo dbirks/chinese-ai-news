@@ -1,12 +1,12 @@
 """``translate``: rights-gated, chunked, segment-aligned translation (TRN-01..07, AC-06/07).
 
 Only content the source rights actually permit may be machine-translated, and that is enforced
-*here*, server-side, before any model call: a ``summary_only``/``link_only`` revision or a source
-with ``allow_model_processing = false`` raises :class:`~cain.jobs.runner.RightsDenied` (error class
-``rights`` — the job dies, never retried) and stores nothing (RIGHTS-02, AC-20). With ``excerpt``
-rights we translate exactly the segments the reading mode would display — the leading segments
-whose combined Chinese length fits ``sources.max_excerpt_chars`` — and record ``scope = 'excerpt'``
-so the gate can never mistake an excerpt for a full translation (VER-05).
+*here*, server-side, before any model call: a ``link_only`` revision or a source with
+``allow_model_processing = false`` raises :class:`~cain.jobs.runner.RightsDenied` (error class
+``rights`` — the job dies, never retried) and stores nothing (RIGHTS-02, AC-20). Since D-038 the
+site ships complete translations only, so the only translation scope is ``full``: every stored
+segment is translated and recorded with ``scope = 'full'``, so the gate can never mistake a partial
+run for the whole article (VER-05).
 
 Long articles are translated in bounded chunks of *consecutive* segments (TRN-07) that share
 context: every chunk after the first sees the previous chunk's last translated segments under
@@ -64,7 +64,7 @@ DEFAULT_MODEL_INPUT_CHARS = 24000
 MAX_STORED_WARNINGS = 60
 MAX_FEEDBACK = 5
 
-_EXCERPT_MODES = ("excerpt", "full")
+_TRANSLATABLE_MODES = ("full",)
 _NUMBER_RE = re.compile(r"\d[\d.,%]*")
 
 
@@ -111,32 +111,21 @@ def plan_chunks(segments: list[dict[str, Any]], *, chunk_chars: int = DEFAULT_CH
 
 
 def _rights_gate(source: dict[str, Any], revision: dict[str, Any]) -> str:
-    """Rights are checked before a single token is spent; ``rights`` errors are never retried (§2, AC-20)."""
+    """Rights are checked before a single token is spent; ``rights`` errors are never retried (§2, AC-20).
+
+    D-038: only ``full`` rights translate anything at all — there is no excerpt-scoped run any more.
+    """
     mode = revision["rights_mode"]
-    if mode not in _EXCERPT_MODES:
+    if mode not in _TRANSLATABLE_MODES:
         raise RightsDenied(f"translate refused: rights_mode {mode!r} permits no translated text")
     if not source["allow_model_processing"]:
         raise RightsDenied("translate refused: source does not allow model processing")
-    return "excerpt" if mode == "excerpt" else "full"
+    return "full"
 
 
-def _scope_segments(ctx: dict[str, Any], scope: str) -> list[dict[str, Any]]:
-    """Segments the reading mode would display (mirrors publish.projection._reading_segments)."""
-    segments = ctx["segments"]
-    if scope != "excerpt":
-        return list(segments)
-    limit = int(ctx["source"].get("max_excerpt_chars") or 0)
-    if limit <= 0:
-        return []
-    picked: list[dict[str, Any]] = []
-    used = 0
-    for seg in segments:
-        text = seg.get("text") or ""
-        if used + len(text) > limit:
-            break
-        used += len(text)
-        picked.append(seg)
-    return picked
+def _scope_segments(ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every stored segment: a complete translation covers the whole article (D-038)."""
+    return list(ctx["segments"])
 
 
 def _glossary_hints(texts: list[str]) -> str:
@@ -319,12 +308,9 @@ def handle(job: queue.Job) -> dict:
         return {"skipped": "stage_disabled"}
 
     scope = _rights_gate(source, revision)
-    in_scope = _scope_segments(ctx, scope)
+    in_scope = _scope_segments(ctx)
     if not in_scope:
-        raise RightsDenied(
-            "translate refused: no segment fits the source excerpt budget "
-            f"(max_excerpt_chars={source.get('max_excerpt_chars')})"
-        )
+        raise RightsDenied("translate refused: no stored segment text to translate")
 
     translatable = [seg for seg in in_scope if not is_code(seg)]
     if not translatable:

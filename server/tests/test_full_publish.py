@@ -1,11 +1,13 @@
-"""ADR 0005: publish only complete articles, and find the published date instead of missing it.
+"""ADR 0005 + D-038: publish only complete articles, and find the published date instead of missing it.
 
-Four behaviours, all owner decisions from ``docs/adr/0005-full-translation-publishing.md``:
+Four behaviours, all owner decisions (``docs/adr/0005-full-translation-publishing.md``, D-038 in
+``docs/DECISIONS.md``):
 
-* the gate refuses a half-processed article (``code='incomplete'``) instead of publishing a summary
-  or link card, and the publisher takes a live snapshot down quietly when it notices one;
+* the gate refuses a half-processed article (``code='incomplete'``) — there is no summary, excerpt
+  or link card to fall back to — and the publisher takes a live snapshot down quietly when it
+  notices one;
 * routing no longer offers link cards for screened-out/over-long items, and an article whose rights
-  sit below ``full`` is not annotated for a reader it will never reach;
+  are not ``full`` is not enriched for a reader it will never reach;
 * ``[publication].max_chars`` stops a huge post from eating the shared translation queue;
 * ``extract`` digs out the page's own publication date (meta → ``<time>`` → JSON-LD → trafilatura)
   and records which rule worked; unknown stays NULL (ING-05).
@@ -19,8 +21,9 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+import psycopg
 import pytest
-from publication_policy import LEGACY, set_publication
+from publication_policy import LOOSE, set_publication
 from test_enrich_summary import (  # shared stage harness (fake provider, seeds, fixtures)
     full_pipeline,
     load_fixture,
@@ -80,14 +83,13 @@ def _clean(_fake_models, clean_db):
 
 @pytest.fixture
 def full_only(monkeypatch):
-    """The shipped ADR 0005 policy."""
-    return set_publication(monkeypatch, require_full_translation=True, require_summary=True,
-                           max_chars=20000)
+    """The shipped policy: an approved summary is required, and the queue keeps its length guard."""
+    return set_publication(monkeypatch, require_summary=True, max_chars=20000)
 
 
 @pytest.fixture
 def legacy(monkeypatch):
-    return set_publication(monkeypatch, **LEGACY)
+    return set_publication(monkeypatch, **LOOSE)
 
 
 def _job(kind: str, payload: dict[str, Any]) -> Job:
@@ -126,9 +128,10 @@ def ready_article(rights: str = "full", *, status: str = "eligible") -> tuple[st
 
 
 # ─────────────────────────── the shipped configuration ───────────────────────────
-def test_shipped_config_requires_complete_articles():
+def test_shipped_config_requires_an_approved_summary_and_a_length_guard():
     publication = pipeline_config()["publication"]
-    assert publication["require_full_translation"] is True, "ADR 0005 is the released default"
+    assert "require_full_translation" not in publication, \
+        "D-038: publishing a complete translation is the rule, not a switch"
     assert publication["require_summary"] is True
     assert int(publication["max_chars"]) > 0, "the queue needs a length guard to stay moving"
 
@@ -179,16 +182,20 @@ def test_one_failed_translation_review_is_still_work_in_progress(full_only):
     assert gate.evaluate(None, art).review_exhausted is False
 
 
-def test_used_up_review_attempts_are_stated_and_the_story_is_skipped(monkeypatch, full_only):
+def test_used_up_review_attempts_are_stated_and_the_story_is_skipped(full_only):
     """D-036: two failed translation reviews end the route; the reason must say so, not "still being
     translated", and a story the pipeline had published leaves `enriching` for `skipped`."""
     art, rev = ready_article()
     add_summary(rev)
-    set_publication(monkeypatch, **LEGACY)
-    assert snapshot.publish(art)["published"] is True  # live before the policy, as in production
-    set_publication(monkeypatch, require_full_translation=True, require_summary=True, max_chars=20000)
-    add_translation(rev, version=1, status="issues")
-    add_translation(rev, version=2, status="issues")
+    add_translation(rev, version=1)
+    assert snapshot.publish(art)["published"] is True  # live first, as in production
+    with db.conn() as c:  # a later reviewer flagged it, and the retry failed too
+        c.execute("UPDATE translation_versions SET status = 'issues' WHERE revision_id = %s", (rev,))
+        c.execute("INSERT INTO translation_versions (id, revision_id, run_id, version, scope, "
+                  "source_lang, segments, complete, status) "
+                  "SELECT %s, revision_id, run_id, 2, scope, source_lang, segments, complete, "
+                  "'issues' FROM translation_versions WHERE revision_id = %s AND version = 1",
+                  (new_id("trn"), rev))
 
     result = snapshot.publish(art)
     assert result["published"] is False and result["code"] == gate.INCOMPLETE
@@ -260,7 +267,7 @@ def test_link_only_source_can_never_publish_under_the_policy(full_only):
 
 
 def test_rights_below_full_logs_once_per_article(full_only, caplog):
-    art, rev = ready_article("summary_only")
+    art, rev = ready_article("link_only")
     add_summary(rev)
     add_translation(rev)  # a complete reviewed translation exists; rights still say no
 
@@ -271,7 +278,7 @@ def test_rights_below_full_logs_once_per_article(full_only, caplog):
 
     held = [r for r in caplog.records if "publication held" in r.getMessage()]
     assert len(held) == 1, "one article must not fill the log on every re-run"
-    assert held[0].cause == gate.CAUSE_RIGHTS and held[0].rights_mode == "summary_only"
+    assert held[0].cause == gate.CAUSE_RIGHTS and held[0].rights_mode == "link_only"
 
 
 def test_screened_out_still_reports_its_own_reason(full_only):
@@ -283,23 +290,42 @@ def test_screened_out_still_reports_its_own_reason(full_only):
     assert decision.code == gate.REASON_SPAM and decision.hold is True
 
 
-def test_policy_off_keeps_the_previous_behaviour(legacy):
+def test_no_flag_brings_the_summary_card_back(legacy):
+    """D-038: with every switch off, a story without a translation is still not publishable."""
     art, rev = ready_article()
     add_summary(rev)
     result = snapshot.publish(art)
-    assert result["published"] is True and result["mode"] == "summary_only"
+    assert result["published"] is False and result["code"] == gate.INCOMPLETE
+    assert gate.evaluate(None, art).incomplete_cause == gate.CAUSE_TRANSLATION
+    assert snapshot_count(art) == 0
+
+
+def test_a_complete_translation_may_publish_without_a_summary(legacy):
+    """What ``require_summary = false`` still means: the TL;DR is optional, the translation is not."""
+    art, rev = ready_article()
+    add_translation(rev)
+    result = snapshot.publish(art)
+    assert result["published"] is True and result["mode"] == "full"
+    doc = current_doc(art)["doc"]
+    assert doc["tldr"] is None and doc["teaser"] == []
+    assert len(doc["reading"]["segments"]) == 3
 
 
 # ─────────────────────────── quiet withdrawal ───────────────────────────
-def test_live_card_is_withdrawn_quietly_when_the_policy_turns_on(monkeypatch):
-    """The owner's site lists complete articles only — an old summary card has to come down."""
-    art, rev = ready_article("summary_only")
+def test_live_story_is_withdrawn_quietly_when_its_summary_is_rebutted():
+    """The owner's site lists complete articles with an approved summary — a story that loses one
+    of those comes down by itself, with no editorial hold."""
+    art, rev = ready_article()
     add_summary(rev)
-    set_publication(monkeypatch, **LEGACY)
-    assert snapshot.publish(art)["mode"] == "summary_only"
+    add_translation(rev)
+    assert snapshot.publish(art)["mode"] == "full"
     live = current_doc(art)
 
-    set_publication(monkeypatch, require_full_translation=True, require_summary=True)
+    with db.conn() as c:  # a later review rebuts the displayed summary (VER-06)
+        c.execute("INSERT INTO review_versions (id, target_type, target_id, reviewer_kind, reviewer, "
+                  "independent, scope, covered_segment_ids, result, findings) "
+                  "VALUES (%s, 'summary', %s, 'model', 'collective/model-b-review', true, 'full', "
+                  "'{s1}', 'issues', '[]'::jsonb)", (new_id("rvw"), live["summary_id"]))
     result = snapshot.publish(art)
     assert result["published"] is False and result["withdrawn"] is True
     assert result["quietly"] is True and result["code"] == gate.INCOMPLETE
@@ -330,16 +356,10 @@ def test_republish_after_the_translation_lands(full_only):
 
 
 # ─────────────────────────── routing (screen / review_summary) ───────────────────────────
-def test_summary_only_item_is_not_annotated_for_nobody(full_only):
-    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="summary_only")
+def test_link_only_item_is_not_enriched_for_nobody(full_only):
+    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="link_only")
     full_pipeline(art, rev)
     assert _jobs("translate") == [] and _jobs("annotate") == [] and _jobs("publish") == []
-
-
-def test_summary_only_item_still_routes_the_old_way_when_policy_is_off(legacy):
-    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="summary_only")
-    full_pipeline(art, rev)
-    assert len(_jobs("annotate")) == 1
 
 
 def test_full_rights_item_routes_through_translation(full_only):
@@ -348,11 +368,11 @@ def test_full_rights_item_routes_through_translation(full_only):
     assert len(_jobs("translate")) == 1 and _jobs("annotate") == []
 
 
-def test_excerpt_rights_item_is_not_translated_under_the_policy(full_only):
-    """Excerpt rights can never satisfy ADR 0005, so translating one is a wasted GPU hour."""
-    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="excerpt")
+def test_link_only_item_is_never_translated(full_only):
+    """D-038: only `full` rights translate, so anything else is a wasted GPU hour."""
+    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="link_only")
     stage = review_summary._enqueue_next_stage(  # the routing decision is the unit under test
-        art, rev, "excerpt", segments=[{"text": "示例段落"}], source_rights_mode="full")
+        art, rev, "link_only", segments=[{"text": "示例段落"}], source_rights_mode="link_only")
     assert stage == "held" and _row("articles", id=art)["current_snapshot_id"] is None
     assert _jobs("translate") == [] and _jobs("annotate") == [] and _jobs("publish") == []
 
@@ -378,32 +398,27 @@ def test_a_re_summary_after_translation_goes_back_to_the_publisher(full_only):
     assert len(_jobs("publish")) == 1 and len(_jobs("translate")) == 1
 
 
-def test_excerpt_rights_item_is_still_translated_when_the_policy_is_off(legacy):
-    art, rev = seed(load_fixture("benchmark-claim-lab"), rights="excerpt")
-    stage = review_summary._enqueue_next_stage(
-        art, rev, "excerpt", segments=[{"text": "示例段落"}], source_rights_mode="full")
-    assert stage == "translate" and len(_jobs("translate")) == 1
-
-
-def test_a_live_card_is_still_offered_to_the_publisher_when_routing_stops(monkeypatch, full_only):
-    """Rights too narrow to ever publish: the route stops, but a live snapshot must not strand."""
-    art, rev = ready_article("summary_only")
+def test_a_live_story_is_still_offered_to_the_publisher_when_routing_stops(monkeypatch, full_only):
+    """Rights lowered to link_only after publication: the route stops, but the live story must not
+    strand — it is offered to the publisher, which takes it down."""
+    art, rev = ready_article()
     add_summary(rev)
-    set_publication(monkeypatch, **LEGACY)  # the card went out before the owner changed the policy
-    assert snapshot.publish(art)["mode"] == "summary_only"
+    add_translation(rev)
+    assert snapshot.publish(art)["mode"] == "full"
     assert article_row(art)["status"] == "published"
 
-    set_publication(monkeypatch, **full_only)
-    with db.conn() as c:
+    with db.conn() as c:  # the source's terms were revoked since (AC-21)
+        c.execute("UPDATE sources SET rights_mode = 'link_only' "
+                  "WHERE id = (SELECT source_id FROM articles WHERE id = %s)", (art,))
         c.execute("DELETE FROM jobs")
     review_summary._enqueue_next_stage(
-        art, rev, "summary_only", segments=[{"text": "示例段落"}], source_rights_mode="summary_only")
-    assert len(_jobs("publish")) == 1, "so the publisher can withdraw the stale card"
+        art, rev, "link_only", segments=[{"text": "示例段落"}], source_rights_mode="link_only")
+    assert len(_jobs("publish")) == 1, "so the publisher can withdraw the story that may no longer run"
     assert _jobs("annotate") == [] and _jobs("translate") == []
 
 
 def test_screen_skips_an_over_long_article_without_publishing_it(full_only, monkeypatch):
-    set_publication(monkeypatch, require_full_translation=True, require_summary=True,
+    set_publication(monkeypatch, require_summary=True,
                     max_chars=20)
     router.fake_provider().script["ScreenOutput"] = [{
         "title_en": "Sample: long", "forms": ["research"], "section": "models_research",
@@ -420,7 +435,7 @@ def test_screen_skips_an_over_long_article_without_publishing_it(full_only, monk
 
 
 def test_translation_is_skipped_for_an_over_long_article(full_only, monkeypatch):
-    set_publication(monkeypatch, require_full_translation=True, require_summary=True,
+    set_publication(monkeypatch, require_summary=True,
                     max_chars=200)
     art, rev = seed(load_fixture("benchmark-claim-lab"), rights="full")
     stage = review_summary._enqueue_next_stage(
@@ -614,25 +629,57 @@ def test_registry_sync_updates_rights_on_existing_rows(tmp_path):
     """Sync is the operator's lever: rights fields on an existing row must follow the file."""
     first = tmp_path / "sources.yaml"
     first.write_text(
-        "sources:\n  - id: src_tailnet\n    name: Example Tailnet Blog\n"
+        "sources:\n  - id: src_checked_later\n    name: Example Blog Checked Later\n"
         "    homepage: https://example.test/\n    source_type: independent_blog\n"
         "    adapter: rss\n    adapter_config: {feed_url: 'https://example.test/feed'}\n"
-        "    rights_mode: summary_only\n    rights_basis: public_feed_summary\n"
-        "    max_excerpt_chars: 400\n    enabled: true\n", encoding="utf-8")
+        "    rights_mode: link_only\n    rights_basis: unknown\n"
+        "    enabled: true\n", encoding="utf-8")
     assert source_registry.sync_from_yaml(first)["inserted"] == 1
-    before = source_registry.get_source("src_tailnet")
-    assert before["rights_mode"] == "summary_only" and before["max_excerpt_chars"] == 400
+    before = source_registry.get_source("src_checked_later")
+    assert before["rights_mode"] == "link_only"
 
     second = tmp_path / "sources2.yaml"
     second.write_text(first.read_text(encoding="utf-8")
-                      .replace("rights_mode: summary_only", "rights_mode: full")
-                      .replace("rights_basis: public_feed_summary",
-                               "rights_basis: owner_accepted")
-                      .replace("max_excerpt_chars: 400", "max_excerpt_chars: 0"), encoding="utf-8")
+                      .replace("rights_mode: link_only", "rights_mode: full")
+                      .replace("rights_basis: unknown",
+                               "rights_basis: owner_accepted"), encoding="utf-8")
     assert source_registry.sync_from_yaml(second)["updated"] == 1
-    after = source_registry.get_source("src_tailnet")
+    after = source_registry.get_source("src_checked_later")
     assert after["rights_mode"] == "full" and after["rights_basis"] == "owner_accepted"
-    assert after["max_excerpt_chars"] == 0
+
+
+def test_registry_load_rejects_a_removed_rights_mode(tmp_path):
+    """D-038: summary_only/excerpt are gone, and the loader says so instead of the DB."""
+    bad = tmp_path / "sources.yaml"
+    for mode in ("summary_only", "excerpt"):
+        bad.write_text(
+            "sources:\n  - id: src_old\n    name: Example Old Blog\n"
+            "    homepage: https://example.test/\n    source_type: independent_blog\n"
+            "    adapter: rss\n    adapter_config: {feed_url: 'https://example.test/feed'}\n"
+            f"    rights_mode: {mode}\n    rights_basis: unknown\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="no longer exists"):
+            source_registry.sync_from_yaml(bad)
+    assert source_registry.get_source("src_old") is None, "the entry must not reach the database"
+
+
+def test_the_database_rejects_a_removed_rights_mode(clean_db):
+    """Migration 0007 replaced the CHECK: the database says no even if a caller forgets to."""
+    from cain import db
+
+    with pytest.raises(psycopg.errors.CheckViolation), db.conn() as c:
+        c.execute(
+            "INSERT INTO sources (id, name, homepage, source_type, adapter, rights_mode) "
+            "VALUES ('src_rejected', 'Example Rejected', 'https://example.test', 'blog', 'rss', "
+            "'summary_only')")
+    with pytest.raises(psycopg.errors.CheckViolation), db.conn() as c:
+        c.execute("INSERT INTO sources (id, name, homepage, source_type, adapter, rights_mode) "
+                  "VALUES ('src_rejected2', 'Example Rejected', 'https://example.test', 'blog', "
+                  "'rss', 'excerpt')")
+    with db.conn() as c:  # and the new default is link_only: a source starts off, not summarised
+        c.execute("INSERT INTO sources (id, name, homepage, source_type, adapter) "
+                  "VALUES ('src_default', 'Example Default', 'https://example.test', 'blog', 'rss')")
+        mode = c.execute("SELECT rights_mode AS m FROM sources WHERE id = 'src_default'").fetchone()["m"]
+    assert mode == "link_only"
 
 
 def test_the_feed_headline_wins_over_the_page_title():

@@ -43,10 +43,8 @@ describe('source presentational helpers', () => {
     expect(humanizeSourceType('blog')).toBe('Blog')
   })
 
-  it('labels rights modes for the chip', () => {
+  it('labels rights modes for the chip (D-038: two modes)', () => {
     expect(rightsLabel('full')).toBe('Full translation')
-    expect(rightsLabel('excerpt')).toBe('Excerpt')
-    expect(rightsLabel('summary_only')).toBe('Summary')
     expect(rightsLabel('link_only')).toBe('Not published')
   })
 
@@ -79,7 +77,7 @@ describe('SourcesPage', () => {
     expect(screen.getByTestId('source-counts').textContent).toBe('2active1having trouble1paused')
 
     // Rights chips appear once in the desktop table and once in the phone cards.
-    for (const label of ['Full translation', 'Excerpt', 'Summary', 'Not published']) {
+    for (const label of ['Full translation', 'Not published']) {
       expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(2)
     }
 
@@ -172,7 +170,7 @@ describe('SourcesPage', () => {
       source_type: 'blog',
       homepage: 'https://example.org',
       topics: [],
-      rights_mode: 'summary_only',
+      rights_mode: 'link_only',
       region: null,
       affiliation: null,
       last_success_at: null,

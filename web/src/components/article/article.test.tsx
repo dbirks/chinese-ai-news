@@ -276,8 +276,8 @@ describe('in short', () => {
 
   it('drops the meta line entirely when there is no published text to time', async () => {
     const unchecked = clone(fixture)
-    unchecked.reading = { mode: 'summary_only', reason: 'rights', segments: [] }
-    unchecked.mode = 'summary_only'
+    unchecked.reading = { mode: 'link_only', reason: 'rights', segments: [] }
+    unchecked.mode = 'link_only'
     unchecked.provenance.translation = null
     renderArticle(unchecked)
     await screen.findByTestId('article-title')
@@ -362,20 +362,19 @@ describe('reading column', () => {
     expect(screen.queryByTestId(/^permalink-/)).toBeNull()
   })
 
-  it('renders no reading view for a summary-only article (READ-02, VER-05)', async () => {
-    const summaryOnly = clone(fixture)
-    summaryOnly.mode = 'summary_only'
-    summaryOnly.reading = {
-      mode: 'summary_only',
-      reason: 'rights allow summaries and links only for this source',
+  it('renders no reading view for a link-only article (READ-02, VER-05, D-038)', async () => {
+    const linked = clone(fixture)
+    linked.mode = 'link_only'
+    linked.reading = {
+      mode: 'link_only',
+      reason: 'this source is off: we publish nothing from it',
       segments: [],
     }
-    renderArticle(summaryOnly)
+    renderArticle(linked)
     await screen.findByTestId('article-title')
 
     expect(screen.queryByTestId('reading-view')).toBeNull()
-    expect(screen.queryByTestId('mode-badge')).toBeNull()
-    expect(screen.queryByTestId('mode-line')).toBeNull()
+    expect(screen.getByTestId('reading-none').textContent).toContain('does not let us publish the text')
     expect(screen.getByTestId('tldr').textContent).not.toContain('not a translation')
   })
 })

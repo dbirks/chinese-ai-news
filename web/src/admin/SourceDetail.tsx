@@ -15,7 +15,8 @@ interface Source {
 }
 type ListResp = { sources: Source[]; count: number }
 
-const RIGHTS = ['link_only', 'summary_only', 'excerpt', 'full']
+// D-038: a source is either off (`link_only`, nothing published) or on at full translation rights.
+const RIGHTS = ['link_only', 'full']
 // ADR 0005: `owner_accepted` records that the owner reviewed this source's terms and accepted full
 // translation for it, so it is a real basis an editor must be able to record.
 const BASIS = ['unknown', 'public_feed_summary', 'owned_fixture', 'owner_accepted']

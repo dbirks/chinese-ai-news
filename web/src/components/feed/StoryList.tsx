@@ -96,12 +96,9 @@ export function StoryRow({
 }
 
 function modeChip(mode: Mode) {
-  // Every published story is a full translation now (ADR 0005), so that chip would be noise.
+  // D-038: everything we publish is a full translation, so only a link-only row carries a chip.
   if (mode === 'full') return null
-  if (mode === 'link_only') {
-    return <span className={styles.chip} data-testid="mode-chip">link only</span>
-  }
-  return <span className={styles.chip} data-testid="mode-chip">{MODE_LABELS[mode] ?? 'summary'}</span>
+  return <span className={styles.chip} data-testid="mode-chip">{MODE_LABELS[mode]}</span>
 }
 
 /** The list itself: rows separated by 1px rules. */

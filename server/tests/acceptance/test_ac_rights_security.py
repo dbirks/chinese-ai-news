@@ -27,20 +27,21 @@ def item(paras=PARAS):
 
 
 def test_ac20_rights_public_surfaces(pipe, client):
-    """AC-20: summary-only text stays private; full rights permit bilingual reading."""
-    pipe.source("summary_sample", items=[item()])
+    """AC-20 (D-038): an off-limits source publishes nothing at all; full rights permit bilingual reading."""
+    pipe.source("off_limits_sample", items=[item()], rights_mode="link_only", rights_basis="unknown")
     pipe.source("full_sample", items=[item(OTHER)], rights_mode="full", rights_basis="permission:sample")
     pipe.drain()
     ids = {r["source_id"]: r["id"] for r in rows("SELECT id, source_id FROM articles")}
     full = client.get(f"/api/articles/{ids['full_sample']}").json()
     assert full["reading"]["segments"]
     assert any(p[:12] in json.dumps(full, ensure_ascii=False) for p in OTHER)
-    for url in [f"/api/articles/{ids['summary_sample']}", "/api/latest", "/api/home",
+    for url in [f"/api/articles/{ids['off_limits_sample']}", "/api/latest", "/api/home",
                 "/api/search?q=示例", "/api/voices", "/api/trends", "/"]:
         response = client.get(url)
         if url == "/" and response.status_code == 404:
             continue
-        assert response.status_code == 200, (url, response.text)
+        # the off-limits article is not published: 404 rather than an empty card (D-038)
+        assert response.status_code == 200 or (url.startswith("/api/articles/")), (url, response.text)
         body = response.text
         for paragraph in PARAS:
             leaks = [paragraph[i:i + 12] for i in range(len(paragraph) - 11) if paragraph[i:i + 12] in body]

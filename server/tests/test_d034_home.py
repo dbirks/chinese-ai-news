@@ -46,7 +46,7 @@ def add_source(sid: str, *, name: str = "Example Source", source_type: str = "in
 
 def add_doc(source: str, *, doc_id: str, section: str | None = "models_research",
             topics: tuple[str, ...] = (), forms: tuple[str, ...] = ("news",), score: float = 0.5,
-            published: datetime | None = None, mode: str = "summary_only",
+            published: datetime | None = None, mode: str = "full",
             title_en: str = "A synthetic story", lead_appeal: float | None = 0.8,
             body_chars: int | None = 3000) -> str:
     """A current publication snapshot holding just the public_doc fields the feeds read."""
@@ -95,7 +95,7 @@ def add_doc(source: str, *, doc_id: str, section: str | None = "models_research"
             """
             INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title,
                                            extraction_scope, parser_version, rights_mode)
-            VALUES (%s, %s, 1, %s, %s, 'full_text', 'fixture', 'summary_only')
+            VALUES (%s, %s, 1, %s, %s, 'full_text', 'fixture', 'full')
             """,
             (rev_id, doc_id, new_id("h"), title_en),
         )

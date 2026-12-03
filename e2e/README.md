@@ -2,8 +2,9 @@
 
 End-to-end coverage for the acceptance criteria that only show up when the API, the built SPA and a
 browser are in the same room: **AC-13** (annotation cards by keyboard/tap), **AC-17** (vocabulary
-toggle keeps your place), **AC-18** (save/review/unsave + blocked storage), **AC-20** (a source whose
-rights stop below `full` never appears in public at all — ADR 0005), **AC-29** (axe at phone and
+toggle keeps your place), **AC-18** (save/review/unsave + blocked storage), **AC-20** (a source that
+is off — `rights_mode: link_only` — never appears in public at all; D-038 leaves exactly two modes,
+`full` and `link_only`), **AC-29** (axe at phone and
 desktop width), the D-033 masthead / search panel / home-top geometry, plus the screenshot record for
 design review.
 
@@ -46,12 +47,14 @@ Ordering notes worth knowing before you edit this:
   happens inside the server command.
 * Everything runs against the seeded demo corpus. Find your article with `demoLabArticles()` /
   `demoArticles(request, sourceId)` from `global-setup.ts` rather than hard-coding an id.
-* The corpus matches the ADR 0005 policy, so the specs assert the policy rather than fighting it:
-  `demo_lab` (rights_basis `owned_fixture`) and `demo_notes` (rights_basis `owner_accepted`)
-  both have `rights_mode: full`, clear the completeness gate and publish **only** as `mode: full`
-  cards (zh + en segments, glossary annotations). `demo_limited` is `summary_only`, so it can never
-  satisfy the gate: its two articles are extracted, screened and summarised, then held in the
-  pipeline (`status: enriching`, no snapshot). `rights.spec.ts` is what that corpus exists for.
+* The corpus matches the D-038 rights policy — a source is either published in full or not at all —
+  so the specs assert the policy rather than fighting it: `demo_lab` (rights_basis `owned_fixture`)
+  and `demo_notes` (rights_basis `owner_accepted`) both have `rights_mode: full`, clear the
+  completeness gate and publish **only** as `mode: full` cards (zh + en segments, glossary
+  annotations). `demo_limited` is `link_only`: the page is never fetched, its items hold with a
+  title-only revision, no stored body text and no snapshot. `rights.spec.ts` is what that corpus
+  exists for. The off source is looked up by its rights mode (`offSourceId()`), not by a hard-coded
+  id, so the seed may rename it.
 
 ## Files
 
@@ -62,7 +65,7 @@ Ordering notes worth knowing before you edit this:
 | `tests/search.spec.ts` | D-033 search panel and search results on desktop and phone |
 | `tests/article.spec.ts` | AC-13/AC-17: keyboard and touch cards, reading position, original Chinese and highlights switches, In short and provenance |
 | `tests/vocab.spec.ts` | AC-18: save → `/saved` after reload → review reveal → remove; blocked storage says saving isn't available |
-| `tests/rights.spec.ts` | AC-20 (ADR 0005 form): the `demo_limited` articles are missing from `/api/latest`, `/api/ranked`, `/api/voices`, `/api/home` and `/api/search`, `/api/articles/{id}` is a 404, the SPA says "we couldn't find that article", and no body text read from the admin API appears in any page HTML or any `/api` response the browser fetches |
+| `tests/rights.spec.ts` | AC-20 (D-038 form): the off source's articles hold with no stored body text and no snapshot, are missing from `/api/latest`, `/api/ranked`, `/api/voices`, `/api/home` and `/api/search`, `/api/articles/{id}` is a 404, the SPA says "we couldn't find that article", and no held title appears in any page HTML or any `/api` response the browser fetches; plus AC-21 — downgrading a source to `link_only` withdraws the story it had already published |
 | `tests/a11y.spec.ts` | AC-29: axe (zero serious/critical, the rest as annotations) on home, latest, **top**, voices, article, trending, glossary, saved, sources and the **search results** page; the dark masthead on its own (`include('[data-testid=masthead]')`, clean at both widths); five labelled tabs and search; one `h1`; Tab reaches the main nav from the first tab stop — at 1280 and 390 |
 | `tests/screens.spec.ts` | full-page screenshots at 390 / 768 / 1280 → `../screenshots/e2e/<page>-<width>.png` (including `/top`, `/search?q=算力` and `search-open`: the D-033 search panel in its empty-query state) |
 
@@ -73,12 +76,14 @@ Original Chinese switch and highlights to reach those annotations. English remai
 
 ## Known gaps and the open bugs
 
-* The held `demo_limited` summaries are generated and reviewed, then dropped: `translate` never runs
-  for a `summary_only` source, so those articles hold at `enriching` rather than publishing a summary
-  card. That is ADR 0005 working as designed, not a seed failure — `rights.spec.ts` asserts the
-  articles exist with stored text and no snapshot.
-* `rights.spec.ts` takes its probes from **body** text: the extractor keeps the article headline at
-  the head of the first segment, and bylines (`作者：…`) are attribution the API may carry, so both
-  are stripped before the 16-character probes are cut (start / middle / end of each segment). The
-  `/search` page echoes its query back into the DOM, so that check asks with an 8-character fragment
-  — long enough to be a real query, too short to be one of the probes it looks for.
+* Under D-038 an off (`link_only`) source is never fetched at all, so its articles hold with a
+  title-only revision and no body text. `rights.spec.ts` asserts exactly that (stored segments empty,
+  no snapshot, nothing public) rather than the old "summaries generated then dropped" shape, which
+  no longer exists.
+* The probes are the held items' **titles** — under `link_only` the title is the only text ever
+  stored, so there is no body text to probe any more (the old headline/byline stripping is gone).
+  Titles shorter than 8 characters are skipped as too easy to match by accident. `/api/search` is
+  asked for the full title over the API; the `/search` **page** check only looks at the rendered
+  results, since that page echoes its own query back into the DOM.
+* AC-21 (revoking `full` rights withdraws what was published) is covered by the server tests, not
+  here: it is the only corpus change a spec would make and it cannot be undone from a test.

@@ -68,9 +68,9 @@ article, the concurrency protects the shared GPU node. Never switch to an unappr
 
 ## Why isn't my article showing?
 
-Since ADR 0005 an item is publishable only when its **full text is translated, that translation passed review, and its
-summary passed its own review** — plus the source's rights reach `full`. Anything else is *not* on the site; nothing
-half-processed is shown as a card.
+Since ADR 0005 and D-038 an item is publishable only when its **full text is translated, that translation passed
+review, and its summary passed its own review** — plus the source's rights are `full`. Anything else is *not* on the
+site; there is no summary card, excerpt or link card to fall back to.
 
 1. `/admin` → Articles, or `uv run cain articles list --status enriching --json` / `--status skipped`. The status line
    carries the reason: `status_reason = "incomplete: Still being translated and checked."` means the gate is holding it;
@@ -81,8 +81,8 @@ half-processed is shown as a card.
    is null — and `actions` carries the automatic `withdraw` entry whose reason reads "Still being translated and
    checked."
 3. `uv run cain article publish <id> --json` re-runs the gate by hand and answers in words — `{published, mode, reason,
-   held | withdrawn, incomplete_cause}`. `incomplete_cause: rights` means the source's `rights_mode` is below `full`, so
-   no amount of processing will publish it (see the `add-source` skill for the ADR 0005 basis).
+   held | withdrawn, incomplete_cause}`. `incomplete_cause: rights` means the source's `rights_mode` is `link_only`, so
+   no amount of processing will publish it (see the `add-source` skill for the D-038 rule).
 4. `uv run cain article reprocess <id> --stage translate` (or `summarize`) re-queues the missing stage with a manual
    idempotency key.
 
@@ -121,14 +121,17 @@ lower a verification standard to stay inside a budget.
 - **One article:** `cain article withdraw <id> --reason "…"` (or the admin article page → Withdraw). The article is
   removed from the API, search, feeds, trends evidence and related lists immediately. The URL returns 410.
 - **A whole source:** admin → Sources → open a source → *Change rights ceiling* (`POST /api/admin/sources/<id>/rights`,
-  reason required; an upgrade needs a `rights_basis` other than `unknown`). Every article from the source is re-published
-  in the lower mode or withdrawn, and trends recompute. Editing `rights_mode` in `config/sources.yaml` +
+  reason required; an upgrade needs a `rights_basis` other than `unknown`). Since D-038 the only lowering move is
+  `full → link_only`, which withdraws every published article under the source; trends recompute. Editing `rights_mode` in `config/sources.yaml` +
   `cain sources sync` also moves the ceiling (it is not a health column), but that path waits for the daily `reconcile`
   sweep to revalidate the affected snapshots — the admin action does it on the spot. There is no `sources rights` CLI
   command: the CLI reads the registry (`cain sources list/show`) and writes only via `sync/enable/disable/poll/add`.
-- **ADR 0005:** the site publishes full translations only. Every live source runs `rights_mode: full` on the basis
-  `owner_accepted` (the owner reviewed its terms). A source whose terms forbid republication or derivatives is not
-  used: lower it to `link_only` and disable it — its published stories come down (there is no summary fallback).
+- **D-038 (rights modes):** the site publishes full translations only. Every live source runs `rights_mode: full` on
+  the basis `owner_accepted` (the owner reviewed its terms); a newly registered source starts at `link_only` and
+  publishes nothing until then. A source whose terms forbid republication or derivatives is not used: lower it to
+  `link_only` and disable it — its published stories come down, and a `link_only` source's pages are not even fetched
+  (there is no summary or excerpt fallback). Migration `0007_full_only.sql` mapped every existing
+  `summary_only`/`excerpt` row to `link_only`.
 - Every action is audited in `editorial_actions`. Clients that already downloaded content cannot be recalled.
 
 ## Rolling a story back to an earlier version (PROV-04)
@@ -145,7 +148,8 @@ uv run cain article rollback <id> <snapshot_id> --reason "the first summary was 
 or admin → Articles → the article → *Publication snapshots* → Roll back (reason required). The rollback re-runs the
 gate's own rules before it moves the pointer: the snapshot's mode must still fit under the *current* rights ceiling
 (min of its revision's decision and the source's live one), and the summary/translation it displays must still be
-approved — a version that was lawful to publish in October is refused once the source drops to `summary_only`. It refuses
+approved — a version that was lawful to publish in October is refused once the source drops to `link_only`, and so is
+any snapshot published as a `summary_only`/`excerpt` card before D-038. It refuses
 the current snapshot (409), refuses a snapshot that was itself withdrawn, and refuses a **withdrawn article** —
 `state.ALLOWED` allows `withdrawn → eligible`, but no restore action exists in `admin/service.py` yet, so that path is
 still raw-SQL territory. The move is recorded in `editorial_actions` with the actor and the reason.
@@ -158,7 +162,7 @@ still raw-SQL territory. The move is recorded in `editorial_actions` with the ac
    the one on a glossary entry page (`/glossary/:id`), and reports also arrive from readers who found the endpoint. The
    API and the queue are unchanged; a `rights_concern` still deserves the same urgent look as any takedown.
 2. Open the article in admin, compare segments side by side, then **Correct translation** (creates a new human-corrected
-   version and a human review) or **Reprocess → summarize**. Under `[publication].require_full_translation` the corrected
+   version and a human review) or **Reprocess → summarize**. Under the full-translation rule the corrected
    version publishes only once it carries a passing review — `human_corrected` counts.
 3. Resolve the correction with a public note if the change is material. The note shows at the top of the article body
    (`corrections[]` is still projected even though the report form is not).
@@ -198,14 +202,14 @@ uv run cain retention prune --dry-run --json   # what would be cleared, nothing 
 uv run cain retention prune --json
 ```
 
-- `raw_text_days` (90): for revisions whose **own** rights decision was `summary_only`/`link_only` — text we were never
+- `raw_text_days` (90): for revisions whose **own** rights decision was `link_only` (D-038) — text we were never
   allowed to republish — clears `source_segments.text` and sets `article_revisions.stored_text = false`, skipping
   anything in `review_required` (an editor may still need the text to decide). Ids, `text_hash` and `content_hash`
   survive on purpose, so "that summary ran on that text" stays checkable.
 - `failed_artifact_days` (30): nulls `processing_runs.diagnostics` (raw model output and error text) on old failed runs.
   The run row keeps its model, prompt hash, outcome and token counts, so provenance does not change shape.
 
-Revisions decided `excerpt`/`full` are never touched — under ADR 0005 that is the text the site is showing. A window of
+Revisions decided `full` are never touched — that is the text the site is showing. A window of
 `0` disables that part; it is an operator kill-switch, not "delete everything". `POST /api/admin/retention/prune` does
 the same thing from the UI (admin only, because it deletes). Pruning is always an explicit, inspectable step — nothing
 on the write path deletes.

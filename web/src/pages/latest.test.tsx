@@ -200,10 +200,10 @@ describe('/latest list', () => {
     expect(screen.getByTestId('row-src-a').tagName).toBe('P')
   })
 
-  it('marks a story we cannot publish in full (UX-01)', async () => {
-    api.getLatest.mockResolvedValue(page([story('s', { mode: 'summary_only' })]))
+  it('marks a story we cannot publish in full (UX-01, D-038)', async () => {
+    api.getLatest.mockResolvedValue(page([story('s', { mode: 'link_only' })]))
     renderAt()
-    expect((await screen.findByTestId('row-src-s')).textContent).toContain('· summary')
+    expect((await screen.findByTestId('row-src-s')).textContent).toContain('· link only')
   })
 
   it('appends the next cursor page on Load more, then says the feed ended', async () => {

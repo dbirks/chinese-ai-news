@@ -50,8 +50,8 @@ def test_redirect_to_private_address_is_rejected(monkeypatch):
     assert "10.0.0.1" in str(exc.value)
 
 
-def test_related_cards_do_not_expose_summary_only_source_text(pipe, client):
-    """AC-20: related lists contain only allowlisted cards for summary-only stories."""
+def test_related_cards_do_not_expose_body_text(pipe, client):
+    """AC-20: a related list carries allowlisted StoryCard fields only, never the story body."""
     paragraphs = [
         ["示例开源工具使用不同的缓存机制来处理长文本请求。" * 4,
          "示例团队记录了缓存失效时的测量结果和限制条件。" * 4],
@@ -69,7 +69,7 @@ def test_related_cards_do_not_expose_summary_only_source_text(pipe, client):
     assert response.status_code == 200
     related = response.json()["related"]
     card = next(card for card in related if card["id"] == str(ids[0]))
-    assert card["mode"] == "summary_only"
+    assert card["mode"] == "full"
     assert set(card) == set(StoryCard.model_fields)
     StoryCard.model_validate(card)
     encoded = json.dumps(related, ensure_ascii=False)

@@ -276,8 +276,8 @@ export function ArticlePage() {
               />
             ) : (
               <p className={styles.noText} data-testid="reading-none">
-                The source does not let us publish the text of this piece — what is here is the
-                summary and the link.
+                The source does not let us publish the text of this piece — all we can show is the
+                title and the link to the original.
               </p>
             )}
             {/* Mounted once the article is on screen: it looks for a quote the Voices card handed

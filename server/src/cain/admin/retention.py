@@ -4,8 +4,8 @@ Withdrawal is *unpublishing*, not deletion, so the raw text a source never allow
 republish would otherwise sit in ``source_segments`` forever. This module is the deletion half of
 RIGHTS-04:
 
-* ``[retention].raw_text_days`` — for revisions whose own rights decision was
-  ``summary_only``/``link_only`` (the ones whose text we may never show anyway), older than the
+* ``[retention].raw_text_days`` — for revisions whose own rights decision was ``link_only`` (the
+  one whose text we may never show anyway), older than the
   window and whose article is **not** sitting in ``review_required`` (an editor may still need the
   text to decide), clear ``source_segments.text`` and set ``article_revisions.stored_text = false``.
   Ids, ``text_hash`` and ``content_hash`` survive on purpose: provenance stays checkable
@@ -15,7 +15,7 @@ RIGHTS-04:
   hash and token counts, so the provenance record does not change shape.
 
 A window of ``0`` disables that part (an operator kill-switch, not "delete everything").
-Revisions whose rights decision was ``excerpt``/``full`` are never touched here.
+Revisions whose rights decision was ``full`` are never touched here.
 
 Called by the daily ``reconcile`` sweep and by ``cain retention prune``; nothing on the write path
 deletes, so a pruning run is always an explicit, inspectable step.
@@ -34,8 +34,8 @@ __all__ = ["DEFAULTS", "prune", "retention_windows"]
 
 DEFAULTS = {"raw_text_days": 90, "failed_artifact_days": 30}
 
-#: the rights decisions whose stored text may be dropped after the window
-PRUNABLE_RIGHTS = ("summary_only", "link_only")
+#: the rights decisions whose stored text may be dropped after the window (D-038: only ``link_only``)
+PRUNABLE_RIGHTS = ("link_only",)
 
 _TARGET_SELECT = """
     SELECT r.id AS revision_id

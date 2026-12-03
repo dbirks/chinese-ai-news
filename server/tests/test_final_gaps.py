@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from publication_policy import LEGACY, set_publication
+from publication_policy import LOOSE, set_publication
 from test_publish import (  # row builders from the publication test suite
     CLAIM_TEXT,
     SEG_ZH,
@@ -80,9 +80,9 @@ def admin(client: TestClient) -> TestClient:
 
 
 @pytest.fixture
-def legacy(monkeypatch) -> dict[str, Any]:
+def loose(monkeypatch) -> dict[str, Any]:
     """These gaps are about the levers and the reporting, not ADR 0005's completeness policy."""
-    return set_publication(monkeypatch, **LEGACY)
+    return set_publication(monkeypatch, **LOOSE)
 
 
 # ─────────────── helpers ───────────────
@@ -111,15 +111,16 @@ def feed_ids(client: TestClient, path: str) -> list[str]:
     return [item["id"] for item in items]
 
 
-def story(*, rights: str = "summary_only", section: str | None = "models_research",
+def story(*, rights: str = "full", section: str | None = "models_research",
           forms: tuple[str, ...] = ("news",), score: float = 0.7, name: str = "Example Lab",
           source: str | None = None, **art_kw: Any) -> dict[str, Any]:
-    """A published story: revision, approved summary, classification, score, live snapshot."""
+    """A published story: revision, approved summary and translation, classification, score, snapshot."""
     sid = source or add_source(rights, rights_basis="owned_fixture", name=name)
     art, rev = add_article(sid, rights_mode=rights, segments=list(SEG_ZH.values()), **art_kw)
     add_summary(rev)
     add_classification(rev, section=section, forms=forms)
     add_score(rev, score=score)
+    add_translation(rev)  # D-038: nothing publishes without a complete, reviewed translation
     result = snapshot.publish(art)
     assert result["published"], result
     return {"article": art, "revision": rev, "source": sid}
@@ -159,7 +160,7 @@ def anon_client() -> TestClient:
 
 # ─────────────── RNK-03: pin ───────────────
 
-def test_pin_puts_a_story_first_only_until_its_date(admin, legacy):
+def test_pin_puts_a_story_first_only_until_its_date(admin, loose):
     lead = story(name="Example Lab", score=0.9, published_at=datetime.now(UTC) - timedelta(hours=5))
     also = story(name="Sample Weekly", score=0.3,
                  published_at=datetime.now(UTC) - timedelta(hours=4))
@@ -184,7 +185,7 @@ def test_pin_puts_a_story_first_only_until_its_date(admin, legacy):
     assert feed_ids(admin, "/api/ranked")[0] == lead["article"]
 
 
-def test_unpin_and_bad_dates(admin, legacy):
+def test_unpin_and_bad_dates(admin, loose):
     lead = story(name="Example Lab", score=0.9,
                  published_at=datetime.now(UTC) - timedelta(hours=5))
     also = story(name="Sample Weekly", score=0.3,
@@ -208,7 +209,7 @@ def test_unpin_and_bad_dates(admin, legacy):
 
 # ─────────────── RNK-03: suppress ───────────────
 
-def test_suppressed_story_leaves_the_feeds_but_keeps_its_url(admin, legacy):
+def test_suppressed_story_leaves_the_feeds_but_keeps_its_url(admin, loose):
     art = story()["article"]
     assert art in feed_ids(admin, "/api/latest")
     assert art in feed_ids(admin, "/api/ranked")
@@ -244,7 +245,7 @@ def test_suppressed_story_leaves_the_feeds_but_keeps_its_url(admin, legacy):
 
 # ─────────────── RNK-03 / CLS-01: reclassify ───────────────
 
-def test_reclassify_override_wins_in_the_next_snapshot(admin, legacy):
+def test_reclassify_override_wins_in_the_next_snapshot(admin, loose):
     st = story(section="models_research", forms=("news",))
     art, rev = st["article"], st["revision"]
     before = current_doc(art)
@@ -281,7 +282,7 @@ def test_reclassify_override_wins_in_the_next_snapshot(admin, legacy):
     assert current_doc(art)["doc"]["forms"] == ["opinion"]
 
 
-def test_reclassify_refuses_nothing_to_do_and_no_classification(admin, legacy):
+def test_reclassify_refuses_nothing_to_do_and_no_classification(admin, loose):
     st = story()
     art = st["article"]
     assert admin.post(f"/api/admin/articles/{art}/reclassify",
@@ -291,9 +292,10 @@ def test_reclassify_refuses_nothing_to_do_and_no_classification(admin, legacy):
     assert admin.post(f"/api/admin/articles/{art}/reclassify",
                       json={"section": "voices"}).status_code == 422
 
-    sid = add_source("summary_only", rights_basis="owned_fixture")
+    sid = add_source("full", rights_basis="owned_fixture")
     bare, bare_rev = add_article(sid, segments=list(SEG_ZH.values()))
     add_summary(bare_rev)
+    add_translation(bare_rev)  # D-038: it takes a complete translation to be on the site at all
     assert snapshot.publish(bare)["published"] is True
     r = admin.post(f"/api/admin/articles/{bare}/reclassify",
                    json={"reason": "x", "section": "voices"})
@@ -409,8 +411,8 @@ def test_submit_url_requires_a_reason_and_ignores_duplicates(admin, probe_ok):
 
 # ─────────────── PIPE-08: what the reconcile sweep reports ───────────────
 
-def test_reconcile_reports_reviews_stalled_over_a_day(clean_db, legacy):
-    sid = add_source("summary_only", rights_basis="owned_fixture")
+def test_reconcile_reports_reviews_stalled_over_a_day(clean_db, loose):
+    sid = add_source("full", rights_basis="owned_fixture")
     old_art, old_rev = add_article(sid, segments=list(SEG_ZH.values()))
     _fresh_art, fresh_rev = add_article(sid, segments=list(SEG_ZH.values()))
     _done_art, done_rev = add_article(sid, segments=list(SEG_ZH.values()))
@@ -471,13 +473,13 @@ def test_reconcile_writes_both_into_kv_state(clean_db):
     assert kv["stale_reviews"]["window_hours"] == 24
 
 
-def test_overview_shows_pipeline_health(admin, legacy):
+def test_overview_shows_pipeline_health(admin, loose):
     """The sweep's findings reach the admin Overview, and 'never swept' is stated as such."""
     data = admin.get("/api/admin/overview").json()["pipeline_health"]
     assert data["measured"] is False and data["checked_at"] is None
     assert data["stale_reviews"] is None and data["spend"] is None
 
-    sid = add_source("summary_only", rights_basis="owned_fixture")
+    sid = add_source("full", rights_basis="owned_fixture")
     _art, rev = add_article(sid, segments=list(SEG_ZH.values()))
     stalled = add_summary(rev, status="pending_review")
     backdate("summary_versions", stalled, 40)
@@ -495,9 +497,9 @@ def test_overview_shows_pipeline_health(admin, legacy):
 
 # ─────────────── ED-06: the published content mix ───────────────
 
-def test_overview_counts_the_published_mix_without_quotas(admin, legacy):
-    lab = add_source("summary_only", rights_basis="owned_fixture", name="Example Lab")
-    weekly = add_source("summary_only", rights_basis="owned_fixture", name="Sample Weekly")
+def test_overview_counts_the_published_mix_without_quotas(admin, loose):
+    lab = add_source("full", rights_basis="owned_fixture", name="Example Lab")
+    weekly = add_source("full", rights_basis="owned_fixture", name="Sample Weekly")
     a = story(source=lab, section="models_research", forms=("news",), score=0.9)
     story(source=lab, section="models_research", forms=("release",), score=0.8)
     story(source=lab, section="voices", forms=("opinion",), score=0.7)
@@ -524,7 +526,7 @@ def test_overview_counts_the_published_mix_without_quotas(admin, legacy):
     assert mix2["top_source"]["share"] == pytest.approx(0.667)
 
 
-def test_overview_content_mix_is_honest_when_there_is_nothing(admin, legacy):
+def test_overview_content_mix_is_honest_when_there_is_nothing(admin, loose):
     empty = admin.get("/api/admin/overview").json()["content_mix"]
     assert empty == {"total": 0, "sections": [], "forms": [], "sources": [], "top_source": None}
 
@@ -538,7 +540,7 @@ def test_overview_content_mix_is_honest_when_there_is_nothing(admin, legacy):
 
 # ─────────────── ANN-07: annotation review state ───────────────
 
-def test_suppress_annotation_takes_the_note_out_of_the_public_document(admin, legacy):
+def test_suppress_annotation_takes_the_note_out_of_the_public_document(admin, loose):
     st = story()
     art, rev = st["article"], st["revision"]
     sum_id = current_summary_id(rev)
@@ -583,7 +585,7 @@ def test_suppress_annotation_takes_the_note_out_of_the_public_document(admin, le
     assert {item["id"]: item["valid"] for item in listed2["items"]} == {good: True, bad: False}
 
 
-def test_suppress_annotation_is_reason_gated_and_admin_only(admin, legacy):
+def test_suppress_annotation_is_reason_gated_and_admin_only(admin, loose):
     st = story()
     art, rev = st["article"], st["revision"]
     ann = add_annotation(rev, artifact_type="summary", artifact_id=current_summary_id(rev),

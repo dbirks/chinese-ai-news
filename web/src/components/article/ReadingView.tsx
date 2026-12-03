@@ -2,7 +2,7 @@
 // "Original Chinese" switch in the toolbar above the text. With the switch on, each paragraph's own
 // original appears underneath it in a light block — never a per-paragraph control, never a tab set.
 // Mandarin highlights and pinyin apply to the layer the reader is looking at.
-// Only permitted text is rendered here — a summary-only article never gets a simulated body.
+// Only permitted text is rendered here — a source we may not publish from has no reading column at all.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Annotation, ArticleView } from '../../api/types'
@@ -95,8 +95,8 @@ export function ReadingView({ segments, annotations, articleId, controlsTarget }
 
 /**
  * One paragraph of the reading column. `english` says whether English text is available at all —
- * an excerpt whose permitted text is Chinese only shows the Chinese as the article text itself,
- * not as an "original" underneath nothing.
+ * text we may publish in Chinese only shows as the article text itself, not as an "original"
+ * underneath nothing.
  */
 function SegmentView({
   segment,

@@ -3,9 +3,10 @@
 This is the allowlist (API-01). Nothing else may reach a public response, and nothing that the
 rights mode does not permit may enter the document in the first place:
 
-* ``summary_only`` / ``link_only`` never copy a single character of source text or unshipped
-  translation text into the document — not into ``reading``, ``tldr``, ``annotations``, ``related``
-  or ``search_text`` (RIGHTS-02, AC-20). :func:`assert_no_forbidden` is the test-side proof.
+* ``link_only`` never copies a single character of source text or unshipped translation text into
+  the document — not into ``reading``, ``tldr``, ``annotations``, ``related`` or ``search_text``
+  (RIGHTS-02, AC-20). :func:`assert_no_forbidden` is the test-side proof. Since D-038 a publishable
+  decision always has mode ``full``, so this is the internal path of a withdrawn document only.
 * annotations are re-validated against the *exact* text being shipped (ANN-02): code-point offsets
   are checked against the string that will actually appear in ``public_doc``, so a stale annotation
   or one attached to a segment that rights excluded is dropped instead of leaking.
@@ -27,7 +28,7 @@ from cain.extract.boilerplate import trim_published_segments
 from cain.glossary import lookup
 from cain.pipeline.article_text import short_id
 from cain.publish import extras, gate
-from cain.publish.gate import EXCERPT, FULL, LINK_ONLY, SUMMARY_ONLY
+from cain.publish.gate import FULL, LINK_ONLY
 
 __all__ = ["STORY_CARD_KEYS", "assert_no_forbidden", "build_public_doc", "story_card_view"]
 
@@ -50,7 +51,7 @@ _CTX_SQL = """
            a.discovered_at, a.language, a.status, a.is_archival,
            s.id AS source_id_ref, s.name AS source_name, s.name_zh AS source_name_zh,
            s.source_type AS source_type, s.homepage AS source_homepage,
-           s.section_hint AS section_hint, s.max_excerpt_chars AS max_excerpt_chars,
+           s.section_hint AS section_hint,
            r.id AS revision_id, r.ordinal AS revision_ordinal, r.extraction_scope AS extraction_scope
       FROM articles a
       JOIN sources s ON s.id = a.source_id
@@ -233,33 +234,26 @@ def _translation_map(translation: dict[str, Any] | None) -> dict[str, str]:
 
 
 def _reading_segments(
-    c: psycopg.Connection, revision_id: str, mode: str, max_excerpt_chars: int | None,
-    translation: dict[str, Any] | None, title: str | None = None,
+    c: psycopg.Connection, revision_id: str, mode: str, translation: dict[str, Any] | None,
+    title: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
     """(segments to ship, zh text by short id, en text by short id).
 
-    ``summary_only``/``link_only`` return no segments at all — the reader sees the summary, never the
-    source text (RIGHTS-02, AC-20). ``excerpt`` keeps segments, in order, while their combined
-    Chinese length stays within the source's ``max_excerpt_chars``.
+    Only ``full`` ships text at all (D-038): every other decision — including the internal
+    ``link_only`` one — returns no segments, so the reader never sees source text they may not have.
     """
-    if mode not in (EXCERPT, FULL):
+    if mode != FULL:
         return [], {}, {}
     rows = c.execute(
         "SELECT id, kind, text FROM source_segments WHERE revision_id = %s ORDER BY ordinal ASC",
         (revision_id,),
     ).fetchall()
     en_map = _translation_map(translation)
-    limit = int(max_excerpt_chars or 0)
-    used = 0
     shipped: list[dict[str, Any]] = []
     zh_by_id: dict[str, str] = {}
     en_by_id: dict[str, str] = {}
     for row in rows:
         text = row["text"] or ""
-        if mode == EXCERPT:
-            if limit <= 0 or used + len(text) > limit:
-                break
-            used += len(text)
         sid = short_id(row["id"])
         en = en_map.get(sid)
         shipped.append({"id": sid, "kind": row["kind"] or "p", "zh": text, "en": en})
@@ -803,14 +797,8 @@ def build_public_doc(
     mode = decision.mode
     reason = decision.reason
     segments, zh_by_id, en_by_id = _reading_segments(
-        c, ctx["revision_id"], mode, ctx["max_excerpt_chars"], translation,
-        title=ctx["original_title"],
+        c, ctx["revision_id"], mode, translation, title=ctx["original_title"],
     )
-    if mode == EXCERPT and not segments:
-        # The source's excerpt budget did not fit any segment: fall back, don't ship an empty "excerpt".
-        mode = SUMMARY_ONLY if summary is not None else LINK_ONLY
-        reason = ("Summary only: the source's terms don't allow republishing the full text."
-                  if mode == SUMMARY_ONLY else "No text was available to display.")
 
     shows_summary = summary is not None and mode != LINK_ONLY
     claims = _claims(summary) if shows_summary else []
@@ -899,7 +887,7 @@ def _provenance(
             "review": _review_info(c, "summary", summary["id"], models),
         }
     translation_prov = None
-    if translation is not None and mode in (EXCERPT, FULL):
+    if translation is not None and mode == FULL:
         models = _run_models(c, translation["run_id"])
         translation_prov = {
             "version": translation["version"],
@@ -930,7 +918,7 @@ def _search_text(doc: dict[str, Any], segments: list[dict[str, Any]]) -> str:
         parts.append(doc["author"])
     if doc["source"]["name"]:
         parts.append(doc["source"]["name"])
-    if doc["mode"] in (EXCERPT, FULL):
+    if doc["mode"] == FULL:
         for seg in segments:
             if seg.get("zh"):
                 parts.append(seg["zh"])
@@ -947,9 +935,9 @@ def assert_no_forbidden(doc: dict[str, Any], revision: dict[str, Any]) -> None:
     ``doc`` is a public_doc (or the wrapped ``{"doc": …}`` result). ``revision`` describes what was
     withheld: ``{"mode": <displayed mode>, "segments": [{"text": …}], "revision_id": …}`` — the
     segments list may be the raw ``source_segments`` rows. When ``segments`` is absent they are
-    loaded from the database by ``revision_id``. Used with modes ``summary_only``/``link_only``
-    (AC-20); with ``full``/``excerpt`` the text is *supposed* to be there, so it only checks the
-    segments that rights excluded (those not listed under ``displayed_ids``).
+    loaded from the database by ``revision_id``. Used with mode ``link_only`` (AC-20); with ``full``
+    the text is *supposed* to be there, so it only checks the segments that rights excluded (those
+    not listed under ``displayed_ids``).
     """
     payload = doc["doc"] if isinstance(doc, dict) and isinstance(doc.get("doc"), dict) else doc
     mode = payload.get("mode") if isinstance(payload, dict) else None
@@ -968,7 +956,7 @@ def assert_no_forbidden(doc: dict[str, Any], revision: dict[str, Any]) -> None:
     else:  # bare mode string
         mode, segments, displayed = str(revision), None, None
 
-    if mode in (FULL, EXCERPT) and displayed is None:
+    if mode == FULL and displayed is None:
         return
 
     blob = json.dumps(payload, ensure_ascii=False)
@@ -984,10 +972,5 @@ def assert_no_forbidden(doc: dict[str, Any], revision: dict[str, Any]) -> None:
 
     reading = (payload.get("reading") or {}) if isinstance(payload, dict) else {}
     shipped = reading.get("segments") or []
-    if mode in (LINK_ONLY, SUMMARY_ONLY) and shipped:
+    if mode == LINK_ONLY and shipped:
         raise AssertionError(f"rights leak: {mode} document carries {len(shipped)} reading segments")
-    if mode == EXCERPT:
-        limit = revision.get("max_excerpt_chars") if isinstance(revision, dict) else None
-        if limit is not None:
-            used = sum(len(seg.get("zh") or "") for seg in shipped if isinstance(seg, dict))
-            assert used <= int(limit), f"excerpt of {used} chars exceeds the source budget {limit}"

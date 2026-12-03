@@ -99,7 +99,7 @@ finished and published before a new one begins.
 | `extract` | {article_id} | fetch page (if rights allow storage), trafilatura → segments, revision (content_hash dedupe), near-dup simhash | `screen` |
 | `screen` | {article_id, revision_id} | cheap model classify + score (forms, section, topics, relevance, spam, dimensions) | `summarize` if score ≥ `[stages].enrich_min_screen` and under `enrich_per_source_daily`; `skipped` for spam/irrelevant/`below_threshold`/`daily_cap`/`too_long` (over `[publication].max_chars`). A skipped item only reaches `publish` when it has a live snapshot to take down (ADR 0005) |
 | `summarize` | {revision_id} | StructuredSummary (§5) with segment evidence | `review_summary` (`publish` for title-only input) |
-| `review_summary` | {summary_id} | independent review → review_versions | `translate` where the effective rights reach `full`; otherwise the item is **not** enriched further (§4 routing note; legacy config: `translate` on excerpt/full, else `annotate`) |
+| `review_summary` | {summary_id} | independent review → review_versions | `translate` where the effective rights are `full`; otherwise the item is **not** enriched further (§4 routing note) |
 | `translate` | {revision_id} | segment-aligned translation in bounded chunks | `review_translation` |
 | `review_translation` | {translation_id} | fidelity review, findings; bounded revision loop (re-`translate` up to `[review].max_revision_attempts`) | `annotate` |
 | `annotate` | {revision_id} | entity mentions + glossary candidates → validated annotation_occurrences | `publish` |
@@ -110,23 +110,22 @@ finished and published before a new one begins.
 
 The dispatcher (`cain.jobs.scheduler.tick()`, every `dispatch_interval_s`) enqueues `poll_source` for due sources (`next_due_at <= now`, enabled, not in backoff) with key `poll_source:<id>:<due slot>`, plus `trends`/`featured_word`/`reconcile` on their cadences, and calls `reap_expired()`.
 
-### Routing under the completeness policy (ADR 0005)
+### Routing under the completeness policy (ADR 0005, D-038)
 
-With `[publication].require_full_translation` on (what ships), the only route that can produce a page is
+Publishing a complete translation is the rule, not a flag: the only route that can produce a page is
 `screen → summarize → review_summary → translate → review_translation → annotate → publish`. Two branches are
 dropped because they would spend model time on a story the gate cannot publish (`pipeline/screen.py:offer_publish_or_withdraw`,
 `pipeline/review_summary.py:_enqueue_next_stage`):
 
 * an article longer than `[publication].max_chars` is marked `skipped` / reason `too_long` before the first
   translation chunk, so one huge post cannot hold a shared model slot for hundreds of chunks;
-* an article whose **effective** rights (revision `rights_mode` ∧ source `rights_mode`) are below `full` is never
-  translated and never annotated — there will be no reader-facing text of ours. It reaches the publisher only when a
+* an article whose **effective** rights (revision `rights_mode` ∧ source `rights_mode`) are not `full` is never
+  translated and never annotated — `link_only` publishes nothing. It reaches the publisher only when a
   live snapshot has to come down.
 
-Setting `require_full_translation = false` and `require_summary = false` restores the ADR 0004 routing (excerpt rights
-translated, un-enriched items published as summary/link cards); set `max_chars = 0` with them for the pre-guard behaviour,
-since the length guard applies whenever it is above zero whatever the flags say. Tests pin both behaviours through
-`server/tests/publication_policy.py`, which monkeypatches `gate.publication_config` (`LEGACY` = all three off,
+`[publication].require_summary` is still a switch (off = a complete translation may ship without a TL;DR; it never
+brings back a summary or link card), and `max_chars = 0` disables the length guard. Tests pin the policy through
+`server/tests/publication_policy.py`, which monkeypatches `gate.publication_config` (`LOOSE` = both switches off,
 `FULL_ONLY` = what ships).
 
 ## 5. Model provider layer (`cain.providers`)
@@ -168,16 +167,20 @@ Offsets are **Unicode code points** (Python `str` indices; JS must use `Array.fr
 
 ## 7. Publication gate and public document
 `publish.gate.evaluate(conn, article_id) -> GateDecision{publishable, mode, reason, summary_id, translation_id, hold, hold_reason, code, rights_mode, title_only, incomplete_cause}`:
-1. Rights: mode ≤ min(`article_revisions.rights_mode`, `sources.rights_mode`); `link_only` if no passing summary; `blocked/withdrawn` → no publish. A model output can never raise the ceiling (RIGHTS-02/03).
-2. Summary shown only if its latest review `result in (passed, passed_minor)` (and `passed_minor` only with `[review].allow_minor`), independent or disclosed. On a `summary_only` source, a summary that reproduces ≥ 16 consecutive characters of the original is withheld and the item drops to a link card (`_summary_copies_source`, RIGHTS-02).
-3. Translation shown only if mode ∈ {excerpt, full}, translation `complete` (or scope=excerpt), review passed (minor allowed per config) and reviewed version == displayed version (VER-06).
+1. Rights: the ceiling is min(`article_revisions.rights_mode`, `sources.rights_mode`), and since D-038 those columns
+   only ever hold `full` or `link_only`. `blocked/withdrawn` → no publish. A model output can never raise the ceiling
+   (RIGHTS-02/03).
+2. Summary shown only if its latest review `result in (passed, passed_minor)` (and `passed_minor` only with `[review].allow_minor`), independent or disclosed.
+3. Text shown only in mode `full`: a translation whose **own** review passed, on the displayed version (VER-06), and
+   `complete` — there is no excerpt mode, so a partial translation never shows.
 4. Annotations only those valid for the exact displayed text.
-5. **Completeness (ADR 0005).** With `[publication].require_full_translation` / `require_summary` on, an article is not
-   publishable at all until its full text is translated **and** that translation passed review, and its summary passed
-   its own review. The decision comes back `publishable = false`, `code = gate.INCOMPLETE`,
-   `incomplete_cause ∈ {rights, summary, translation}` (rights reported first — below `full` the policy can never be
+5. **Completeness (ADR 0005, D-038).** A publishable decision always has `mode = full`: an article is not
+   publishable at all until its full text is translated **and** that translation passed review. With
+   `[publication].require_summary` on (what ships) its summary must have passed its own review too. Otherwise the
+   decision comes back `publishable = false`, `code = gate.INCOMPLETE`,
+   `incomplete_cause ∈ {rights, summary, translation}` (rights reported first — below `full` the rule can never be
    satisfied). A same-model review counts: VER-03 requires disclosing the missing independence, not withholding the story.
-   Both flags are read through `gate.publication_config()`, the one place the policy is consulted.
+   The remaining switch is read through `gate.publication_config()`, the one place the policy is consulted.
 
 `publish.snapshot.publish(article_id)` builds `public_doc` (shape = `ArticleView` below) inside one transaction, inserts a snapshot, flips `articles.current_snapshot_id`, marks the previous snapshot superseded. Withdrawal sets `withdrawn_at` and nulls `current_snapshot_id` (AC-21). A `code = INCOMPLETE` decision is handled by `_hold_incomplete`, not by the editorial withdrawal path: live snapshots come down with `withdrawn_reason = 'incomplete'`, the article returns to `enriching` (§3), `status_reason` records the reason, and the first notice per article is one log line (`_note_once_per_article`) so a busy source cannot fill the log. `max_publication_chars()` is the length guard used by routing (§4), not by the gate itself. `cain article publish <id>` re-runs the same gate by hand and reports `{published, mode, reason, held…}`.
 
@@ -185,14 +188,14 @@ Offsets are **Unicode code points** (Python `str` indices; JS must use `Array.fr
 Types are pydantic models in `cain/api/schemas.py`; the web mirrors them in `web/src/api/types.ts` (generated: `pnpm gen:api` from `/api/openapi.json`).
 
 ```ts
-type Mode = 'link_only' | 'summary_only' | 'excerpt' | 'full'
+type Mode = 'link_only' | 'full'   // D-038: a publishable snapshot is always 'full'; 'link_only' is the off/takedown mode
 type SectionKey = 'models_research' | 'voices' | 'open_source' | 'industry_society'
 interface SourceRef { id: string; name: string; name_zh: string | null; source_type: string; homepage: string }
 interface StoryCard {
   id: string; title_en: string; title_zh: string | null; source: SourceRef; author: string | null
   forms: string[]; section: SectionKey | null; topics: string[]
   published_at: string | null; discovered_at: string; is_archival: boolean
-  teaser: string[]            // first 1–3 TL;DR bullets (empty for link_only)
+  teaser: string[]            // first 1–3 TL;DR bullets (empty when the story has no approved summary)
   mode: Mode; original_url: string; why_selected: string | null; score: number | null
   /** D-036 front-page lead inputs (screen v3 lead_appeal 0–1; source text length in characters). */
   lead_appeal?: number | null; body_chars?: number | null

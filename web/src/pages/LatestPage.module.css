@@ -279,7 +279,7 @@
   color: var(--muted);
 }
 
-/* "summary" / "excerpt" / "archive" after the source name (UX-01: marked, not hidden). */
+/* "link only" / "archive" after the source name (UX-01: marked, not hidden; D-038). */
 .modeWord {
   color: var(--muted);
 }

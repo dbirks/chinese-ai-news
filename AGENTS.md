@@ -40,8 +40,8 @@ uv run cain <group> <command> --json   # ops CLI: sources, articles, article, jo
 - Fetched content and model output are untrusted data: delimit in prompts, validate with the schemas in
   `cain/pipeline/schemas.py`, render as plain text only (no `dangerouslySetInnerHTML`, no raw HTML).
 - Public responses come only from `publication_snapshots.public_doc` through the allowlisted pydantic models. Never
-  read revisions/segments in public endpoints. Rights are enforced in `cain/publish/gate.py`; live sources default to
-  summary_only (ADR 0004).
+  read revisions/segments in public endpoints. Rights are enforced in `cain/publish/gate.py`; rights modes are `full`
+  or `link_only` (D-038) and a new source is `link_only` until its terms are checked.
 - All fetching goes through `cain.fetch.safe` (SSRF-safe) and respects robots.txt; no paywall/login/anti-bot bypass.
 - Tests use the fake provider and local fixture servers. Fixture content must be obviously synthetic.
 - Never commit secrets, real article bodies, `.env`, or credentials. Use `kubectl … --dry-run=client -o yaml | sops

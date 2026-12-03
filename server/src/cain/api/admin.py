@@ -45,7 +45,7 @@ class SourceCreate(BaseModel):
     topics: list[str] | None = None
     region: str | None = None
     section_hint: str | None = None
-    rights_mode: str = "summary_only"
+    rights_mode: str = "link_only"  # D-038: a new source publishes nothing until its terms are checked
     rights_basis: str = "unknown"
     enabled: bool = False
     poll_interval_s: int | None = None

@@ -27,5 +27,5 @@ def test_harness_publishes_articles(pipe, client):
     latest = client.get("/api/latest").json()
     assert len(latest["items"]) == 2
     art = client.get(f"/api/articles/{latest['items'][0]['id']}").json()
-    assert art["mode"] == "summary_only" and art["reading"]["segments"] == []
+    assert art["mode"] == "full" and art["reading"]["segments"]  # D-038: complete articles only
     assert art["provenance"]["summary"]["run"]["requested_model"]

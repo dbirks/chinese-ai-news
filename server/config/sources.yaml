@@ -301,7 +301,7 @@ sources:
     max_excerpt_chars: 0
     attribution: "© 2026 DIYgod"
     license_url: null
-    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid reprinting. Footer states '© 2026 DIYgod，版权所有，禁止转载，转发需注明出处'. robots.txt has 'User-agent: * Allow: /'. Feed carries full content; strict summary_only."
+    terms_notes: "NOT USED (owner, 2026-12-02): Terms forbid reprinting. Footer states '© 2026 DIYgod，版权所有，禁止转载，转发需注明出处'. robots.txt has 'User-agent: * Allow: /'. Feed carries full content; off limits under D-038 (link_only)."
     enabled: false
     verified_at: "2026-11-28"
     verification: {status: 200, items: 5, newest: "2026-10-20", full_content: true, robots: allowed}
@@ -504,8 +504,8 @@ sources:
       feed_url: https://qwenlm.github.io/blog/index.xml
     poll_interval_s: 14400
     priority: 50
-    rights_mode: summary_only
-    rights_basis: public_feed_summary
+    rights_mode: link_only
+    rights_basis: unknown
     attribution: "© Qwen Team"
     license_url: null
     terms_notes: "Legacy GitHub Pages feed (qwenlm.github.io/blog/index.xml) works (44 items) but stopped updating after 2025-09-23 and is primarily English; current qwen.ai/blog is a JS SPA."

@@ -230,7 +230,7 @@ def insert_source(source_id: str, **overrides) -> dict:
         "enabled": True,
         "poll_interval_s": 3600,
         "priority": 50,
-        "rights_mode": "summary_only",
+        "rights_mode": "full",
         "rights_basis": "owned_fixture",
         "allow_model_processing": True,
         "next_due_at": datetime(2026, 1, 1, tzinfo=UTC),  # due immediately
@@ -373,7 +373,7 @@ def test_registry_syncs_the_shipped_production_config(clean_db):
                                                 "unchanged": first["inserted"]}
     for source in source_registry.list_sources():
         assert source["id"] and source["adapter"] in ("rss", "html_list")
-        assert source["rights_mode"] in ("link_only", "summary_only", "excerpt", "full")
+        assert source["rights_mode"] in ("link_only", "full")
         assert source["poll_interval_s"] >= 300 and 0 <= source["priority"] <= 100
         assert isinstance(source["adapter_config"], dict)
         if source["enabled"]:  # an active source must be pollable as-is
@@ -749,7 +749,7 @@ def test_extract_rights_modes(clean_db, site):
                                        "summary": "合成摘要：页面被 robots 禁止。"}])
     insert_source("src_link", priority=60, rights_mode="link_only",
                   adapter_config={"feed_url": site.url("/link/feed.xml")})
-    insert_source("src_robots", priority=55, rights_mode="excerpt",
+    insert_source("src_robots", priority=55, rights_mode="full",
                   adapter_config={"feed_url": site.url("/robotsfeed.xml")})
     assert tick()["polls_enqueued"] == 2
     run_job("poll_source")
@@ -811,7 +811,7 @@ def test_ac03_content_change_supersedes_derived_artifacts(clean_db, site):
     site.add_feed("/blog/feed.xml", [{"title": "开源模型训练笔记（合成示例）",
                                       "link": site.url("/blog/changed.html"),
                                       "date": BASIC_RFC822}])
-    insert_source("src_change", rights_mode="excerpt",
+    insert_source("src_change", rights_mode="full",
                   adapter_config={"feed_url": site.url("/blog/feed.xml")})
     tick()
     run_job("poll_source")
@@ -913,7 +913,7 @@ def test_re_extract_of_a_screened_article_makes_a_revision_without_crashing(clea
     site.add_feed("/blog/feed.xml", [{"title": "开源模型训练笔记（合成示例）",
                                       "link": site.url("/blog/changed.html"),
                                       "date": BASIC_RFC822}])
-    insert_source("src_screened", rights_mode="excerpt",
+    insert_source("src_screened", rights_mode="full",
                   adapter_config={"feed_url": site.url("/blog/feed.xml")})
     tick()
     run_job("poll_source")
@@ -1067,7 +1067,7 @@ def test_extract_fills_language_and_revision_title(clean_db, site):
     site.add_page("/c/post.html", "article_traditional.html")
     site.add_feed("/c/feed.xml", [{"title": "合成傳統條目", "link": site.url("/c/post.html"),
                                    "date": "Sun, 03 May 2026 14:00:00 +0800"}])
-    insert_source("src_lang", rights_mode="excerpt",
+    insert_source("src_lang", rights_mode="full",
                   adapter_config={"feed_url": site.url("/c/feed.xml")})
     tick()
     run_job("poll_source")
@@ -1081,7 +1081,7 @@ def test_extract_fills_language_and_revision_title(clean_db, site):
     assert rev["simhash"] is not None and -2**63 <= rev["simhash"] < 2**63
     assert rev["raw_meta"]["url"] == site.url("/c/post.html")
     assert rev["raw_meta"]["origin"] == "page" and rev["raw_meta"]["language"] == "zh-Hant"
-    assert rev["rights_decision"]["source_mode"] == "excerpt"
+    assert rev["rights_decision"]["source_mode"] == "full"
     segments = all_rows("SELECT id, ordinal, kind, text, text_hash FROM source_segments"
                         " WHERE revision_id = %s ORDER BY ordinal", rev["id"])
     assert [s["id"] for s in segments] == [f'{rev["id"]}:s{s["ordinal"]}' for s in segments]

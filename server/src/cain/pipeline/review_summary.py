@@ -19,11 +19,11 @@ exist (AC-10), after which the item proceeds with the failing status visible to 
 An invalid review payload is transient for the queue (retried) and stores **nothing** — a pass is
 never recorded for output we could not validate (AC-08).
 
-Routing after the review follows ADR 0005: with ``[publication].require_full_translation`` the item
-goes ``translate → review_translation → annotate → publish``, and an item whose rights sit below
-``full`` (which can therefore never publish) is not sent for annotation at all — it only reaches the
-publisher when a live snapshot has to be withdrawn. An item longer than ``[publication].max_chars``
-is marked ``skipped``/``too_long`` instead of being translated.
+Routing after the review follows ADR 0005 / D-038: the item goes ``translate → review_translation →
+annotate → publish``, and an item whose rights sit below ``full`` (which can therefore never publish)
+is not sent for annotation at all — it only reaches the publisher when a live snapshot has to be
+withdrawn. An item longer than ``[publication].max_chars`` is marked ``skipped``/``too_long`` instead
+of being translated.
 """
 from __future__ import annotations
 
@@ -117,12 +117,12 @@ def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str,
                         summary_id: str | None = None) -> str:
     """Route the article after the summary review.
 
-    ADR 0005: the normal route is ``translate → review_translation → annotate → publish``. Two
-    branches are dropped because they would spend model time on a story the gate cannot publish: an
-    item longer than ``[publication].max_chars`` (marked ``skipped``/``too_long``), and an item whose
-    effective rights are below ``full`` — it is not annotated either, since there will be no
-    reader-facing text of ours. Such an item only reaches the publisher when a live snapshot has to
-    come down.
+    ADR 0005 / D-038: the normal route is ``translate → review_translation → annotate → publish``,
+    and translation only ever runs where the effective rights are ``full``. Two branches are dropped
+    because they would spend model time on a story the gate cannot publish: an item longer than
+    ``[publication].max_chars`` (marked ``skipped``/``too_long``), and an item whose effective rights
+    are below ``full`` — it is not annotated either, since there will be no reader-facing text of
+    ours. Such an item only reaches the publisher when a live snapshot has to come down.
     """
     cfg = pipeline_config()
     translate_on = bool((cfg.get("stages") or {}).get("translate", True))
@@ -130,9 +130,9 @@ def _enqueue_next_stage(article_id: str, revision_id: str, rights_mode: str,
         _mark_too_long(article_id, text_chars(segments))
         return "skipped:too_long"
     effective = _lowest_mode(rights_mode, source_rights_mode)
-    if gate.requires_full_translation() and effective != gate.FULL:
+    if effective != gate.FULL:
         return "publish" if offer_publish_or_withdraw(article_id, f"rights:{effective}") else "held"
-    if rights_mode in ("excerpt", "full") and translate_on:
+    if translate_on:
         prompt = load("translate")
         key = f"translate:{article_id}:{revision_id}:{config_hash('translate', prompt.id)}"
         if queue.enqueue("translate", {"article_id": article_id, "revision_id": revision_id},

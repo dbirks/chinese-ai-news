@@ -59,9 +59,9 @@
         "Their rewrite keeps two percent of the key/value cache resident and streams the rest.",
         "Reported cost per million tokens drops by roughly a third on the demo cluster."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/lab-blog/sparse-attention-sample",
-      "why_selected": "Sample fixture: shows a summary_only lead story with a Chinese title.",
+      "why_selected": "Sample fixture: shows a full lead story with a Chinese title.",
       "score": 0.91,
       "dither_seed": 7
     },
@@ -90,7 +90,7 @@
       "teaser": [
         "The sample cache fits 128k tokens by quantising keys to four bits."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/lab-blog/quantised-keys-sample",
       "why_selected": null,
       "score": 0.72,
@@ -121,7 +121,7 @@
       "teaser": [
         "The sample tender requires human escalation within one business day."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/review-digest/helpdesk-sample",
       "why_selected": null,
       "score": 0.52,
@@ -152,7 +152,7 @@
       "teaser": [
         "Character-level tokenising costs 18 percent more on the sample corpus."
       ],
-      "mode": "excerpt",
+      "mode": "full",
       "original_url": "https://example.org/engineer-notes/tokenizers-sample",
       "why_selected": null,
       "score": 0.61,
@@ -184,7 +184,7 @@
       "teaser": [
         "The sample author reads the draft checklist as a de facto licence for hobby weights."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/notes/open-weights-checklist",
       "why_selected": null,
       "score": 0.5,
@@ -215,7 +215,7 @@
       "teaser": [
         "The sample guest asks for a written floor per reviewed hour."
       ],
-      "mode": "summary_only",
+      "mode": "full",
       "original_url": "https://example.org/review-digest/annotator-sample",
       "why_selected": null,
       "score": 0.5,

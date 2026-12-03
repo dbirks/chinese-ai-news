@@ -60,7 +60,7 @@ def _seed_article() -> tuple[str, str]:
         )
         c.execute(
             "INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title, extraction_scope, "
-            "parser_version, rights_mode) VALUES ('rev_1', 'art_1', 1, 'hash1', '示例', 'full_text', 'v1', 'excerpt')"
+            "parser_version, rights_mode) VALUES ('rev_1', 'art_1', 1, 'hash1', '示例', 'full_text', 'v1', 'full')"
         )
     return "art_1", "rev_1"
 

@@ -87,7 +87,7 @@ function SourceRowActions({ source, onDone }: { source: Source; onDone: () => vo
   )
 }
 
-const RIGHTS = ['link_only', 'summary_only', 'excerpt', 'full']
+const RIGHTS = ['link_only', 'full']
 const SOURCE_TYPES = ['independent_blog', 'community', 'journalism', 'lab', 'research', 'aggregator', 'other']
 const ADAPTERS = ['rss', 'html_list']
 
@@ -95,7 +95,7 @@ function AddSourceForm({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState({
     id: '', name: '', name_zh: '', homepage: '', source_type: 'other', section_hint: '',
-    adapter: 'rss', feed_url: '', selectors: '', poll_interval_s: '3600', rights_mode: 'summary_only',
+    adapter: 'rss', feed_url: '', selectors: '', poll_interval_s: '3600', rights_mode: 'link_only',
     reason: '',
   })
   const [busy, setBusy] = useState(false)

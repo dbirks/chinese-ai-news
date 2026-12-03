@@ -23,16 +23,16 @@ LIMITED = [
 def _live_policy(monkeypatch):
     from publication_policy import set_publication
 
-    set_publication(monkeypatch, require_full_translation=True, require_summary=True)
+    set_publication(monkeypatch, require_summary=True, max_chars=20000)
 
 
 def test_adr0005_only_complete_full_rights_articles_publish_and_nothing_else_leaks(pipe, client, monkeypatch):
-    """AC-20 (ADR 0005): a summary_only source never publishes or leaks; a full source publishes complete articles."""
+    """AC-20 (ADR 0005 + D-038): a link_only source never publishes or leaks; a full one publishes complete articles."""
     _live_policy(monkeypatch)
     now = datetime.now(UTC)
     pipe.source("adr5_full", rights_mode="full", rights_basis="owner_accepted",
                 items=[{"slug": "a", "title": "示例：完整翻译的文章", "paragraphs": FULL, "date": rfc822(now)}])
-    pipe.source("adr5_limited", rights_mode="summary_only",
+    pipe.source("adr5_limited", rights_mode="link_only", rights_basis="unknown",
                 items=[{"slug": "b", "title": "示例：受限来源的文章", "paragraphs": LIMITED, "date": rfc822(now)}])
     pipe.drain()
 
@@ -51,7 +51,7 @@ def test_adr0005_only_complete_full_rights_articles_publish_and_nothing_else_lea
                 f"/api/articles/{ids['adr5_full']}"]:
         body = client.get(url).text
         for p in LIMITED:
-            assert all(p[i:i + 12] not in body for i in range(len(p) - 11)), (url, "summary_only text leaked")
+            assert all(p[i:i + 12] not in body for i in range(len(p) - 11)), (url, "off-limits text leaked")
     assert ids["adr5_limited"] not in json.dumps(client.get("/api/latest").json())
 
 

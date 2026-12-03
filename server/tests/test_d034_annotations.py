@@ -260,6 +260,18 @@ def scalar_id(sql: str, param: str) -> str:
 
 
 def publish_and_doc(article_id: str) -> dict[str, Any]:
+    with db.conn() as c:
+        revision = c.execute("SELECT current_revision_id AS r FROM articles WHERE id = %s",
+                             (article_id,)).fetchone()["r"]
+        have = c.execute("SELECT 1 FROM translation_versions WHERE revision_id = %s",
+                         (revision,)).fetchone()
+    if have is None:
+        # D-038: nothing publishes without a complete, reviewed translation of the whole article.
+        with db.conn() as c:
+            segs = c.execute("SELECT ordinal FROM source_segments WHERE revision_id = %s "
+                             "ORDER BY ordinal", (revision,)).fetchall()
+        add_translation(revision, {row["ordinal"]: f"Sample translation {row['ordinal']}."
+                                   for row in segs})
     result = snapshot.publish(article_id)
     assert result["published"], result
     with db.conn() as c:

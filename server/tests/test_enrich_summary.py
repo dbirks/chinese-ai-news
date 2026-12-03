@@ -26,8 +26,8 @@ from cain.pipeline import article_text, ranking, registry, review_summary, scree
 from cain.prompts import load as load_prompt
 from cain.providers import fake_generators, router
 
-#: ADR 0005 changed what happens *after* these stages (only complete articles publish). The routing
-#: asserted here is the pre-policy route, which the flags still control; the new route is covered in
+#: D-038 changed what happens *after* these stages (only complete articles publish). The routing
+#: asserted here is the post-review route; the completeness policy itself is covered in
 #: test_full_publish.py.
 pytestmark = pytest.mark.usefixtures("legacy_publication")
 
@@ -73,7 +73,7 @@ def _published(fx: dict[str, Any]) -> datetime | None:
     return None
 
 
-def seed(fx: dict[str, Any], *, status: str = "extracted", rights: str = "summary_only",
+def seed(fx: dict[str, Any], *, status: str = "extracted", rights: str = "full",
          scope: str = "full_text", section_hint: str | None = None,
          duplicate_of: str | None = None, published: datetime | None = ...,
          source_id: str | None = None) -> tuple[str, str]:
@@ -249,7 +249,7 @@ def test_screen_spam_skipped_without_enrichment_or_publish():
     assert _jobs("summarize") == [] and _jobs("publish") == []
 
 
-def test_screen_low_score_skips_but_still_offers_link_only_publish():
+def test_screen_low_score_skips_and_offers_nothing_to_publish():
     fake = router.fake_provider()
     fake.script["ScreenOutput"] = [{
         "title_en": "Sample: low", "forms": ["news"], "section": "industry_society",
@@ -262,7 +262,8 @@ def test_screen_low_score_skips_but_still_offers_link_only_publish():
     assert _status(art) == ("skipped", "below_threshold")
     assert _row("article_scores", revision_id=rev)["score"] < 0.35
     assert _jobs("summarize") == []
-    assert len(_jobs("publish")) == 1 and _jobs("publish")[0]["payload"] == {"article_id": art}
+    # D-038: the site lists complete articles only, so a skipped item is not offered to the publisher
+    assert _jobs("publish") == []
 
 
 def test_screen_is_idempotent_per_revision_and_config():
@@ -283,7 +284,7 @@ def test_screen_duplicate_copy_skipped_without_model_call():
     assert _rows("processing_runs", stage="screen") == []
 
 
-def test_screen_title_only_uses_source_hint_and_publishes_without_model():
+def test_screen_title_only_uses_the_source_hint_without_a_model_call():
     art, rev = seed(load_fixture("old-technical-essay"), scope="title_only",
                     rights="link_only", section_hint="open_source")
     out = run_screen(art, rev)
@@ -293,7 +294,7 @@ def test_screen_title_only_uses_source_hint_and_publishes_without_model():
     assert cls["section"] == "open_source" and cls["run_id"] is None
     assert cls["evidence"]["basis"] == "source_default"
     assert cls["evidence"]["prompt_id"] == load_prompt("screen").id
-    assert len(_jobs("publish")) == 1
+    assert _jobs("publish") == []  # D-038: a link_only title never becomes a story on the site
 
 
 def test_screen_archival_essay_scores_without_freshness_signal():  # AC-05
@@ -305,7 +306,7 @@ def test_screen_archival_essay_scores_without_freshness_signal():  # AC-05
     assert _row("classifications", revision_id=rev)["section"] == "models_research"
 
 
-def test_screen_daily_cap_skips_but_enqueues_publish():
+def test_screen_daily_cap_skips_without_publishing():
     art, rev = seed(load_fixture("benchmark-claim-lab"))
     # The cap's worth of summaries already produced for this source today (synthetic filler rows).
     cap = int(pipeline_config()["stages"]["enrich_per_source_daily"])
@@ -327,7 +328,7 @@ def test_screen_daily_cap_skips_but_enqueues_publish():
     out = run_screen(art, rev)
     assert out.get("skipped") == "daily_cap"
     assert _status(art) == ("skipped", "daily_cap")
-    assert len(_jobs("publish")) == 1 and _jobs("summarize") == []
+    assert _jobs("publish") == [] and _jobs("summarize") == []
 
 
 
@@ -435,7 +436,7 @@ def test_summarize_retry_includes_reviewer_feedback_block():
 # --------------------------------------------------------------------------- review_summary
 
 
-def test_review_full_pass_sets_passed_and_enqueues_annotate():
+def test_review_full_pass_sets_passed_and_enqueues_translate():
     art, rev = seed(load_fixture("benchmark-claim-lab"))
     out = full_pipeline(art, rev)
     s = out["summary"]
@@ -446,10 +447,10 @@ def test_review_full_pass_sets_passed_and_enqueues_annotate():
     seg_ids = {seg["id"] for seg in _rows("source_segments", revision_id=rev)}
     assert set(review["covered_segment_ids"]) == seg_ids
     assert latest_summary(rev)["status"] == "passed"
-    assert out["review"]["next_stage"] == "annotate"
-    jobs = _jobs("annotate")
-    assert len(jobs) == 1 and jobs[0]["idempotency_key"].startswith(f"annotate:{art}:{rev}:")
-    assert _jobs("translate") == []
+    assert out["review"]["next_stage"] == "translate"
+    jobs = _jobs("translate")
+    assert len(jobs) == 1 and jobs[0]["idempotency_key"].startswith(f"translate:{art}:{rev}:")
+    assert _jobs("annotate") == []  # annotation follows the translation, not the summary
 
 
 def test_review_pass_with_full_rights_enqueues_translate():
@@ -488,7 +489,8 @@ def test_review_major_finding_blocks_and_retries_until_attempt_cap():  # AC-10
     out2 = run_review(s2["id"])
     assert out2["status"] == "issues" and "retry_enqueued" not in out2
     assert [j for j in _jobs("summarize") if "retry" in j["idempotency_key"]] == retries  # capped
-    assert len(_jobs("annotate")) == 1  # proceeds with the failing status visible to the gate
+    # proceeds with the failing status visible to the gate (D-038: the route now runs through translate)
+    assert len(_jobs("translate")) == 1
 
 
 def test_review_invalid_output_raises_transient_and_stores_no_pass():  # AC-08
@@ -560,7 +562,7 @@ def test_review_minor_only_respects_allow_minor_config(monkeypatch):
     monkeypatch.setattr(rs, "pipeline_config", lambda: allow_cfg)
     full_pipeline(art, rev)
     assert latest_summary(rev)["status"] == "passed_minor"
-    assert len(_jobs("annotate")) == 1
+    assert len(_jobs("translate")) == 1
 
     # With allow_minor = false the same minor-only review is gated to issues (VER-04).
     strict_cfg = copy.deepcopy(allow_cfg)

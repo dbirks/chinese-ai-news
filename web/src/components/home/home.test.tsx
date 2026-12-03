@@ -144,6 +144,16 @@ describe('home page', () => {
     expect(pick.textContent).toContain('This story is linked only, so there is no summary.')
   })
 
+  it('does not call a full story without a TL;DR “linked only” (D-038)', async () => {
+    const quiet = structuredClone(fixture)
+    quiet.top_pick!.teaser = []
+    quiet.top_pick!.mode = 'full'
+    renderHome(quiet)
+    const pick = await screen.findByTestId('top-pick')
+    expect(pick.textContent).toContain('No summary yet')
+    expect(pick.textContent).not.toContain('linked only')
+  })
+
   it('links to the weekly top list under the lead story', async () => {
     renderHome(fixture)
     const pick = await screen.findByTestId('top-pick')

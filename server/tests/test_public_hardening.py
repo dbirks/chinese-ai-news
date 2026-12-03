@@ -294,7 +294,7 @@ def source_row():
         c.execute(
             "INSERT INTO sources (id, name, homepage, source_type, adapter, adapter_config, "
             "enabled, rights_mode, rights_basis) VALUES (%s, 'Hardening', 'https://example.org', "
-            "'independent_blog', 'rss', '{}'::jsonb, true, 'summary_only', 'owned_fixture')",
+            "'independent_blog', 'rss', '{}'::jsonb, true, 'full', 'owned_fixture')",
             (sid,),
         )
     return sid

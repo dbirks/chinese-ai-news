@@ -5,11 +5,13 @@ segments, ``processing_runs``, summary + translation versions with their ``revie
 classifications/scores and annotations. Everything is synthetic ("Example Lab", 示例…).
 
 Covers PIPE-04/06, VER-05/06, RIGHTS-02/03, API-01, PROV-01..04, ANN-02, AC-07/20/21 (data level).
+
+Since D-038 the only publishable mode is ``full``, so the fixtures here are full-rights articles
+with a complete, reviewed translation; ``link_only`` is the off/takedown mode and publishes nothing.
 """
 from __future__ import annotations
 
 import hashlib
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -22,9 +24,8 @@ from cain.ids import new_id
 from cain.publish import projection, snapshot, withdraw
 from cain.publish.gate import evaluate
 
-#: These gate/snapshot scenarios describe the modes themselves (RIGHTS/VER/PROV/ANN) and predate
-#: ADR 0005, so they run with the completeness policy off. The policy itself is tested in
-#: test_full_publish.py; the shipped [publication] keys stay covered there too.
+#: Nothing here depends on the removed completeness flag; ``legacy_publication`` only turns off
+#: ``require_summary``, which stays a switch (a full translation without an approved summary).
 pytestmark = pytest.mark.usefixtures("legacy_publication")
 
 
@@ -60,8 +61,8 @@ def _now(**kw) -> datetime:
 
 # ─────────────── row helpers ───────────────
 
-def add_source(rights_mode="summary_only", *, sid=None, max_excerpt_chars=0, enabled=True,
-               rights_basis="public_feed_summary", name="Example Lab") -> str:
+def add_source(rights_mode="full", *, sid=None, max_excerpt_chars=0, enabled=True,
+               rights_basis="owner_accepted", name="Example Lab") -> str:
     sid = sid or new_id("src")
     with db.conn() as c:
         c.execute(
@@ -75,7 +76,7 @@ def add_source(rights_mode="summary_only", *, sid=None, max_excerpt_chars=0, ena
     return sid
 
 
-def add_article(source: str, *, rights_mode="summary_only", extraction_scope="full_text",
+def add_article(source: str, *, rights_mode="full", extraction_scope="full_text",
                 status="eligible", language="zh-Hans", title=TITLE_ZH, segments=(),
                 published_at=None, url=None, author="林一", pinned=False, suppressed=False) -> tuple[str, str]:
     """Article + its first revision (+ source_segments and current_revision pointer)."""
@@ -326,22 +327,23 @@ def article_row(article_id: str) -> dict[str, Any]:
         return c.execute("SELECT * FROM articles WHERE id = %s", (article_id,)).fetchone()
 
 
-# ─────────────── summary_only: RIGHTS-02 / AC-20 ───────────────
+# ─────────────── the published document (RIGHTS-02 / AC-20) ───────────────
 
-def test_summary_only_snapshot_has_no_source_text():
-    src = add_source("summary_only")
-    art, rev = add_article(src, rights_mode="summary_only", segments=list(SEG_ZH.values()))
+def test_full_snapshot_ships_the_reviewed_bilingual_document():
+    src = add_source("full")
+    art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
     add_classification(rev)
     add_score(rev)
+    add_translation(rev)
 
     result = snapshot.publish(art)
-    assert result["published"] is True and result["mode"] == "summary_only"
+    assert result["published"] is True and result["mode"] == "full"
 
     row = current_doc(art)
     doc = row["doc"]
-    assert doc["mode"] == "summary_only"
-    assert doc["reading"]["segments"] == []           # no source text at all
+    assert doc["mode"] == "full"
+    assert [s["id"] for s in doc["reading"]["segments"]] == ["s1", "s2", "s3"]
     assert doc["teaser"] == [CLAIM_TEXT]
     assert doc["tldr"]["claims"][0]["text"] == CLAIM_TEXT
     assert doc["title_en"] == "Example Lab releases its sample open-weight model"
@@ -351,30 +353,36 @@ def test_summary_only_snapshot_has_no_source_text():
     assert doc["score"] == pytest.approx(0.72)
     assert doc["dither_seed"] == projection.dither_seed(art)
     assert row["tsv"] is not None
-    assert SEG_ZH[1] not in row["search_text"]
-    # the exact segments must not appear anywhere in the shipped JSON (AC-20)
-    projection.assert_no_forbidden(doc, {"mode": "summary_only", "revision_id": rev})
+    assert SEG_ZH[1] in row["search_text"]            # the text we display is searchable
     assert article_row(art)["status"] == "published"
     assert article_row(art)["current_snapshot_id"] == row["snap_id"]
 
 
-def test_summary_only_source_with_full_translation_still_hides_text():
-    """VER-05: a passing translation never grants redistribution rights."""
-    src = add_source("summary_only")
-    art, rev = add_article(src, rights_mode="summary_only", segments=list(SEG_ZH.values()))
+def test_rights_are_a_ceiling_not_a_floor():
+    """VER-05 / AC-21: a passing translation never grants redistribution rights."""
+    src = add_source("link_only")
+    art, rev = add_article(src, rights_mode="link_only", segments=list(SEG_ZH.values()))
     add_summary(rev)
     add_translation(rev)
     add_classification(rev)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    assert doc["mode"] == "summary_only"
-    assert doc["reading"]["segments"] == []
-    assert doc["provenance"]["translation"] is None
-    projection.assert_no_forbidden(doc, {"mode": "summary_only", "revision_id": rev})
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["code"] == "incomplete"
+    assert result["incomplete_cause"] == "rights"
+    assert snapshot_count(art) == 0
+
+
+def test_a_link_only_source_publishes_nothing_at_all():
+    """D-038: `link_only` means the story is off, not "publish a card for it"."""
+    src = add_source("link_only")
+    art, rev = add_article(src, rights_mode="link_only", extraction_scope="title_only", segments=[])
+    add_summary(rev)
+    add_classification(rev)
+    assert snapshot.publish(art)["published"] is False
+    assert snapshot_count(art) == 0
 
 
 def test_screened_out_article_is_held_not_published():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()), status="enriching")
     add_summary(rev)
     add_classification(rev, spam=True, relevant=False)
@@ -385,30 +393,37 @@ def test_screened_out_article_is_held_not_published():
 
 
 def test_editor_override_clears_the_spam_screen():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()), status="enriching")
     add_summary(rev)
+    add_translation(rev)
     add_classification(rev, spam=True, relevant=False,
                        override={"spam": False, "relevant": True, "section": "voices"})
     assert snapshot.publish(art)["published"] is True
     assert current_doc(art)["doc"]["section"] == "voices"
 
 
-# ─────────────── full / excerpt ───────────────
+# ─────────────── full rights ───────────────
 
-def _full_article(**kw):
-    """Owned-fixture source: full rights, so bilingual text may be published with a passing review."""
+def _full_article(*, with_translation=True, **kw):
+    """Owned-fixture source and everything the gate needs to publish it (D-038: full only).
+
+    ``with_translation=False`` leaves the article half-processed on purpose, for the tests that check
+    the gate refuses to publish it.
+    """
     sid = kw.pop("sid", None) or add_source("full", rights_basis="owned_fixture")
-    art, rev = add_article(sid, rights_mode="full", segments=list(SEG_ZH.values()), **kw)
+    art, rev = add_article(sid, segments=list(SEG_ZH.values()), **kw)
     add_summary(rev)
     add_classification(rev)
     add_score(rev)
+    if with_translation:
+        add_translation(rev)
     return sid, art, rev
 
 
 def test_full_rights_shows_bilingual_segments():
     _src, art, rev = _full_article()
-    trn = add_translation(rev)
+    trn = current_translation_id(rev)
     result = snapshot.publish(art)
     assert result["published"] and result["mode"] == "full"
 
@@ -427,7 +442,7 @@ def test_full_rights_shows_bilingual_segments():
 
 
 def test_translation_covering_several_segments_attaches_text_to_the_first():
-    _src, art, rev = _full_article()
+    _src, art, rev = _full_article(with_translation=False)
     add_translation(rev, segments=[
         {"id": "t1", "source_segment_ids": ["s1", "s2"], "text": SEG_EN[1]},
         {"id": "t2", "source_segment_ids": [f"{rev}:s3"], "text": SEG_EN[3]},
@@ -439,43 +454,20 @@ def test_translation_covering_several_segments_attaches_text_to_the_first():
     assert segments[2]["en"] == SEG_EN[3]
 
 
-def test_excerpt_only_ships_segments_within_the_budget():
-    src = add_source("excerpt", max_excerpt_chars=len(SEG_ZH[1]) + len(SEG_ZH[2]) - 1)
-    art, rev = add_article(src, rights_mode="excerpt", segments=list(SEG_ZH.values()))
-    add_summary(rev)
-    add_translation(rev, scope="excerpt")
-    add_classification(rev)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    shipped = doc["reading"]["segments"]
-    assert [s["id"] for s in shipped] == ["s1"]         # s2 would overflow the budget
-    assert sum(len(s["zh"]) for s in shipped) <= src_max_excerpt(src)
-    projection.assert_no_forbidden(doc, {"mode": "excerpt", "revision_id": rev,
-                                         "displayed_ids": ["s1"],
-                                         "max_excerpt_chars": src_max_excerpt(src)})
-
-
-def src_max_excerpt(source_id: str) -> int:
-    with db.conn() as c:
-        return c.execute("SELECT max_excerpt_chars AS n FROM sources WHERE id = %s",
-                         (source_id,)).fetchone()["n"]
-
-
-def test_excerpt_budget_of_zero_falls_back_to_summary_only():
-    src = add_source("excerpt", max_excerpt_chars=0)
-    art, rev = add_article(src, rights_mode="excerpt", segments=list(SEG_ZH.values()))
-    add_summary(rev)
-    add_translation(rev, scope="excerpt")
-    add_classification(rev)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    assert doc["mode"] == "summary_only" and doc["reading"]["segments"] == []
+def test_an_incomplete_translation_is_not_publishable():
+    """D-038: there is no summary fallback any more — a truncated translation publishes nothing."""
+    _src, art, rev = _full_article(with_translation=False)
+    add_translation(rev, complete=False)
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["code"] == "incomplete"
+    assert result["incomplete_cause"] == "translation"
+    assert snapshot_count(art) == 0
 
 
 # ─────────────── VER-06 / AC-07 ───────────────
 
 def test_ac07_newer_unreviewed_translation_does_not_steal_the_old_approval():
-    _src, art, rev = _full_article()
+    _src, art, rev = _full_article(with_translation=False)
     trn_v1 = add_translation(rev, version=1)
     add_translation(rev, version=2, status="pending_review", review=None)
 
@@ -495,36 +487,36 @@ def test_ac07_newer_unreviewed_translation_does_not_steal_the_old_approval():
     assert doc["provenance"]["translation"]["run"]["requested_model"] == MODEL_A
     assert doc["provenance"]["translation"]["run"]["resolved_model"] is None  # verbatim null
 
-    # withdraw v1's approval (a human flagged it): v2 is still unreviewed → summary only
+    # withdraw v1's approval (a human flagged it): v2 is still unreviewed, so nothing is publishable
+    # any more and the live snapshot comes down quietly (D-038: no summary fallback exists)
     with db.conn() as c:
         c.execute("UPDATE translation_versions SET status = 'issues' WHERE id = %s", (trn_v1,))
-    snapshot.publish(art)
-    doc2 = current_doc(art)["doc"]
-    assert doc2["mode"] == "summary_only"
-    assert doc2["reading"]["segments"] == []
-    assert doc2["reading"]["reason"] == "Translation not yet reviewed."
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["code"] == "incomplete"
+    assert result["incomplete_cause"] == "translation"
+    assert article_row(art)["current_snapshot_id"] is None
 
 
 def test_a_later_issues_review_revokes_the_displayed_approval():
     """VER-05/06: the current verdict on the exact version governs, not the older pass."""
     _src, art, rev = _full_article()
-    trn = add_translation(rev)
-    sum_id = current_summary_id(rev)
+    trn = current_translation_id(rev)
     assert snapshot.publish(art)["mode"] == "full"
 
     add_review("translation", trn, reviewer=MODEL_B, result="issues",
                findings=[{"severity": "major", "explanation": "Sample term error."}])
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    assert doc["mode"] == "summary_only" and doc["reading"]["segments"] == []
-    assert doc["provenance"]["translation"] is None
+    result = snapshot.publish(art)
+    assert result["published"] is False and result["incomplete_cause"] == "translation"
+    assert article_row(art)["current_snapshot_id"] is None
+    assert current_doc_or_none(art) is None
 
-    add_review("summary", sum_id, reviewer=MODEL_B, result="issues")
-    snapshot.publish(art)
-    doc2 = current_doc(art)["doc"]
-    assert doc2["mode"] == "link_only" and doc2["tldr"] is None and doc2["teaser"] == []
-    assert doc2["reading"]["reason"] == "Summary pending review."
-    projection.assert_no_forbidden(doc2, {"mode": "link_only", "revision_id": rev})
+
+def current_doc_or_none(article_id: str) -> dict[str, Any] | None:
+    with db.conn() as c:
+        row = c.execute("SELECT s.public_doc AS doc FROM publication_snapshots s"
+                        " JOIN articles a ON a.current_snapshot_id = s.id"
+                        " WHERE a.id = %s AND s.withdrawn_at IS NULL", (article_id,)).fetchone()
+    return row["doc"] if row else None
 
 
 def current_summary_id(rev_id: str) -> str:
@@ -533,18 +525,9 @@ def current_summary_id(rev_id: str) -> str:
                          "ORDER BY version DESC LIMIT 1", (rev_id,)).fetchone()["id"]
 
 
-def test_incomplete_full_translation_falls_back_to_summary():
-    _src, art, rev = _full_article()
-    add_translation(rev, complete=False)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    assert doc["mode"] == "summary_only"
-    assert doc["reading"]["reason"] == "Translation not yet reviewed."
-
-
 def test_same_model_review_is_not_reported_as_independent():
     """AC-07: a review by the authoring model must disclose the lack of independence."""
-    _src, art, rev = _full_article()
+    _src, art, rev = _full_article(with_translation=False)
     add_translation(rev, model=MODEL_A, review={"reviewer": MODEL_A, "independent": True})
     snapshot.publish(art)
     review = current_doc(art)["doc"]["provenance"]["translation"]["review"]
@@ -554,7 +537,7 @@ def test_same_model_review_is_not_reported_as_independent():
 
 
 def test_minor_findings_are_counted_and_minor_allowed_by_config():
-    _src, art, rev = _full_article()
+    _src, art, rev = _full_article(with_translation=False)
     trn = add_translation(rev, status="passed_minor", review=None)
     add_review("translation", trn, reviewer=MODEL_B, result="passed_minor",
                findings=[{"severity": "minor", "explanation": "Sample style nit."},
@@ -573,38 +556,10 @@ def current_translation_id(rev_id: str) -> str:
                          "ORDER BY version DESC LIMIT 1", (rev_id,)).fetchone()["id"]
 
 
-# ─────────────── link_only ───────────────
-
-def test_link_only_title_only_publishes_a_metadata_card():
-    src = add_source("link_only")
-    art, rev = add_article(src, rights_mode="link_only", extraction_scope="title_only",
-                           segments=[], status="screened")
-    add_classification(rev)
-    result = snapshot.publish(art)
-    assert result["published"] is True and result["mode"] == "link_only"
-
-    doc = current_doc(art)["doc"]
-    assert doc["teaser"] == [] and doc["tldr"] is None
-    assert doc["original_url"].startswith("https://example.org/")
-    assert doc["title_zh"] == TITLE_ZH
-    assert doc["reading"]["mode"] == "link_only" and doc["reading"]["segments"] == []
-    assert doc["provenance"]["summary"] is None
-    projection.assert_no_forbidden(doc, {"mode": "link_only", "segments": [
-        {"id": "s1", "text": "示例文章正文不应该出现在链接模式里，这里是足够的长度以被检测到。"}]})
-
-
-def test_link_only_source_does_not_publish_a_summary_even_when_reviewed():
-    src = add_source("link_only")
-    art, rev = add_article(src, rights_mode="link_only", extraction_scope="title_only",
-                           segments=list(SEG_ZH.values()))
-    add_summary(rev)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    assert doc["mode"] == "link_only" and doc["tldr"] is None and doc["teaser"] == []
-
+# ─────────────── link_only publishes nothing ───────────────
 
 def test_unrelated_article_is_screened_out_even_with_a_good_summary():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()), status="enriching")
     add_summary(rev)
     add_classification(rev, relevant=False)
@@ -614,7 +569,7 @@ def test_unrelated_article_is_screened_out_even_with_a_good_summary():
 # ─────────────── annotations (ANN-02) ───────────────
 
 def test_summary_annotation_offsets_are_revalidated():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     sum_id = add_summary(rev)
     add_classification(rev)
@@ -627,6 +582,7 @@ def test_summary_annotation_offsets_are_revalidated():
                    text=CLAIM_TEXT, surface="inference cost")                          # no such claim
     add_annotation(rev, artifact_type="summary", artifact_id=new_id("sum"), segment_id="c0",
                    text=CLAIM_TEXT, surface="inference cost")                          # other artifact
+    add_translation(rev)
     snapshot.publish(art)
     annotations = current_doc(art)["doc"]["annotations"]
     assert len(annotations) == 1
@@ -640,29 +596,20 @@ def test_summary_annotation_offsets_are_revalidated():
 def test_summary_annotation_keyed_by_evidence_segment_lands_on_that_claim():
     """The builder may key a summary note by the evidence segment it cites; the reader shows claims
     as ``c<i>``, so the projection re-keys it (and still validates offsets against that claim)."""
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     sum_id = add_summary(rev, claims=(CLAIM_TEXT, "A sample cluster still needs more checks."),
                          claim_segments=(("s1",), ("s2",)))
     add_annotation(rev, artifact_type="summary", artifact_id=sum_id, segment_id="s2",
                    text="A sample cluster still needs more checks.", surface="sample cluster")
+    add_translation(rev)
     snapshot.publish(art)
     annotations = current_doc(art)["doc"]["annotations"]
     assert [(a["segment_id"], a["layer"]) for a in annotations] == [("c1", "summary")]
 
 
 def test_segment_annotations_only_ship_with_their_segment():
-    src = add_source("summary_only")
-    art, rev = add_article(src, segments=list(SEG_ZH.values()))
-    add_summary(rev)
-    add_classification(rev)
-    seg_id = segment_id(rev, 1)
-    add_annotation(rev, artifact_type="source_segment", artifact_id=seg_id, segment_id="s1",
-                   text=SEG_ZH[1], surface="示例实验室")
-    snapshot.publish(art)
-    assert current_doc(art)["doc"]["annotations"] == []   # no zh text displayed → no zh annotation
-
-    # the same annotation appears once the segment is actually displayed (full rights)
+    """ANN-02: an annotation is shipped against the exact artifact and offsets being displayed."""
     src_full = add_source("full", rights_basis="owned_fixture")
     art2, rev2 = add_article(src_full, rights_mode="full", segments=list(SEG_ZH.values()))
     add_summary(rev2)
@@ -676,6 +623,9 @@ def test_segment_annotations_only_ship_with_their_segment():
                    text=SEG_EN[1], surface="inference cost", kind="term")
     add_annotation(rev2, artifact_type="translation", artifact_id=new_id("trn"), segment_id="s1",
                    text=SEG_EN[1], surface="inference cost")   # a different translation version
+    seg9 = segment_id(rev2, 1).replace(":s1", ":s9")            # a segment that is not displayed
+    add_annotation(rev2, artifact_type="source_segment", artifact_id=seg9, segment_id="s9",
+                   text=SEG_ZH[1], surface="示例实验室")
     snapshot.publish(art2)
     doc = current_doc(art2)["doc"]
     layers = {(a["layer"], a["segment_id"]) for a in doc["annotations"]}
@@ -691,11 +641,12 @@ def segment_id(rev_id: str, ordinal: int) -> str:
 # ─────────────── idempotency & supersession (PIPE-06) ───────────────
 
 def test_publish_twice_makes_one_snapshot_and_a_new_summary_supersedes_it():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
     add_classification(rev)
 
+    add_translation(rev)
     first = snapshot.publish(art)
     second = snapshot.publish(art)
     assert first["changed"] is True and second["changed"] is False
@@ -715,9 +666,10 @@ def test_publish_twice_makes_one_snapshot_and_a_new_summary_supersedes_it():
 
 
 def test_no_new_snapshot_when_only_provenance_timestamp_would_move():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
+    add_translation(rev)
     first = snapshot.publish(art)
     assert snapshot.publish(art)["changed"] is False
     assert snapshot.publish(art)["snapshot_id"] == first["snapshot_id"]
@@ -726,8 +678,7 @@ def test_no_new_snapshot_when_only_provenance_timestamp_would_move():
 # ─────────────── withdrawal & rights revocation (AC-21) ───────────────
 
 def test_withdraw_clears_snapshots_and_blocks_republish():
-    _src, art, rev = _full_article()
-    add_translation(rev)
+    _src, art, _rev = _full_article()
     snapshot.publish(art)
     assert snapshot_count(art) == 1
 
@@ -754,42 +705,36 @@ def test_withdraw_clears_snapshots_and_blocks_republish():
     assert article_row(art)["status"] == "published"
 
 
-def test_revoke_source_rights_downgrades_every_article():
-    src, art, rev = _full_article()
-    add_translation(rev)
+def test_revoking_the_rights_takes_the_whole_source_down():
+    """AC-21 + D-038: lowering a source to `link_only` is a takedown, not a downgrade to a card."""
+    src, art, _rev = _full_article()
     assert snapshot.publish(art)["mode"] == "full"
 
-    result = withdraw.revoke_source_rights(src, "summary_only", actor="editor@example",
+    result = withdraw.revoke_source_rights(src, "link_only", actor="editor@example",
                                           reason="Publisher withdrew redistribution permission.")
-    assert result["to"] == "summary_only" and result["articles"] >= 1
-    row = current_doc(art)
-    assert row["mode"] == "summary_only"
-    assert row["doc"]["reading"]["segments"] == []
-    projection.assert_no_forbidden(row["doc"], {"mode": "summary_only", "revision_id": rev})
-    assert row["supersedes"] is not None
+    assert result["to"] == "link_only" and result["articles"] >= 1
+    assert result["withdrawn"] >= 1 and result["modes"] == []
+    assert article_row(art)["current_snapshot_id"] is None
     with db.conn() as c:
         action = c.execute("SELECT action, before, after FROM editorial_actions WHERE target_type = 'source'"
                            " AND target_id = %s", (src,)).fetchone()
         jobs = c.execute("SELECT kind, idempotency_key FROM jobs WHERE kind = 'trends'").fetchall()
         rights = c.execute("SELECT rights_mode FROM sources WHERE id = %s", (src,)).fetchone()["rights_mode"]
+        live = c.execute("SELECT count(*) AS n FROM publication_snapshots WHERE article_id = %s "
+                         "AND withdrawn_at IS NULL", (art,)).fetchone()["n"]
     assert action["action"] == "rights_change" and action["before"] == {"rights_mode": "full"}
-    assert rights == "summary_only"
+    assert rights == "link_only" and live == 0
     assert len(jobs) == 1 and jobs[0]["idempotency_key"].startswith("trends:rights:")
 
 
-def test_revoke_to_link_only_withdraws_the_story():
-    src, art, rev = _full_article()
-    add_translation(rev)
+def test_disabling_a_link_only_source_withdraws_as_revoked():
+    src, art, _rev = _full_article()
     snapshot.publish(art)
 
-    withdraw.revoke_source_rights(src, "link_only", actor="editor", reason="All rights revoked.")
-    # still a metadata card while the source is enabled…
-    assert current_doc(art)["mode"] == "link_only"
-
-    with db.conn() as c:  # …withdrawn once the source is switched off too (AC-21)
-        c.execute("UPDATE sources SET enabled = false WHERE id = %s", (src,))
+    with db.conn() as c:  # the audited revocation path is tested above; here: rights pulled + off
+        c.execute("UPDATE sources SET rights_mode = 'link_only', enabled = false WHERE id = %s", (src,))
     result = snapshot.publish(art)
-    assert result["withdrawn"] is True
+    assert result["withdrawn"] is True and result["code"] == "rights_revoked"
     row = article_row(art)
     assert row["status"] == "withdrawn" and row["current_snapshot_id"] is None
     with db.conn() as c:
@@ -801,7 +746,7 @@ def test_revoke_to_link_only_withdraws_the_story():
 # ─────────────── entities, corrections, related ───────────────
 
 def test_entities_are_cards_never_merged_profiles():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
     add_classification(rev)
@@ -810,6 +755,7 @@ def test_entities_are_cards_never_merged_profiles():
                        roles=[{"role": "研究负责人", "org": "Example Lab", "as_of": "2026-11-01",
                                "source_url": "https://example.org/about"}])
         _add_entity_to(c, rev, "某示例作者", resolve=False)
+    add_translation(rev)
     snapshot.publish(art)
     cards = current_doc(art)["doc"]["entities"]
     assert len(cards) == 2
@@ -822,7 +768,7 @@ def test_entities_are_cards_never_merged_profiles():
 
 
 def test_only_fixed_corrections_with_public_notes_are_shown():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
     with db.conn() as c:
@@ -832,6 +778,7 @@ def test_only_fixed_corrections_with_public_notes_are_shown():
                   (new_id("cor"), art))
         c.execute("INSERT INTO corrections (id, target_type, target_id, category, message, status) "
                   "VALUES (%s, 'article', %s, 'other', 'still open', 'open')", (new_id("cor"), art))
+    add_translation(rev)
     snapshot.publish(art)
     corrections = current_doc(art)["doc"]["corrections"]
     assert len(corrections) == 1
@@ -839,15 +786,17 @@ def test_only_fixed_corrections_with_public_notes_are_shown():
 
 
 def test_related_cards_are_stripped_to_story_fields():
-    src = add_source("summary_only")
+    src = add_source("full")
     first, rev1 = add_article(src, segments=list(SEG_ZH.values()), published_at=_now(days=1))
     add_summary(rev1)
     add_classification(rev1)
+    add_translation(rev1)
     snapshot.publish(first)
 
     second, rev2 = add_article(src, segments=list(SEG_ZH.values()), published_at=_now(hours=1))
     add_summary(rev2)
     add_classification(rev2)
+    add_translation(rev2)
     snapshot.publish(second)
 
     related = current_doc(second)["doc"]["related"]
@@ -858,16 +807,18 @@ def test_related_cards_are_stripped_to_story_fields():
 
 
 def test_related_uses_event_clusters_beyond_seven_days():
-    src = add_source("summary_only")
+    src = add_source("full")
     old, rev_old = add_article(src, segments=list(SEG_ZH.values()), published_at=_now(days=30),
                                url="https://example.org/old-sample")
     add_summary(rev_old)
     add_classification(rev_old)
+    add_translation(rev_old)
     snapshot.publish(old)
 
     fresh, rev_fresh = add_article(src, segments=list(SEG_ZH.values()), url="https://example.org/new-sample")
     add_summary(rev_fresh)
     add_classification(rev_fresh)
+    add_translation(rev_fresh)
     snapshot.publish(fresh)
     assert current_doc(fresh)["doc"]["related"] == []   # too old for the section window
 
@@ -885,10 +836,11 @@ def test_related_uses_event_clusters_beyond_seven_days():
 def test_suppressed_story_still_publishes_but_leaves_the_feed():
     from cain.api import feeds
 
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()), suppressed=True)
     add_summary(rev)
     add_classification(rev)
+    add_translation(rev)
     assert snapshot.publish(art)["published"] is True
     ids = [card.id for card in feeds.latest().items]
     assert art not in ids
@@ -897,9 +849,10 @@ def test_suppressed_story_still_publishes_but_leaves_the_feed():
 # ─────────────── provenance details (PROV-01..03) ───────────────
 
 def test_provenance_keeps_unknown_models_null_and_events_distinct():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()), published_at=_now(days=2))
     add_summary(rev, model=SUMMARY_MODEL, resolved=None)
+    add_translation(rev)
     snapshot.publish(art)
     prov = current_doc(art)["doc"]["provenance"]
     run = prov["summary"]["run"]
@@ -915,22 +868,25 @@ def iso(moment: datetime) -> str:
 
 # ─────────────── search index (AC-27 data level) ───────────────
 
-def test_search_only_sees_the_rights_safe_search_text():
+def test_search_index_holds_the_projected_text_only():
     from cain.api import feeds
 
-    src_a = add_source("summary_only")
+    src_a = add_source("full", rights_basis="owned_fixture")
     art_a, rev_a = add_article(src_a, segments=list(SEG_ZH.values()))
     add_summary(rev_a)
+    add_classification(rev_a)
     snapshot.publish(art_a)
 
     src_b = add_source("full", rights_basis="owned_fixture")
-    art_b, rev_b = add_article(src_b, rights_mode="full", segments=list(SEG_ZH.values()))
+    art_b, rev_b = add_article(src_b, segments=list(SEG_ZH.values()))
     add_summary(rev_b)
+    add_classification(rev_b)
     add_translation(rev_b)
     snapshot.publish(art_b)
 
-    assert {hit.id for hit in feeds.search("inference")[0].items} == {art_a, art_b}
-    # the Chinese phrase exists only in B's displayed text; A must not be findable by it (AC-20)
+    # A is half-processed (no translation) and never went out, so it is not in the index at all
+    assert {hit.id for hit in feeds.search("inference")[0].items} == {art_b}
+    # a half-processed story is not on the site, so it is not findable on the site (AC-27)
     assert {hit.id for hit in feeds.search("注意力缓存")[0].items} == {art_b}
 
     withdraw.withdraw(art_b, actor="editor", reason="Sample removal for the test.")
@@ -1003,10 +959,11 @@ def test_publish_job_handler_publishes_through_the_queue():
     from cain.jobs import queue, runner
     from cain.pipeline import registry
 
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     add_summary(rev)
     add_classification(rev)
+    add_translation(rev)
     registry.load_all()
     assert "publish" in runner.HANDLERS
     job_id = queue.enqueue("publish", {"article_id": art}, key=f"publish:{art}", priority=10)
@@ -1015,7 +972,7 @@ def test_publish_job_handler_publishes_through_the_queue():
     with db.conn() as c:
         job = c.execute("SELECT state, result FROM jobs WHERE id = %s", (job_id,)).fetchone()
     assert job["state"] == "succeeded" and job["result"]["published"] is True
-    assert current_doc(art)["doc"]["mode"] == "summary_only"
+    assert current_doc(art)["doc"]["mode"] == "full"
 
 
 def test_publish_job_without_article_is_dead():
@@ -1033,33 +990,70 @@ def test_publish_job_without_article_is_dead():
 # ─────────────── the rights guard itself ───────────────
 
 def test_assert_no_forbidden_catches_a_leaked_segment():
-    src = add_source("summary_only")
-    art, rev = add_article(src, segments=list(SEG_ZH.values()))
-    add_summary(rev)
-    snapshot.publish(art)
-    doc = current_doc(art)["doc"]
-    leaked = json.loads(json.dumps(doc))
-    leaked["title_en"] = SEG_ZH[1]          # simulate a projection bug that copied source text
+    """The guard is the test-side proof of AC-20; it runs on any document that may not show text."""
+    leaked = {"mode": "link_only", "title_en": SEG_ZH[1], "reading": {"segments": []}}
     with pytest.raises(AssertionError, match="rights leak"):
-        projection.assert_no_forbidden(leaked, {"mode": "summary_only", "segments": [
+        projection.assert_no_forbidden(leaked, {"mode": "link_only", "segments": [
             {"id": "s1", "text": SEG_ZH[1]}]})
     # short fragments below the guard length are not flagged (they are ordinary words)
-    projection.assert_no_forbidden({"mode": "summary_only", "title_en": "示例"}, {
-        "mode": "summary_only", "segments": [{"id": "s1", "text": "示例"}]})
+    projection.assert_no_forbidden({"mode": "link_only", "title_en": "示例"}, {
+        "mode": "link_only", "segments": [{"id": "s1", "text": "示例"}]})
+    # a document that ships reading segments at all is a rights leak in link_only mode
+    with pytest.raises(AssertionError, match="rights leak"):
+        projection.assert_no_forbidden(
+            {"mode": "link_only", "reading": {"segments": [{"id": "s1", "zh": "示例"}]}},
+            {"mode": "link_only", "segments": []})
 
 
 def test_gate_evaluate_standalone_reports_mode_and_reason():
-    src = add_source("summary_only")
+    src = add_source("full")
     art, rev = add_article(src, segments=list(SEG_ZH.values()))
     sum_id = add_summary(rev)
     add_classification(rev)
     add_score(rev)
+    trn = add_translation(rev)
     decision = evaluate(None, art)
-    assert decision.publishable and decision.mode == "summary_only"
-    assert decision.summary_id == sum_id
-    assert decision.translation_id is None
-    assert decision.rights_mode == "summary_only"
-    assert "don't allow republishing the full text" in decision.reason
+    assert decision.publishable and decision.mode == "full"
+    assert decision.summary_id == sum_id and decision.translation_id == trn
+    assert decision.rights_mode == "full" and decision.shows_text
+    assert "translation passed review" in decision.reason
+
+
+def test_the_gate_never_publishes_a_mode_other_than_full():
+    """D-038, across the states an article can be in: `publishable` implies `mode == 'full'`."""
+    src = add_source("full", rights_basis="owned_fixture")
+    art, rev = add_article(src, segments=list(SEG_ZH.values()))
+    add_classification(rev)
+    add_summary(rev)
+
+    steps: list[tuple[str, Any]] = [("approved summary, no translation yet", None)]
+    steps += [
+        ("unreviewed translation", {"review": None}),
+        ("incomplete translation", {"complete": False}),
+        ("translation refused by its review", {"review": {"result": "issues"}}),
+        ("complete and reviewed translation", {}),
+    ]
+
+    publishable: list[str] = []
+    for number, (label, kwargs) in enumerate(steps, start=2):
+        if kwargs is not None:
+            add_translation(rev, version=number, **kwargs)
+        decision = evaluate(None, art)
+        assert decision.mode in ("full", "link_only"), label
+        if decision.publishable:
+            assert decision.mode == "full", label
+            publishable.append(label)
+    assert publishable == ["complete and reviewed translation"], "only a finished story is publishable"
+
+    # and a `link_only` source with everything derived is still nothing to publish
+    off_src = add_source("link_only", rights_basis="unknown")
+    off_art, off_rev = add_article(off_src, rights_mode="link_only", segments=list(SEG_ZH.values()))
+    add_summary(off_rev)
+    add_translation(off_rev)
+    add_classification(off_rev)
+    decision = evaluate(None, off_art)
+    assert not decision.publishable and decision.mode == "link_only"
+    assert decision.incomplete_cause == "rights"
 
 
 def test_missing_article_is_not_publishable():

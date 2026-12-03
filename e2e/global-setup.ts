@@ -127,7 +127,7 @@ export interface StoryCard {
   source: { id: string; name: string }
 }
 
-/** Published demo stories from one source, newest first (ADR 0005: every one of them is `mode: full`). */
+/** Published demo stories from one source, newest first (D-038: every one of them is `mode: full`). */
 export async function demoArticles(request: APIRequestContext, sourceId: string): Promise<StoryCard[]> {
   const res = await request.get('/api/latest?limit=50')
   if (!res.ok()) throw new Error(`cain demo seed content missing: /api/latest -> ${res.status()}`)
@@ -140,8 +140,9 @@ export async function demoArticles(request: APIRequestContext, sourceId: string)
 /**
  * Every published full-rights demo story (source `demo_lab`), newest first.
  *
- * `demo_lab` (owned fixture) and `demo_notes` (owner_accepted) both clear the ADR 0005 gate;
- * `demo_limited` is summary_only and can therefore never appear here.
+ * `demo_lab` (owned fixture) and `demo_notes` (owner_accepted) are the two `full` sources of the
+ * corpus; `demo_limited` is `link_only` — an off source, nothing of it is published — so it can
+ * never appear here.
  */
 export async function demoLabArticles(request: APIRequestContext): Promise<StoryCard[]> {
   const labs = await demoArticles(request, 'demo_lab')
@@ -149,13 +150,19 @@ export async function demoLabArticles(request: APIRequestContext): Promise<Story
   return labs
 }
 
-/** One summary_only demo article as the admin sees it: stored original text, no public snapshot. */
-export interface LimitedArticle {
+/**
+ * One article of an off (`link_only`) source as the admin sees it: a title, no stored text, no
+ * public snapshot (D-038: rights are either `full` or the source is off — there is nothing between).
+ */
+export interface OffArticle {
   id: string
   status: string
   snapshot_id: string | null
   original_title: string
-  /** Text of every stored source segment (admin only — never in a public response). */
+  /**
+   * Text of every stored source segment (admin only — never in a public response). For an off
+   * source this is empty by design: the extractor never fetches the page at all.
+   */
   segments: string[]
 }
 
@@ -166,19 +173,21 @@ export async function adminLogin(request: APIRequestContext): Promise<void> {
 }
 
 /**
- * The demo_limited articles (rights_mode summary_only) straight from the admin API.
+ * The articles of the off demo source, straight from the admin API.
  *
- * Under ADR 0005 these are held in the pipeline (`enriching`) instead of published as summary cards,
- * so they exist in the database with their original text and must not exist anywhere in public.
+ * Under D-038 an off source publishes nothing, so its items were never fetched: they exist as
+ * titles with no stored body text and no snapshot, and must not exist anywhere in public. The
+ * source is found by its rights mode rather than hard-coded, so the seed may rename it.
  */
-export async function demoLimitedArticles(request: APIRequestContext): Promise<LimitedArticle[]> {
+export async function demoOffArticles(request: APIRequestContext): Promise<OffArticle[]> {
   await adminLogin(request)
-  const list = await request.get('/api/admin/articles?source=demo_limited&limit=50')
-  if (!list.ok()) throw new Error(`/api/admin/articles?source=demo_limited -> ${list.status()}`)
+  const sourceId = await offSourceId(request)
+  const list = await request.get(`/api/admin/articles?source=${sourceId}&limit=50`)
+  if (!list.ok()) throw new Error(`/api/admin/articles?source=${sourceId} -> ${list.status()}`)
   const items = (await list.json()).items as { id: string; original_title: string }[]
-  if (items.length === 0) throw new Error('cain demo seed produced no demo_limited articles')
+  if (items.length === 0) throw new Error(`cain demo seed produced no ${sourceId} articles`)
 
-  const out: LimitedArticle[] = []
+  const out: OffArticle[] = []
   for (const item of items) {
     const detail = await request.get(`/api/admin/articles/${item.id}`)
     if (!detail.ok()) throw new Error(`/api/admin/articles/${item.id} -> ${detail.status()}`)
@@ -196,6 +205,20 @@ export async function demoLimitedArticles(request: APIRequestContext): Promise<L
     })
   }
   return out
+}
+
+/**
+ * The demo corpus's `link_only` source: `demo_limited` when the seed still calls it that, otherwise
+ * whichever source is off.
+ */
+export async function offSourceId(request: APIRequestContext): Promise<string> {
+  const res = await request.get('/api/admin/sources')
+  if (!res.ok()) throw new Error(`/api/admin/sources -> ${res.status()}`)
+  const rows = ((await res.json()).sources ?? []) as { id: string; rights_mode: string }[]
+  const off = rows.filter((s) => s.rights_mode === 'link_only')
+  const chosen = off.find((s) => s.id === 'demo_limited') ?? off[0]
+  if (!chosen) throw new Error('the demo seed has no link_only source for the rights spec')
+  return chosen.id
 }
 
 /** Whitespace-free text for leak comparisons (JSON spacing and HTML wrapping must not matter). */

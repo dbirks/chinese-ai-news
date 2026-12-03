@@ -65,7 +65,7 @@ function story(id: string, title: string, section = 'models_research'): SearchRe
     discovered_at: new Date().toISOString(),
     is_archival: false,
     teaser: ['A sample one-line teaser that will be truncated on one row.'],
-    mode: 'summary_only',
+    mode: 'full',
     original_url: 'https://example.org/a',
     why_selected: null,
     score: null,

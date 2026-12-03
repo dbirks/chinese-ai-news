@@ -16,11 +16,12 @@ Two rules are load-bearing and easy to get wrong, so they are stated where the c
   to version N+1, and an older passing version may still be shown while a newer one is pending
   because the *displayed* artifact is the reviewed one.
 
-**Completeness is a third gate on top of rights (ADR 0005).** ``[publication].require_full_translation``
-makes a half-processed article *not publishable* instead of publishing it as a summary or link card,
-and ``[publication].require_summary`` does the same for an article with no approved summary. Both
-flags are read through :func:`publication_config` so the whole pipeline asks one place; when the keys
-are absent the released behaviour (mode = what rights and reviews allow) is unchanged.
+**Completeness is a third gate on top of rights (ADR 0005, D-038).** The site publishes complete
+translations only: a publishable decision always has mode ``full``, so a half-processed article is
+*not publishable* rather than going out as a summary or excerpt card, and a ``link_only`` source
+publishes nothing of its articles. ``[publication].require_summary`` additionally holds back an
+article with no approved summary; it is read through :func:`publication_config`, and when the key is
+absent an article with a complete, reviewed translation publishes without one.
 """
 from __future__ import annotations
 
@@ -36,29 +37,26 @@ __all__ = [
     "CAUSE_RIGHTS",
     "CAUSE_SUMMARY",
     "CAUSE_TRANSLATION",
-    "EXCERPT",
     "FULL",
     "INCOMPLETE",
     "INCOMPLETE_REASON",
     "LINK_ONLY",
     "MODE_ORDER",
     "REVIEW_PASS",
-    "SUMMARY_ONLY",
     "GateDecision",
     "evaluate",
     "max_publication_chars",
     "publication_config",
-    "requires_full_translation",
     "requires_summary",
     "review_pass_results",
 ]
 
 LINK_ONLY = "link_only"
-SUMMARY_ONLY = "summary_only"
-EXCERPT = "excerpt"
 FULL = "full"
-#: ascending permissiveness — used to take the *minimum* of two rights decisions
-MODE_ORDER: tuple[str, ...] = (LINK_ONLY, SUMMARY_ONLY, EXCERPT, FULL)
+#: ascending permissiveness — used to take the *minimum* of two rights decisions.
+#: D-038: the site publishes full translations only, so ``summary_only`` and ``excerpt`` are gone;
+#: ``link_only`` means "nothing of this article is published" (takedown / off limits).
+MODE_ORDER: tuple[str, ...] = (LINK_ONLY, FULL)
 
 SUMMARY_STATUSES = ("passed", "passed_minor")
 TRANSLATION_STATUSES = ("passed", "passed_minor", "human_corrected")
@@ -93,13 +91,8 @@ def publication_config() -> dict[str, Any]:
     return cfg if isinstance(cfg, dict) else {}
 
 
-def requires_full_translation() -> bool:
-    """Publish only a complete, reviewed translation (ADR 0005). Absent key = legacy behaviour."""
-    return bool(publication_config().get("require_full_translation", False))
-
-
 def requires_summary() -> bool:
-    """Never publish an item without an approved summary. Absent key = legacy behaviour."""
+    """Never publish an item without an approved summary. Absent key = publish without one."""
     return bool(publication_config().get("require_summary", False))
 
 
@@ -151,7 +144,7 @@ class GateDecision:
 
     @property
     def shows_text(self) -> bool:
-        return self.mode in (EXCERPT, FULL)
+        return self.mode == FULL
 
 
 def _min_mode(a: str, b: str) -> str:
@@ -237,32 +230,6 @@ def _pick_summary(c: psycopg.Connection, revision_id: str) -> dict[str, Any] | N
     return None
 
 
-COPY_WINDOW = 16  # chars of verbatim source text a summary may not reproduce (RIGHTS-02)
-
-
-def _summary_copies_source(c: psycopg.Connection, summary_id: str, revision_id: str) -> bool:
-    """True when the summary reproduces ≥ COPY_WINDOW consecutive characters of the source text.
-
-    Summary-only publication promises an independently written summary; a model that quotes the
-    original at length would leak restricted text through the TL;DR.
-    """
-    row = c.execute("SELECT data FROM summary_versions WHERE id = %s", (summary_id,)).fetchone()
-    data = (row or {}).get("data") or {}
-    parts = [str(data.get("title_en") or ""), str(data.get("thesis") or "")]
-    parts += [str(x.get("text") or "") for x in data.get("tldr") or [] if isinstance(x, dict)]
-    parts += [str(x) for x in data.get("caveats") or []]
-    summary_text = "\n".join(" ".join(p.split()) for p in parts)
-    if len(summary_text) < COPY_WINDOW:
-        return False
-    windows = {summary_text[i:i + COPY_WINDOW] for i in range(len(summary_text) - COPY_WINDOW + 1)}
-    for seg in c.execute("SELECT text FROM source_segments WHERE revision_id = %s", (revision_id,)).fetchall():
-        text = " ".join(str(seg["text"]).split())
-        for i in range(len(text) - COPY_WINDOW + 1):
-            if text[i:i + COPY_WINDOW] in windows:
-                return True
-    return False
-
-
 def _latest_summary_scope(c: psycopg.Connection, revision_id: str) -> dict[str, Any] | None:
     return c.execute(
         "SELECT input_scope, status FROM summary_versions WHERE revision_id = %s "
@@ -271,8 +238,8 @@ def _latest_summary_scope(c: psycopg.Connection, revision_id: str) -> dict[str, 
     ).fetchone()
 
 
-def _pick_translation(c: psycopg.Connection, revision_id: str, mode: str) -> dict[str, Any] | None:
-    """Highest translation version for this revision that is itself approved (VER-06).
+def _pick_translation(c: psycopg.Connection, revision_id: str) -> dict[str, Any] | None:
+    """Highest *complete* translation version for this revision that is itself approved (VER-06).
 
     Walks versions newest-first and returns the first whose status is approving **and** which has a
     passing ``review_versions`` row whose ``target_id`` is exactly that version, so a pending v2
@@ -290,10 +257,8 @@ def _pick_translation(c: psycopg.Connection, revision_id: str, mode: str) -> dic
         result = _latest_review_result(c, "translation", trn["id"])
         if result is None or result not in pass_results:
             continue
-        # `full` display needs a complete translation; an excerpt may use an excerpt-scoped one.
-        if mode == FULL and not trn["complete"]:
-            continue
-        if mode == EXCERPT and not (trn["complete"] or trn["scope"] == EXCERPT):
+        # D-038: the only thing we ship is the whole article, so a partial translation never shows.
+        if not trn["complete"]:
             continue
         return trn
     return None
@@ -357,37 +322,24 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
         latest_scope is not None and latest_scope["input_scope"] == "title_only"
     )
 
-    translation: dict[str, Any] | None = None
+    # 3. D-038: full translations only. The only publishable mode is ``full`` — a complete
+    #    translation of the whole article whose own review passed. Below ``full`` rights there is
+    #    nothing to display at all: no summary card and no excerpt fallback exist any more.
+    translation: dict[str, Any] | None = _pick_translation(c, revision["id"]) if rights == FULL else None
+    mode = FULL if translation is not None else LINK_ONLY
     if rights == LINK_ONLY:
-        mode, reason = LINK_ONLY, "Link only: the source's terms allow metadata and a link."
+        reason = "Link only: the source's terms do not allow publishing this story."
     elif summary is None:
-        # No passing summary: publish the metadata-only card (PIPE-04 says a metadata-only
-        # publication is a mode, not a fake summary).
-        mode = LINK_ONLY
+        # PIPE-04: metadata-only is a mode, not a fake summary; under [publication].require_summary
+        # (shipped) the article is held until its summary passes review.
         reason = ("No summary: only the title was available." if title_only
                   else "Summary pending review.")
-    elif rights == SUMMARY_ONLY and _summary_copies_source(c, summary["id"], revision["id"]):
-        # The summary quotes the original at length: publish the link card instead (RIGHTS-02).
-        summary = None
-        mode = LINK_ONLY
-        reason = "Summary withheld: it quoted too much of the original text."
-    elif rights == SUMMARY_ONLY:
-        mode = SUMMARY_ONLY
-        reason = "Summary only: the source's terms don't allow republishing the full text."
-    else:  # rights excerpt|full with a passing summary → try to show text
-        translation = _pick_translation(c, revision["id"], rights)
-        if translation is not None:
-            mode = rights
-            reason = (
-                "Full bilingual text: the source permits republishing and the translation passed review."
-                if rights == FULL
-                else "Excerpt: the source permits a limited excerpt and the translation passed review."
-            )
-        else:
-            mode = SUMMARY_ONLY
-            reason = "Translation not yet reviewed."
+    elif translation is None:
+        reason = "Translation not yet reviewed."
+    else:
+        reason = "Full bilingual text: the source permits republishing and the translation passed review."
 
-    # 6. Completeness policy (ADR 0005): a half-processed article is not publishable at all,
+    # 4. Completeness policy (ADR 0005, D-038): a half-processed article is not publishable at all,
     #    rather than going out as a summary or link card.
     cause = _incomplete_cause(rights=rights, mode=mode, summary=summary, translation=translation,
                               scope=revision["extraction_scope"])
@@ -395,7 +347,7 @@ def _evaluate(c: psycopg.Connection, article_id: str) -> GateDecision:
     classification = _pick_classification(c, revision["id"])
     score = _pick_score(c, revision["id"])
 
-    # 7. Screening hold. Suppressed articles stay publishable (feed queries filter them out).
+    # 5. Screening hold. Suppressed articles stay publishable (feed queries filter them out).
     decision = GateDecision(
         publishable=True,
         mode=mode,
@@ -459,21 +411,25 @@ def _incomplete_cause(*, rights: str, mode: str, summary: dict[str, Any] | None,
                       translation: dict[str, Any] | None, scope: str | None = None) -> str | None:
     """Which completeness requirement the article still fails, or None when it may go out.
 
+    D-038 made the full-translation requirement unconditional: it used to be
+    ``[publication].require_full_translation``, and this function behaves as if that flag were always
+    on. Only ``require_summary`` is still a switch.
+
     ``summary`` and ``translation`` are the artifacts the gate would display: they are only ever
-    non-None when their own review passed (VER-05/06), and a ``full`` translation row is only
-    picked when it is ``complete`` — so no extra version digging happens here. A same-model review
-    counts: VER-03 requires disclosing the missing independence, not withholding the story.
+    non-None when their own review passed (VER-05/06), and the translation row is only picked when
+    it is ``complete`` — so no extra version digging happens here. A same-model review counts:
+    VER-03 requires disclosing the missing independence, not withholding the story.
     """
-    if requires_full_translation() and rights != FULL:
-        # Rights stay a ceiling: below `full` the article can never satisfy this policy, whatever
-        # its summary or translation does — that is the deepest reason, so it is reported first.
+    if rights != FULL:
+        # Rights stay a ceiling: below `full` the article can never satisfy D-038, whatever its
+        # summary or translation does — that is the deepest reason, so it is reported first.
         return CAUSE_RIGHTS
-    if requires_full_translation() and scope in EXCERPT_SCOPES:
+    if scope in EXCERPT_SCOPES:
         # A complete translation of a teaser is not the article (D-036): kexue.fm's feed openings.
         return CAUSE_TEXT
     if requires_summary() and summary is None:
         return CAUSE_SUMMARY
-    if requires_full_translation() and (mode != FULL or translation is None):
+    if mode != FULL or translation is None:
         return CAUSE_TRANSLATION
     return None
 

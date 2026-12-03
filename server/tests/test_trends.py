@@ -58,7 +58,7 @@ def add_source(
     name: str = "Example Source",
     source_type: str = "independent_blog",
     affiliation: str | None = None,
-    rights_mode: str = "summary_only",
+    rights_mode: str = "full",
     poll_interval_s: int = 3600,
     last_success: datetime | None = ...,  # type: ignore[assignment]
     enabled: bool = True,
@@ -118,7 +118,7 @@ def publish_article(
     forms: tuple[str, ...] = ("news",),
     summary_status: str = "passed",
     status: str = "published",
-    mode: str = "summary_only",
+    mode: str = "full",
 ) -> str:
     """Insert source→article→revision→classification→summary→snapshot in one go."""
     published = _ago(hours=2) if published is ... else published
@@ -140,7 +140,7 @@ def publish_article(
             """
             INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title,
                                            extraction_scope, parser_version, rights_mode)
-            VALUES (%s, %s, 1, %s, %s, 'full_text', 'fixture', 'summary_only')
+            VALUES (%s, %s, 1, %s, %s, 'full_text', 'fixture', 'full')
             """,
             (rev_id, art_id, new_id("h"), title),
         )
@@ -872,7 +872,7 @@ def test_reconcile_handler_sweeps_health_leases_and_rights(clean_db):
     with db.conn() as c:  # registered long ago and never polled: also unhealthy
         c.execute("UPDATE sources SET created_at = now() - interval '3 days' WHERE id = 'src-never'")
     add_source("src-restrict", name="Example Restricted", rights_mode="link_only")
-    publish_article("src-restrict", data=_release_data(), mode="summary_only")
+    publish_article("src-restrict", data=_release_data(), mode="full")
 
     with db.conn() as c:
         c.execute("INSERT INTO jobs (kind, idempotency_key, payload, state) VALUES "
@@ -910,7 +910,7 @@ def test_reconcile_calls_publish_when_the_stage_exists(clean_db, monkeypatch):
     monkeypatch.setitem(sys.modules, "cain.publish.snapshot", module)
 
     add_source("src-restrict", name="Example Restricted", rights_mode="link_only")
-    art = publish_article("src-restrict", data=_release_data(), mode="excerpt")
+    art = publish_article("src-restrict", data=_release_data(), mode="full")
     result = runner.HANDLERS["reconcile"](_job("reconcile", {}))
     assert calls == [art]
     assert result["revalidate"]["attempts"] == 1

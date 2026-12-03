@@ -77,7 +77,7 @@ Tests never call the internet or a real model. CI (`.github/workflows/ci.yml`) r
 
 - Secrets and URLs: environment variables `CAIN_*` (see `.env.example` and `server/src/cain/config.py`).
 - Behaviour: `server/config/pipeline.toml`, re-read live by the worker. It sets the model per role, concurrency per
-  model, the publication policy (ADR 0005: `[publication] require_full_translation`,
+  model, the publication policy (full translations only, D-038; `[publication]`
   `require_summary`, `max_chars`), daily/monthly token budgets, queue order, cadences, retention windows, ranking and
   trend weights. See the `tune-pipeline` skill.
 - Sources: `server/config/sources.yaml`. See the `add-source` skill.

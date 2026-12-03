@@ -163,8 +163,8 @@ const detailWithSnapshots = {
   },
   revisions: [], classifications: [], scores: [], summaries: [], translations: [], runs: [],
   snapshots: [
-    { id: 'snap_1', mode: 'summary_only', mode_reason: null, published_at: '2026-01-01T00:00:00Z', withdrawn_at: null },
-    { id: 'snap_2', mode: 'excerpt', mode_reason: null, published_at: '2026-01-02T00:00:00Z', withdrawn_at: null },
+    { id: 'snap_1', mode: 'full', mode_reason: null, published_at: '2026-01-01T00:00:00Z', withdrawn_at: null },
+    { id: 'snap_2', mode: 'full', mode_reason: null, published_at: '2026-01-02T00:00:00Z', withdrawn_at: null },
   ],
 }
 
@@ -304,11 +304,11 @@ describe('publication snapshot rollback (PROV-04)', () => {
     await userEvent.click(screen.getByTestId('rollback-submit-snap_1'))
     expect(callsTo(fn, 'POST', '/api/admin/articles/art_1/rollback').length).toBe(0)
 
-    await userEvent.type(screen.getByTestId('rollback-reason-snap_1'), 'excerpt rights withdrawn')
+    await userEvent.type(screen.getByTestId('rollback-reason-snap_1'), 'rights withdrawn')
     await userEvent.click(screen.getByTestId('rollback-submit-snap_1'))
     await waitFor(() =>
       expect(sentBody(fn, '/api/admin/articles/art_1/rollback')).toEqual({
-        snapshot_id: 'snap_1', reason: 'excerpt rights withdrawn',
+        snapshot_id: 'snap_1', reason: 'rights withdrawn',
       }),
     )
   }, 15000)
@@ -531,6 +531,29 @@ describe('rights basis options (ADR 0005)', () => {
     expect(options).toEqual(['unknown', 'public_feed_summary', 'owned_fixture', 'owner_accepted'])
     // the current ceiling of this source is shown where the form is labelled
     expect(screen.getByTestId('rights-form').textContent).toContain('currently full')
+  })
+})
+
+describe('rights mode options (D-038)', () => {
+  it('offers exactly link_only and full on the source rights form', async () => {
+    mockGapFetch()
+    renderAdmin('/admin/sources/src_lab')
+    await screen.findByTestId('rights-form')
+    const mode = screen.getByTestId('rights-mode') as HTMLSelectElement
+    expect(Array.from(mode.options).map((o) => o.value)).toEqual(['link_only', 'full'])
+    // the source's own ceiling is still what it was
+    expect(mode.value).toBe('full')
+  })
+
+  it('offers them on the new-source form too, defaulting to the safe link_only', async () => {
+    mockGapFetch()
+    renderAdmin('/admin/sources')
+    await screen.findByTestId('sources-table')
+    await userEvent.click(screen.getByTestId('add-source-toggle'))
+    await screen.findByTestId('add-source-form')
+    const mode = screen.getByTestId('as-rights') as HTMLSelectElement
+    expect(Array.from(mode.options).map((o) => o.value)).toEqual(['link_only', 'full'])
+    expect(mode.value).toBe('link_only')
   })
 })
 

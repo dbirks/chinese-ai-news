@@ -45,7 +45,7 @@ def add_source(sid="src-exlab", name="Example Lab") -> str:
             "INSERT INTO sources (id, name, homepage, source_type, adapter, enabled, rights_mode,"
             " last_success_at, consecutive_errors)"
             " VALUES (%s, %s, 'https://example.org', 'independent_blog', 'rss', true,"
-            " 'summary_only', %s, 0)",
+            " 'full', %s, 0)",
             (sid, name, datetime.now(UTC) - timedelta(minutes=10)),
         )
     return sid
@@ -72,13 +72,13 @@ def add_article(source: str, *, title_en="A synthetic story", section="models_re
             "discovered_at": _ago(hours=1),
             "is_archival": False,
             "teaser": list(teaser),
-            "mode": "summary_only",
+            "mode": "full",
             "original_url": f"https://example.org/{art_id}",
             "why_selected": None,
             "score": 0.5,
             "dither_seed": 42,
             "tldr": None,
-            "reading": {"mode": "summary_only", "reason": "fixture", "segments": []},
+            "reading": {"mode": "full", "reason": "fixture", "segments": []},
             "annotations": [],
             "entities": [],
             "provenance": {"source_published_at": published_at, "discovered_at": _ago(hours=1),
@@ -101,7 +101,7 @@ def add_article(source: str, *, title_en="A synthetic story", section="models_re
             """
             INSERT INTO article_revisions (id, article_id, ordinal, content_hash, title,
                                            extraction_scope, parser_version, rights_mode)
-            VALUES (%s, %s, 1, %s, %s, 'full_text', 'test', 'summary_only')
+            VALUES (%s, %s, 1, %s, %s, 'full_text', 'test', 'full')
             """,
             (rev_id, art_id, new_id("h"), title_en),
         )
@@ -110,7 +110,7 @@ def add_article(source: str, *, title_en="A synthetic story", section="models_re
             INSERT INTO publication_snapshots (id, article_id, revision_id, mode, mode_reason,
                                                public_doc, search_text, search_tsv,
                                                withdrawn_at, withdrawn_reason)
-            VALUES (%s, %s, %s, 'summary_only', 'fixture', %s, '', to_tsvector('simple', ''),
+            VALUES (%s, %s, %s, 'full', 'fixture', %s, '', to_tsvector('simple', ''),
                     %s, %s)
             """,
             (snap_id, art_id, rev_id, Jsonb(doc),

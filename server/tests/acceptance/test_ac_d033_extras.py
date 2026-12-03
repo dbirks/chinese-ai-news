@@ -205,8 +205,8 @@ def test_a_story_that_is_not_a_voice_is_never_asked_for_a_quote(pipe, client, fa
 
 
 def test_an_untranslated_story_waits_for_its_translation(pipe, client, fake):
-    """A summary-only source has no English on the page, so there is nothing to quote (RIGHTS-02)."""
-    pipe.source("d33_limited", rights_mode="summary_only",
+    """A link_only source publishes nothing, so there is no English text to quote (RIGHTS-02, D-038)."""
+    pipe.source("d33_limited", rights_mode="link_only", rights_basis="unknown",
                 items=[{"slug": "limited", "title": VOICE_TITLE, "paragraphs": VOICE_PARAS}])
     pipe.drain()
 
