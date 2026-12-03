@@ -166,79 +166,83 @@ def _applied_migrations(c: psycopg.Connection) -> list[str]:
     return [r["name"] for r in c.execute("SELECT name FROM schema_migrations ORDER BY name").fetchall()]
 
 
-def _copy_out(c: psycopg.Connection, table: str, columns: list[str]) -> bytes:
-    """Every row of one table as text-format ``COPY`` data (one physical line per row)."""
-    chunks: list[bytes] = []
+def _copy_out(c: psycopg.Connection, table: str, columns: list[str], fh: Any) -> int:
+    """Stream every row of one table as text-format ``COPY`` data into ``fh``; return the row count.
+
+    Streams chunk by chunk so memory stays flat however big the table is (D-039: buffering the whole
+    database OOM-killed the 512 MiB backup job once publication_snapshots passed ~460 MB).
+    """
+    rows = 0
+    prev_last = b"\n"  # a table's data starts at the beginning of a line
     with c.cursor() as cur, cur.copy(_copy_query(c, "TO STDOUT", table, columns)) as cp:
         while True:
             chunk = cp.read()
             if not chunk:
                 break
-            chunks.append(bytes(chunk))
-    data = b"".join(chunks)
-    # '#' opens a marker line and COPY does not escape it. Every dumped first column is a generated
-    # id/slug/date, so this is unreachable in practice — refuse loudly rather than write a file that
-    # would restore as something else.
-    if data.startswith(b"#") or b"\n#" in data:
-        raise BackupError(f"table {table}: a row starts with '#', which this dump format cannot frame")
-    return data
+            data = bytes(chunk)
+            # '#' opens a marker line and COPY does not escape it. Every dumped first column is a
+            # generated id/slug/date, so this is unreachable in practice — refuse loudly rather than
+            # write a file that would restore as something else. Checked across chunk boundaries.
+            if (prev_last == b"\n" and data.startswith(b"#")) or b"\n#" in data:
+                raise BackupError(f"table {table}: a row starts with '#', which this dump format cannot frame")
+            prev_last = data[-1:]
+            rows += data.count(b"\n")
+            fh.write(data)
+    return rows
 
 
 def dump(path: str, *, database_url: str | None = None) -> dict[str, Any]:
     """Write one gzip'd backup of the whole database to ``path``; return row counts and size.
 
     The read happens in a single REPEATABLE READ READ ONLY transaction, so the file is a consistent
-    snapshot of one moment instead of a race against the worker. The snapshot is assembled in memory
-    (the database holds articles and run diagnostics, not media) and written via a temporary file +
-    atomic rename, so an interrupted dump never leaves a half-written file that looks restorable.
+    snapshot of one moment instead of a race against the worker. Rows stream straight into a
+    temporary gzip file (constant memory) that is atomically renamed at the end, so an interrupted
+    dump never leaves a half-written file that looks restorable.
     """
     target = pathlib.Path(path)
-    conn = _connect(_resolve(database_url), read_only=True)
+    parent = target.parent
     try:
-        with conn.transaction():
-            _pin_text_format(conn)
-            order = _table_order(conn, _public_tables(conn))
-            header = {
-                "format": FORMAT,
-                "version": FORMAT_VERSION,
-                "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "database": conn.info.dbname,
-                "server_version": conn.info.server_version,
-                "schema_migrations": _applied_migrations(conn),
-                "tables": order,
-            }
-            blocks: list[bytes] = [(json.dumps(header, ensure_ascii=False) + "\n").encode("utf-8")]
-            counts: dict[str, int] = {}
-            for table in order:
-                columns = _columns(conn, table)
-                data = _copy_out(conn, table, columns)
-                blocks.append(f"{TABLE_PREFIX}{table} {','.join(columns)}\n".encode())
-                if data:
-                    blocks.append(data)
-                blocks.append(TABLE_END.encode("utf-8") + b"\n")
-                counts[table] = data.count(b"\n")
-    except psycopg.Error as exc:
-        raise BackupError(f"backup read failed ({type(exc).__name__}): {exc}") from exc
-    finally:
-        conn.close()
-
-    try:
-        parent = target.parent
         if str(parent) not in ("", "."):
             parent.mkdir(parents=True, exist_ok=True)
-        staging = target.with_name(target.name + ".tmp")
-        try:
-            with gzip.open(staging, "wb", compresslevel=6) as fh:
-                for block in blocks:
-                    fh.write(block)
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(staging, target)
-        except BaseException:
-            staging.unlink(missing_ok=True)
-            raise
     except OSError as exc:
         raise BackupError(f"cannot write backup file {target}: {exc}") from exc
+    staging = target.with_name(target.name + ".tmp")
+    counts: dict[str, int] = {}
+    conn = _connect(_resolve(database_url), read_only=True)
+    try:
+        with gzip.open(staging, "wb", compresslevel=6) as fh:
+            with conn.transaction():
+                _pin_text_format(conn)
+                order = _table_order(conn, _public_tables(conn))
+                header = {
+                    "format": FORMAT,
+                    "version": FORMAT_VERSION,
+                    "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    "database": conn.info.dbname,
+                    "server_version": conn.info.server_version,
+                    "schema_migrations": _applied_migrations(conn),
+                    "tables": order,
+                }
+                fh.write((json.dumps(header, ensure_ascii=False) + "\n").encode("utf-8"))
+                for table in order:
+                    columns = _columns(conn, table)
+                    fh.write(f"{TABLE_PREFIX}{table} {','.join(columns)}\n".encode())
+                    counts[table] = _copy_out(conn, table, columns, fh)
+                    fh.write(TABLE_END.encode("utf-8") + b"\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(staging, target)
+    except psycopg.Error as exc:
+        staging.unlink(missing_ok=True)
+        raise BackupError(f"backup read failed ({type(exc).__name__}): {exc}") from exc
+    except OSError as exc:
+        staging.unlink(missing_ok=True)
+        raise BackupError(f"cannot write backup file {target}: {exc}") from exc
+    except BaseException:
+        staging.unlink(missing_ok=True)
+        raise
+    finally:
+        conn.close()
 
     size = target.stat().st_size
     logger.info("backup written", extra={"path": str(target), "tables": len(counts), "bytes": size})
