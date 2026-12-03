@@ -11,6 +11,7 @@ import { GlossaryPage } from './pages/GlossaryPage'
 import { GlossaryEntryPage } from './pages/GlossaryEntryPage'
 import { SavedPage } from './pages/SavedPage'
 import { SourcesPage } from './pages/SourcesPage'
+import { FeedsPage } from './pages/FeedsPage'
 import { PeoplePage } from './pages/PeoplePage'
 import { SearchPage } from './pages/SearchPage'
 import { AdminPage } from './pages/AdminPage'
@@ -31,6 +32,7 @@ export function AppRoutes() {
         <Route path="glossary/:id" element={<GlossaryEntryPage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="sources" element={<SourcesPage />} />
+        <Route path="feeds" element={<FeedsPage />} />
         <Route path="people/:id" element={<PeoplePage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="*" element={<NotFoundPage />} />

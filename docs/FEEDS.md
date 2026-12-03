@@ -15,7 +15,9 @@ non-suppressed stories only.
 Sections: `models_research`, `voices`, `open_source`, `industry_society` (404 otherwise; `voices`
 uses the same personal-blog rule as the API, D-034). Every feed is announced with
 `<link rel="alternate">` autodiscovery in `web/index.html` — readers/agents find feeds without
-guessing URLs (rssboard.org/rss-autodiscovery; specification.website feed-discovery).
+guessing URLs (rssboard.org/rss-autodiscovery; specification.website feed-discovery). People find
+them on the `/feeds` page (`web/src/pages/FeedsPage.tsx`, linked from the footer); keep its `FEEDS`
+list in step with the server routes. In dev, `web/vite.config.ts` proxies the feed URLs to the API.
 
 Wiring: `app.include_router(syndication.router)` must run **before** `_mount_spa(app)` in
 `create_app()` (next to the `public` router), otherwise the SPA catch-all `/{full_path:path}`

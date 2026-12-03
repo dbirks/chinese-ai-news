@@ -16,13 +16,14 @@ function renderFooter() {
 }
 
 describe('footer', () => {
-  it('is the wordmark plus one Sources link and nothing else', () => {
+  it('is the wordmark plus the Sources and Feeds links and nothing else', () => {
     renderFooter()
     const footer = screen.getByTestId('site-footer')
     const links = Array.from(footer.querySelectorAll('a'))
     expect(links.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
       ['/', 'Chinese AI News'],
       ['/sources', 'Sources'],
+      ['/feeds', 'Feeds'],
     ])
     // the About link and the notes (machine-generated disclaimer, font credit) are gone
     expect(screen.queryByText(/About/)).toBeNull()
@@ -35,7 +36,7 @@ describe('footer', () => {
     // no stacked column any more: the bar holds the inner row and nothing else
     expect(footer.children).toHaveLength(1)
     const inner = footer.children[0]
-    expect(Array.from(inner.children).map((el) => el.tagName)).toEqual(['A', 'A'])
+    expect(Array.from(inner.children).map((el) => el.tagName)).toEqual(['A', 'A', 'A'])
     // the Sources link carries its own class (underlined, not colour-only: axe link-in-text-block)
     const link = screen.getByRole('link', { name: 'Sources' })
     expect(link.className).toContain('link')

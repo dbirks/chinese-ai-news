@@ -9,7 +9,7 @@ export default defineConfig({
   // fell under Vite's 4 KB inline limit; the CSP (`font-src 'self'`) then blocked them and those characters fell
   // back to another face. Other small assets keep the default behaviour.
   build: { assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined) },
-  server: { port: Number(process.env.PORT ?? 5173), strictPort: true, proxy: { '/api': api } },
+  server: { port: Number(process.env.PORT ?? 5173), strictPort: true, proxy: { '/api': api, '/feed.xml': api, '/rss.xml': api, '^/feeds/.*\.(xml|rss)$': api } },
   preview: { port: Number(process.env.PORT ?? 4173), strictPort: true },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 })
