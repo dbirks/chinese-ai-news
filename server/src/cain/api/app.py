@@ -36,7 +36,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]  # <repo>/web/dist lives
 
 logger = log.get("api.app")
 
-CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+CSP = ("default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
        "font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
        "base-uri 'none'; object-src 'none'")
 PERMISSIONS_POLICY = ("accelerometer=(), attribution-reporting=(), autoplay=(), camera=(), "
