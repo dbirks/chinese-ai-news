@@ -18,7 +18,7 @@ sources:
     enabled: true
     poll_interval_s: 3600
     priority: 80
-    rights_mode: summary_only
+    rights_mode: link_only
     rights_basis: owned_fixture
     allow_model_processing: true
     attribution: "© Example Lab (synthetic)"
@@ -61,6 +61,6 @@ sources:
     adapter_config:
       feed_url: http://example.test/gamma/feed.xml
     enabled: true
-    rights_mode: excerpt
+    rights_mode: full
     rights_basis: "permission:fixture"
-    max_excerpt_chars: 900
+    max_excerpt_chars: 0
