@@ -308,7 +308,7 @@ def test_oversized_body_is_refused_early(client, path):
 def test_body_limit_is_configurable(client, monkeypatch):
     monkeypatch.setattr(config.settings(), "api_max_body_bytes", 1024)
     ok = client.post("/api/admin/login", json={"token": "nope"})
-    assert ok.status_code in (401, 403)
+    assert ok.status_code in (401, 403, 503)  # 503 only while admin login is disabled (no token)
     big = client.post("/api/admin/login", content=b'{"token":"' + b"a" * 2000 + b'"}',
                       headers={"Content-Type": "application/json"})
     assert big.status_code == 413
