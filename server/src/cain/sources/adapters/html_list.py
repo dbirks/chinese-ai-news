@@ -11,20 +11,24 @@ from zoneinfo import ZoneInfo
 
 from selectolax.lexbor import LexborHTMLParser
 
-from cain.extract.urls import canonicalize
 from cain.fetch import robots, safe
 from cain.sources.adapters.base import (
     FeedItem,
     PollResult,
+    cap_title,
     carry_validators,
     clean_ws,
     decode_html,
+    item_url,
+    markup_within_limits,
     parse_date,
     plain_text,
     truncate,
 )
 
 DEFAULT_MAX_ITEMS = 30
+#: hard ceiling on ``adapter_config.max_items``: a source row may ask for fewer, never for more
+HARD_MAX_ITEMS = 200
 
 
 class HtmlListAdapter:
@@ -52,12 +56,17 @@ class HtmlListAdapter:
                 items=[], not_modified=True, etag=etag, last_modified=last_modified,
                 status=result.status, final_url=result.final_url,
             )
-
-        items = _extract(
-            decode_html(result.body, result.headers),
-            base_url=result.final_url or list_url,
-            config=config,
-        )
+        if robots.redirect_disallowed(list_url, result.final_url):
+            raise safe.FetchError("rights", "robots_disallowed_after_redirect")
+        html = decode_html(result.body, result.headers)
+        if not markup_within_limits(html):
+            # Either too deeply nested or too many elements for a parser: see MAX_PARSE_DEPTH. A list
+            # page we cannot parse is a parse error, never a silently empty/again-old source.
+            raise safe.FetchError(
+                "permanent", f"parse: list markup exceeds the parser limits ({len(html)} chars)",
+                status=result.status,
+            )
+        items = _extract(html, base_url=result.final_url or list_url, config=config)
         return PollResult(
             items=items, not_modified=False, etag=etag, last_modified=last_modified,
             status=result.status, final_url=result.final_url,
@@ -73,6 +82,7 @@ def _extract(html: str, *, base_url: str, config: dict) -> list[FeedItem]:
             raise ValueError
     except (TypeError, ValueError):
         raise safe.FetchError("permanent", f"adapter_config.max_items must be a positive int: {raw_max!r}")
+    max_items = min(max_items, HARD_MAX_ITEMS)
     tz = config.get("tz")
     date_format = config.get("date_format")
 
@@ -84,15 +94,15 @@ def _extract(html: str, *, base_url: str, config: dict) -> list[FeedItem]:
         if link_node is None:
             continue
         href = (link_node.attributes.get("href") or "").strip()
-        if not href or href.lower().startswith(("javascript:", "mailto:", "#")):
+        if not href:
             continue
-        url = canonicalize(href, base=base_url)
-        if not url.startswith(("http://", "https://")) or url in seen:
+        url = item_url(href, base=base_url)
+        if url is None or url in seen:
             continue
         seen.add(url)
 
         title_node = node.css_first(config["title"]) if config.get("title") else None
-        title = clean_ws(title_node.text() if title_node is not None else link_node.text())
+        title = cap_title(title_node.text() if title_node is not None else link_node.text())
         if not title:
             continue
 
@@ -127,7 +137,7 @@ def _date(node, config: dict, *, tz, date_format) -> tuple:
     if date_node is None:
         return None, None
     attr = config.get("date_attr")
-    raw = (date_node.attributes.get(attr) or "").strip() if attr else clean_ws(date_node.text())
+    raw = clean_ws(date_node.attributes.get(attr)) if attr else clean_ws(date_node.text())
     if not raw:
         return None, None
     parsed = parse_date(raw, date_format=date_format, tz=tz)

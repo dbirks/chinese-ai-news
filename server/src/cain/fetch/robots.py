@@ -6,7 +6,9 @@ source, so we allow and simply do not cache (and log) so the next poll re-checks
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -21,6 +23,14 @@ USER_AGENT = "ChineseAINewsBot"
 CACHE_TTL_S = 24 * 3600
 ROBOTS_MAX_BYTES = 256_000
 MISSING_STATUSES = (404, 410)
+#: Origins whose rules we hold in memory. The key is derived from a *source-supplied* URL (every
+#: link in a feed can name another host), so an unbounded dict is a slow memory leak reachable by
+#: one hostile feed with ten thousand distinct hosts.
+MAX_CACHED_ORIGINS = 512
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+#: a hostname we may fetch: ASCII, lowercase, no percent-encoding, no funny business. IPv6 literals
+#: arrive from urlsplit without brackets and are checked canonically below.
+_HOST_OK = re.compile(r"[a-z0-9](?:[a-z0-9._-]{0,251}[a-z0-9])?")
 
 
 @dataclass
@@ -40,10 +50,52 @@ _cache: dict[str, _Entry] = {}
 
 
 def origin_of(url: str) -> str:
+    """Cache/robots key for a URL: lowercase scheme+host, userinfo dropped, default port dropped.
+
+    Dropping userinfo matters twice over: the origin is the key of a shared cache, and
+    ``http://x@victim.example`` and ``http://victim.example`` are the same site whose one robots.txt
+    governs both — so they must not be allowed to hold separate decisions.
+    """
     parts = urlsplit(url)
     if not parts.scheme or not parts.netloc:
         raise safe.FetchError("permanent", f"not an origin-carrying url: {url}")
-    return f"{parts.scheme.lower()}://{parts.netloc.lower()}"
+    scheme = parts.scheme.lower()
+    try:
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError as exc:
+        raise safe.FetchError("permanent", f"malformed host in url: {url}") from exc
+    if not host or "%" in host:
+        raise safe.FetchError("permanent", f"malformed host in url: {url}")
+    if ":" in host:  # IPv6 literal: only the canonical spelling
+        try:
+            if str(ipaddress.ip_address(host)) != host:
+                raise ValueError
+        except ValueError:
+            raise safe.FetchError("permanent", f"malformed host in url: {url}") from None
+    elif not _HOST_OK.fullmatch(host):
+        raise safe.FetchError("permanent", f"malformed host in url: {url}")
+    if ":" in host:
+        host = f"[{host}]"
+    if port is None or _DEFAULT_PORTS.get(scheme) == port:
+        return f"{scheme}://{host}"
+    return f"{scheme}://{host}:{port}"
+
+
+def redirect_disallowed(original_url: str, final_url: str, *, user_agent: str = USER_AGENT) -> bool:
+    """Did a redirect move us to another origin whose own robots.txt forbids the destination?
+
+    ``allowed()`` can only speak for the URL it was given; following a redirect to a host that says
+    no would make our robots compliance a joke, so adapters ask this after the fetch.
+    """
+    if not final_url or final_url == original_url:
+        return False
+    try:
+        if origin_of(original_url) == origin_of(final_url):
+            return False
+        return not allowed(final_url, user_agent=user_agent)
+    except safe.FetchError:
+        return True  # an origin we cannot even name is not permission to fetch it
 
 
 def reset() -> None:
@@ -55,6 +107,20 @@ def reset() -> None:
 def cached_origins() -> list[str]:
     with _lock:
         return sorted(_cache)
+
+
+def _remember(origin: str, entry: _Entry) -> None:
+    """Store one decision, keeping the cache bounded (see MAX_CACHED_ORIGINS)."""
+    with _lock:
+        if origin not in _cache and len(_cache) >= MAX_CACHED_ORIGINS:
+            for stale in [key for key, val in _cache.items() if val.expires_at <= time.monotonic()]:
+                _cache.pop(stale, None)
+            while len(_cache) >= MAX_CACHED_ORIGINS:
+                _cache.pop(min(_cache, key=lambda key: _cache[key].expires_at))
+        if entry.expires_at > time.monotonic():
+            _cache[origin] = entry
+        else:
+            _cache.pop(origin, None)
 
 
 def _decide(entry: _Entry, url: str, user_agent: str) -> bool:
@@ -103,9 +169,5 @@ def allowed(url: str, *, user_agent: str = USER_AGENT) -> bool:
         if entry is not None and entry.expires_at > now:
             return _decide(entry, url, user_agent)
     entry = _load(origin, user_agent)
-    with _lock:
-        if entry.expires_at > time.monotonic():
-            _cache[origin] = entry
-        else:
-            _cache.pop(origin, None)
+    _remember(origin, entry)
     return _decide(entry, url, user_agent)

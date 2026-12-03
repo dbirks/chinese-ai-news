@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NoReturn
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -40,7 +40,13 @@ from cain.jobs import queue
 from cain.jobs.runner import PermanentError, RightsDenied, TransientError, register
 from cain.pipeline import state
 from cain.sources import registry as source_registry
-from cain.sources.adapters.base import parse_date
+from cain.sources.adapters.base import (
+    MAX_PARSE_DEPTH,
+    MAX_PARSE_TAGS,
+    markup_within_limits,
+    parse_date,
+    sanitize_text,
+)
 
 logger = log.get("pipeline.extract")
 
@@ -66,6 +72,19 @@ def _content_allowed(headers: dict[str, str]) -> bool:
     return _content_type(headers) in TEXT_CONTENT_TYPES
 
 
+def _unparseable_reason(html: str) -> str | None:
+    """Why this markup may not be handed to a parser (None means it may).
+
+    Same rule as the adapters (``MAX_PARSE_DEPTH``): a page of 200 000 nested ``<div>`` takes
+    quadratic time in Lexbor and would pin a worker for minutes, with retries making it a standing
+    denial of service. Such a page is recorded as ``unsupported`` and the feed text is used.
+    """
+    if markup_within_limits(html):
+        return None
+    return (f"markup exceeds the parser limits ({len(html)} chars; "
+            f"depth>{MAX_PARSE_DEPTH} or elements>{MAX_PARSE_TAGS})")
+
+
 # ───────────────────── published date (ING-05; ADR 0005) ─────────────────────
 #: the places a page may declare its own publication date, in the order we trust them. The name of
 #: the one that worked is stored in ``article_revisions.raw_meta.published_at_source`` so "source
@@ -81,6 +100,10 @@ _META_PUBLISHED_TIME = "meta[property='article:published_time']"
 _META_NAMED = "meta[name=pubdate], meta[name=publishdate], meta[name=date], meta[name=publication-date]"
 #: JSON-LD nodes worth believing a date from, by @type keyword (ING-05: never invent one)
 _LD_ARTICLE_TYPES = ("article", "posting", "review", "webpage")
+#: a script block bigger than this is not metadata, and a JSON document nested deeper than this is
+#: not either (SEC-02: untrusted structure must not cost unbounded time or stack)
+MAX_JSONLD_CHARS = 200_000
+_LD_MAX_DEPTH = 60
 
 
 def _content_values(tree: LexborHTMLParser, selector: str) -> list[str]:
@@ -105,19 +128,25 @@ def _time_values(tree: LexborHTMLParser) -> list[str]:
     return out
 
 
-def _ld_nodes(data: Any) -> list[dict[str, Any]]:
-    """Every object in a JSON-LD document, ``@graph``/array nesting flattened, in document order."""
+def _ld_nodes(data: Any, _depth: int = 0) -> list[dict[str, Any]]:
+    """Every object in a JSON-LD document, ``@graph``/array nesting flattened, in document order.
+
+    Depth-capped: the document is untrusted, and a 100 000-level array would otherwise take the
+    recursion limit down with it.
+    """
     nodes: list[dict[str, Any]] = []
+    if _depth > _LD_MAX_DEPTH:
+        return nodes
     if isinstance(data, dict):
         nodes.append(data)
         for key in ("@graph", "mainEntity", "itemListElement"):
-            nodes.extend(_ld_nodes(data.get(key)))
+            nodes.extend(_ld_nodes(data.get(key), _depth + 1))
         for value in data.values():
             if isinstance(value, list):
-                nodes.extend(_ld_nodes(value))
+                nodes.extend(_ld_nodes(value, _depth + 1))
     elif isinstance(data, list):
         for item in data:
-            nodes.extend(_ld_nodes(item))
+            nodes.extend(_ld_nodes(item, _depth + 1))
     return nodes
 
 
@@ -127,13 +156,17 @@ def _jsonld_values(tree: LexborHTMLParser) -> list[str]:
     other: list[str] = []
     for node in tree.css('script[type="application/ld+json"], script[type="application/ld+json; charset=utf-8"]'):
         raw = (node.text() or "").strip()
-        if not raw:
-            continue
+        if not raw or len(raw) > MAX_JSONLD_CHARS:
+            continue  # a malformed or absurdly large block is not evidence of anything
         try:
             data = json.loads(raw)
-        except ValueError:
-            continue  # a malformed block is not evidence of anything
-        for obj in _ld_nodes(data):
+        except (ValueError, RecursionError):
+            continue  # a hostile nesting depth is a refusal to say anything, not a crash
+        try:
+            nodes = _ld_nodes(data)
+        except RecursionError:  # pragma: no cover - json already refuses to build such a tree
+            continue
+        for obj in nodes:
             value = obj.get("datePublished")
             if not isinstance(value, str) or not value.strip():
                 continue
@@ -240,6 +273,24 @@ def _rights_revision(article: dict, source: dict, reason: str) -> str:
     return revision_id
 
 
+def _robots_blocked_revision(article: dict, source: dict, *, url: str, reason: str,
+                            status: int | None = None) -> NoReturn:
+    """Keep the feed text, mark the revision blocked, and stop the job (no body was used)."""
+    excerpt = article.get("feed_summary")
+    scope = "feed_excerpt" if excerpt else "title_only"
+    segments = [{"kind": "p", "text": excerpt}] if excerpt else []
+    content_hash = sha256_text(normalize_text(excerpt or article["original_title"]))
+    if _existing_revision_id(article["id"], content_hash) is None:
+        _insert_revision(article, source, scope=scope, status="blocked", stored_text=True,
+                         title=article["original_title"], segments=segments,
+                         content_hash=content_hash, simhash=None, reason=reason)
+    with db.conn() as c:
+        state.transition(c, article["id"], "blocked", "robots disallowed")
+    logger.info("robots disallowed for the article URL", extra={"article_id": article["id"],
+                                                                "http_status": status, "reason": reason})
+    raise RightsDenied(f"robots disallowed for {url}")
+
+
 def _feed_only_revision(article: dict, source: dict, *, status: str, reason: str) -> dict[str, Any]:
     """Revise from what the *feed* gave us when the page body could not be used (SEC-02).
 
@@ -270,6 +321,8 @@ def _feed_only_revision(article: dict, source: dict, *, status: str, reason: str
 def _teaser_revision(article: dict, source: dict, teaser_html: str, *, url: str,
                      reason: str) -> dict[str, Any]:
     """The feed's teaser as a ``feed_excerpt`` revision (D-036): kept and screened, never full text."""
+    if _unparseable_reason(teaser_html) is not None:
+        return _feed_only_revision(article, source, status="unsupported", reason="feed teaser unparseable")
     extracted = extract_article(teaser_html, url, feed_title=article["original_title"])
     segments = extracted.segments
     if not segments:
@@ -298,8 +351,15 @@ def _insert_revision(article: dict, source: dict, *, scope: str, status: str, st
                      published_raw: str | None = None, origin: str = "page",
                      language: str | None = None,
                      published_source: str | None = None) -> str:
-    """Create revision + segments in one transaction; returns the new revision id."""
+    """Create revision + segments in one transaction; returns the new revision id.
+
+    Title, every segment and the raw date string pass through :func:`sanitize_text` here: this is the
+    single place page/feed text reaches the database, and Postgres rejects a NUL byte outright, so one
+    hostile 0x00 would otherwise fail the whole transaction (and the article with it).
+    """
     revision_id = ids.new_id("rev")
+    title = sanitize_text(title) or ""
+    published_raw = sanitize_text(published_raw)
     rights_decision = {
         "basis": source.get("rights_basis") or "unknown",
         "source_mode": source.get("rights_mode"),
@@ -333,7 +393,7 @@ def _insert_revision(article: dict, source: dict, *, scope: str, status: str, st
              stored_text, Jsonb(raw_meta)),
         )
         for idx, seg in enumerate(segments, start=1):
-            text = seg["text"] if isinstance(seg, dict) else seg.text
+            text = sanitize_text(seg["text"] if isinstance(seg, dict) else seg.text) or ""
             kind = seg["kind"] if isinstance(seg, dict) else seg.kind
             c.execute(
                 """
@@ -449,18 +509,7 @@ def handle(job: queue.Job) -> dict:
     except FetchError as exc:  # an unparseable/unreachable origin is not permission to fetch
         permitted, robots_error = False, str(exc)
     if not permitted:
-        excerpt = article.get("feed_summary")
-        scope = "feed_excerpt" if excerpt else "title_only"
-        segments = [{"kind": "p", "text": excerpt}] if excerpt else []
-        content_hash = sha256_text(normalize_text(excerpt or article["original_title"]))
-        if _existing_revision_id(article_id, content_hash) is None:
-            _insert_revision(article, source, scope=scope, status="blocked", stored_text=True,
-                             title=article["original_title"], segments=segments,
-                             content_hash=content_hash, simhash=None,
-                             reason=f"robots: {robots_error}")
-        with db.conn() as c:
-            state.transition(c, article_id, "blocked", "robots disallowed")
-        raise RightsDenied(f"robots disallowed for {url}")
+        return _robots_blocked_revision(article, source, url=url, reason=f"robots: {robots_error}")
 
     # 3. body: feed-provided content, else one fetch. A feed body that is only a teaser (ends in a
     #    "more" link, D-036) is not the article: read the page, and keep the teaser only as an excerpt.
@@ -468,6 +517,8 @@ def handle(job: queue.Job) -> dict:
     teaser_html: str | None = None
     if html and feed_body_truncated(html):
         teaser_html, html = html, None
+    if html and _unparseable_reason(html) is not None:
+        html = None  # feed body we must not hand to a parser: ask the page instead
     if not html:
         timeout_s = float((pipeline_config().get("timeouts") or {}).get("fetch_s", 30))
         try:
@@ -488,16 +539,25 @@ def handle(job: queue.Job) -> dict:
                 raise PermanentError(str(exc)) from exc
             raise TransientError(str(exc)) from exc
 
+        # SEC-02: the redirect may have moved us to another host, whose own robots.txt governs the
+        # document we actually got; the file we checked was the one for the URL we asked for.
+        if robots.redirect_disallowed(url, getattr(result, "final_url", "")):
+            return _robots_blocked_revision(article, source, url=url,
+                                           reason="robots: disallowed after redirect",
+                                           status=result.status)
         # SEC-02: trust the declared type. A PDF/image/JSON body is not a page: keep what the feed
         # already gave us and say so in extraction_status instead of parsing bytes as HTML.
         if not _content_allowed(result.headers):
             return _feed_only_revision(article, source, status="unsupported",
                                        reason=f"content-type: {_content_type(result.headers) or 'missing'}")
-        html = result.body.decode("utf-8", "replace")
+        html = sanitize_text(result.body.decode("utf-8", "replace")) or ""
 
     # 4. extract + segment
     if not (html or "").strip():  # a 200 with no body is a flaky answer, not an empty article
         raise TransientError(f"empty response body for {url}")
+    unparseable = _unparseable_reason(html)
+    if unparseable is not None:
+        return _feed_only_revision(article, source, status="unsupported", reason=unparseable)
     extracted: ExtractResult = extract_article(html, url, feed_title=article["original_title"])
     segments = extracted.segments
     scope = extracted.scope
