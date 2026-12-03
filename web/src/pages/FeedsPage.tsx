@@ -52,11 +52,7 @@ export function FeedsPage() {
             </li>
           ))}
         </ul>
-        <p className={styles.note}>
-          Each entry carries the story&apos;s headline, its key points and a credit to the original publisher, and
-          links to the full translation here and to the original. Feeds hold the latest 50 stories and update as
-          stories are published.
-        </p>
+        <p className={styles.note}>Each feed has the latest 100 stories.</p>
       </div>
     </main>
   )

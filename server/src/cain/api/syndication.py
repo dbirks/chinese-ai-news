@@ -33,7 +33,9 @@ ET.register_namespace("dc", DC_NS)
 ET.register_namespace("sy", SY_NS)
 ET.register_namespace("content", CONTENT_NS)
 SITE_NAME = "Chinese AI News"
-FEED_LIMIT = feeds.LIMIT_MAX  # 50
+#: Items per feed. 100 covers a day of new stories, so a reader that checks daily misses nothing;
+#: conditional GET keeps repeat polls cheap. The API pages at feeds.LIMIT_MAX, so this takes two pages.
+FEED_LIMIT = 100
 CACHE_MAX_AGE = 600
 
 # XML 1.0 forbids control chars other than \t \n \r; strip them or the document is invalid.
@@ -97,10 +99,17 @@ def _item_html(item: _Item) -> str:
 
 def _load_items(*, section: str | None) -> list[_Item]:
     base = _base_url()
-    page = (feeds.voices(limit=FEED_LIMIT) if section == "voices"
-            else feeds.latest(limit=FEED_LIMIT, section=section))
+    cards: list = []
+    cursor: str | None = None
+    while len(cards) < FEED_LIMIT:
+        page = (feeds.voices(cursor=cursor, limit=feeds.LIMIT_MAX) if section == "voices"
+                else feeds.latest(cursor=cursor, limit=feeds.LIMIT_MAX, section=section))
+        cards.extend(page.items)
+        cursor = page.next_cursor
+        if not cursor:
+            break
     items: list[_Item] = []
-    for card in page.items:
+    for card in cards[:FEED_LIMIT]:
         updated_dt = _parse_ts(card.discovered_at) or datetime.now(UTC)
         items.append(_Item(
             story_url=f"{base}/a/{card.id}",

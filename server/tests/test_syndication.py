@@ -162,6 +162,19 @@ def test_items_newest_first(client):
     assert [e.title for e in parsed.entries] == ["Newer story", "Older story"]
 
 
+def test_feed_holds_up_to_feed_limit_across_api_pages(client, monkeypatch):
+    # FEED_LIMIT is larger than one API page (feeds.LIMIT_MAX), so the feed walks the keyset cursor.
+    from cain.api import feeds, syndication
+    monkeypatch.setattr(feeds, "LIMIT_MAX", 3)
+    monkeypatch.setattr(syndication, "FEED_LIMIT", 7)
+    add_source()
+    for i in range(9):
+        add_article("src-exlab", title_en=f"Story {i}", published_at=_ago(minutes=10 + i))
+    parsed = feedparser.parse(client.get("/feed.xml").content)
+    titles = [e.title for e in parsed.entries]
+    assert len(titles) == 7 and len(set(titles)) == 7  # three pages walked, capped, no repeats
+
+
 def test_withdrawn_story_absent(client):
     add_source()
     add_article("src-exlab", title_en="Kept story", published_at=_ago(hours=3))

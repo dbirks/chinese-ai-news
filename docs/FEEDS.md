@@ -49,7 +49,8 @@ surface; add later if requested.
 
 ## Limits, dates, caching
 
-- 50 items per feed (`feeds.LIMIT_MAX`), newest first, one bounded query.
+- 100 items per feed (`syndication.FEED_LIMIT`), newest first: about a day of new stories, so a
+  reader that polls daily misses nothing. Two keyset pages of `feeds.LIMIT_MAX`.
 - HTTP: `Content-Type: application/atom+xml; charset=utf-8` / `application/rss+xml; charset=utf-8`,
   `Cache-Control: public, max-age=600` (pipeline cadence is ~15 min; conditional GET makes
   re-polls nearly free — ctrl.blog/entry/feed-caching; feedparser.readthedocs.io/http-etag).
