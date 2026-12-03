@@ -2,7 +2,7 @@
 # Requires .env with CAIN_LLM_API_KEY (see .env.example). Set CAIN_LLM_PROVIDER=fake for an offline demo.
 services:
   db:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: cain
       POSTGRES_PASSWORD: cain
