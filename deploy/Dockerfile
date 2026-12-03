@@ -40,7 +40,7 @@ COPY server/ ./
 RUN uv sync --frozen --no-dev
 
 # ---- runtime ----
-FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+FROM python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 RUN groupadd -g 10001 cain && useradd -r -u 10001 -g cain -m cain
 WORKDIR /app/server
 # tests/ (4.6 MB of pytest code and fixtures) and the dev caches have no business in a public image: they
