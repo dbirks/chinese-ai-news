@@ -56,6 +56,9 @@ def api(host: str = typer.Option("0.0.0.0", "--host"),
     """Run the public API (uvicorn)."""
     import uvicorn
 
+    from cain.config import apply_api_db_defaults
+    apply_api_db_defaults()  # fail-fast DB limits for the public process only (worker keeps patient ones)
+
     from cain.api.app import create_app
 
     _emit({"command": "api", "host": host, "port": port}, as_json,
