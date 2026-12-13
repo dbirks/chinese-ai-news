@@ -22,7 +22,7 @@ dependencies = [
     "selectolax>=1.0.2",
     "trafilatura>=2.4.0",
     "typer>=0.29.3",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
