@@ -8,6 +8,8 @@ describe('modelName', () => {
     expect(modelName('david-birks/qwen3-8-flash-next')).toBe('Qwen 3.8 Flash Next')
     expect(modelName('david-birks/inkling-2-mini')).toBe('Inkling 2 Mini')
     expect(modelName('qwen3-8-flash-next')).toBe('Qwen 3.8 Flash Next')
+    expect(modelName('david-birks/qwen4-35b-a3b')).toBe('Qwen4 35B-A3B')
+    expect(modelName('david-birks/nemochonk-nano')).toBe('NemoChonk Nano')
   })
 
   it('reads an unknown id as words, joining digit pairs with a dot', () => {

@@ -93,6 +93,9 @@ describe('home page', () => {
   })
 
   it('shows the source, age and form as the lead meta line', async () => {
+    // relativeAge() switches to a date after a week, so pin "now" to just after the fixture's top pick.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(new Date(fixture.top_pick!.published_at!).getTime() + 2 * 3600_000))
     renderHome(fixture)
     const pick = await screen.findByTestId('top-pick')
     const meta = pick.querySelector('[class*="meta"]')

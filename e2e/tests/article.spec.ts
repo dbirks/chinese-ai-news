@@ -132,8 +132,9 @@ test('"How this was made" names the models in friendly words and hides the audit
   await expect(made.getByRole('heading', { name: 'How this was made' })).toBeVisible()
 
   // PROV-02/03 as the owner specified: friendly names only, and both roles are on screen.
-  await expect(made).toContainText('Qwen 3.8 Flash Next')
-  await expect(made).toContainText('Qwen 3.8 27B') // D-035: the 27B reviews
+  // Current pipeline.toml models (2026-12-19): Qwen4 does the work, NemoChonk Nano reviews.
+  await expect(made).toContainText('Qwen4 35B-A3B')
+  await expect(made).toContainText('NemoChonk Nano')
   await expect(made.getByTestId('how-made-translated')).toContainText(/Translated by .* · checked by/)
   await expect(made.getByTestId('how-made-summary')).toContainText(/Summary by .* · checked by/)
   // A fidelity check is not a fact-check, and the page says so (VER-05).
@@ -141,7 +142,7 @@ test('"How this was made" names the models in friendly words and hides the audit
 
   // Exact ids, provider words and version stamps stay in the admin view, not on the page.
   const text = await made.innerText()
-  expect(text).not.toMatch(/qwen3-8-flash-next|inkling-2-mini|david-birks|fake|collective/i)
+  expect(text).not.toMatch(/qwen3-8-flash-next|inkling-2-mini|qwen4-35b-a3b|nemochonk-nano|david-birks|fake|collective/i)
 
   // The audit trail is collapsed until the reader opens it, and shows dates without times.
   const details = made.getByTestId('how-made-details')

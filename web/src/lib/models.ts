@@ -10,6 +10,8 @@ const KNOWN: Record<string, string> = {
   'qwen3-8-flash-next': 'Qwen 3.8 Flash Next',
   'inkling-2-mini': 'Inkling 2 Mini',
   'qwen3-8-27b': 'Qwen 3.8 27B',
+  'qwen4-35b-a3b': 'Qwen4 35B-A3B',
+  'nemochonk-nano': 'NemoChonk Nano',
 }
 
 function capitalize(word: string): string {
