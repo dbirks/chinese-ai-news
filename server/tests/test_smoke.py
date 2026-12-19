@@ -17,5 +17,8 @@ def test_pipeline_config_loads():
     from cain.config import pipeline_config
 
     cfg = pipeline_config()
-    assert set(cfg["models"].values()) == {"david-birks/qwen3-8-flash-next", "david-birks/inkling-2-mini",
-                                         "david-birks/qwen3-8-27b"}
+    from cain.cli import ALLOWED_MODEL_IDS
+
+    # Every alias must point at an owner-approved Collective model id (the ids change as models come and go).
+    assert set(cfg["models"].values()) <= ALLOWED_MODEL_IDS
+    assert cfg["models"]["flash"] != cfg["models"]["qwen27"]  # reviewer stays a different model

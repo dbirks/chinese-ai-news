@@ -32,6 +32,9 @@ ALLOWED_MODEL_IDS = frozenset({
     "david-birks/qwen3-8-flash-next",
     "david-birks/inkling-2-mini",
     "david-birks/qwen3-8-27b",
+    # 2026-12-19 (owner): the live replacements once the three above went offline.
+    "david-birks/qwen4-35b-a3b",
+    "david-birks/nemochonk-nano",
 })
 
 
