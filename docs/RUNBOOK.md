@@ -12,6 +12,9 @@ $K exec deploy/chinese-ai-news-worker -- cain jobs stats --json
 - `GET /api/health` → db status, last successful poll, last trend run, queue counts.
 - `GET /api/live` → liveness only (no database or DNS): the kubelet's liveness probe uses it, so a DNS or database
   blip takes the API out of rotation (readiness on `/api/health`) instead of restarting it (D-036).
+- Postgres restart: readiness can stay 503 until the pool's reconnect budget expires. The API then logs
+  `database pool exhausted reconnect attempts; replacing it on next use`; the next connection opens a fresh pool and
+  `/api/health` can recover without restarting the API pod. `/api/live` remains independent of Postgres.
 - `/admin` → Overview: queue by state, budget, source health, articles by status, publish lag (24 h p50/p90 against the
   two-hour aim, with the source's own delay reported separately), open corrections, recent dead jobs.
 - `cain jobs stats --json`: look at `oldest_queued_s` and dead counts.
