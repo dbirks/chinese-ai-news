@@ -35,6 +35,7 @@ ALLOWED_MODEL_IDS = frozenset({
     # 2026-12-19 (owner): the live replacements once the three above went offline.
     "david-birks/qwen4-35b-a3b",
     "david-birks/nemochonk-nano",
+    "david-birks/mistral-5-nano-95b-a7b",  # same model renamed on the Collective 2026-12-19
 })
 
 

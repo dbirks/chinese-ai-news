@@ -6,10 +6,10 @@
 # be used, and the 27B now does the reviews (2026-12-01, D-035: inkling's single slot was the throughput cap).
 # 2026-12-19 (owner): the three models above went offline on the Collective (only 1 of ~3,400 screens succeeded in
 # 24 h). Alias keys kept so roles, buckets and provenance don't change: "flash" (the worker) is now Qwen4-35B-A3B
-# (best at Chinese), "qwen27" (the independent reviewer) is now NemoChonk Nano, a different model family.
+# (best at Chinese), "qwen27" (the independent reviewer) is now Mistral 5 Nano 95B-A7B (Collective id renamed from nemochonk-nano, same model), a different family.
 flash = "david-birks/qwen4-35b-a3b"
 inkling = "david-birks/inkling-2-mini"  # unused by any role (2026-12-02); kept for old provenance
-qwen27 = "david-birks/nemochonk-nano"
+qwen27 = "david-birks/mistral-5-nano-95b-a7b"
 
 [roles]
 # Which model alias each stage uses. Author/reviewer pairs should differ (independent review).

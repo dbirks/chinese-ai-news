@@ -11,7 +11,9 @@ const KNOWN: Record<string, string> = {
   'inkling-2-mini': 'Inkling 2 Mini',
   'qwen3-8-27b': 'Qwen 3.8 27B',
   'qwen4-35b-a3b': 'Qwen4 35B-A3B',
-  'nemochonk-nano': 'NemoChonk Nano',
+  // Mistral 5 Nano Preview = NemoChonk-Nano-95B-A7B-Preview (same weights); renamed on the Collective 2026-12-19.
+  'nemochonk-nano': 'Mistral 5 Nano 95B-A7B',
+  'mistral-5-nano-95b-a7b': 'Mistral 5 Nano 95B-A7B',
 }
 
 function capitalize(word: string): string {
