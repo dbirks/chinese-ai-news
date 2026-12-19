@@ -9,6 +9,9 @@ Every command prints JSON with `--json`. Locally: `cd server && uv run cain …`
 `kubectl --context <context> exec deploy/chinese-ai-news-worker -- cain … --json`.
 
 - Health: `cain jobs stats --json`, `curl -s <site>/api/health`.
+- Postgres restart / persistent 503: after Postgres is reachable, allow the pool reconnect budget to expire. The API
+  logs `database pool exhausted reconnect attempts; replacing it on next use`; the next `/api/health` probe should
+  recover with `db: true`. Do not restart the API pod for this alone; if it persists, check DB connectivity and logs.
 - Stuck/failed: `cain jobs list --state dead --json`, then `cain jobs retry <id>`. Leases expire on their own
   (`[schedule].lease_s`); the dispatcher reaps them.
 - Sources: `cain sources list --json` (consecutive_errors, backoff_until, last_error), `cain sources poll <id>`,

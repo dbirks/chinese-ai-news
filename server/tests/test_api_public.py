@@ -502,6 +502,26 @@ def test_health(client):
     assert r.headers["cache-control"] == "no-store"
 
 
+def test_health_recovers_when_pool_reconnect_budget_expires(client):
+    """Issue 17: an exhausted pool must not leave readiness stuck at 503 after Postgres returns."""
+    first = db._get_pool()
+    try:
+        # Simulate psycopg giving up on this pool, then make it unavailable as it is after close().
+        # The callback must forget it; the next health probe opens a replacement pool.
+        first.reconnect_failed()
+        first.close()
+        r = client.get("/api/health")
+        assert r.status_code == 200
+        assert r.json()["db"] is True
+        second = db._get_pool()
+        assert second is not first
+        # A late callback from the old pool must not discard its replacement.
+        first.reconnect_failed()
+        assert db._get_pool() is second
+    finally:
+        db.reset_pool()
+
+
 def test_security_headers_and_request_id(client):
     r = client.get("/api/home")
     assert r.headers["content-security-policy"].startswith("default-src 'self'")

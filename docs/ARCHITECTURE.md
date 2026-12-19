@@ -245,6 +245,8 @@ Endpoints:
 - `POST /api/corrections` {target_type,target_id,target_version?,segment_id?,category,message,contact?} → 202; rate limit 5/hour per client hash (`api/ratelimit.py:CORRECTIONS_PER_HOUR`). Kept live by the glossary-entry report form (`pages/GlossaryEntryPage.tsx`); the article page no longer carries one (ADR 0005 owner decision, D-023).
 - `GET /api/health` → {ok, db, last_poll_at, last_trend_at, last_published_at, publishing_stalled, queue} (stalled = no publication for `[schedule] stall_alert_hours` while queued work waits that long; the hourly trends job logs `pipeline_stalled`)
 
+Database pool recovery (issue 17): `db.py` gives each process-wide psycopg pool a `reconnect_failed` callback. When Postgres is unreachable beyond the pool's reconnect budget, the callback atomically forgets that pool and closes it off psycopg's maintenance thread. The next `db.conn()` opens a fresh pool, with one acquisition retry if the old pool closes in flight. Thus `/api/health` can report 503 during an outage and recover after Postgres returns without an API pod restart; `/api/live` remains database-independent.
+
 Notes on public fields (ADR 0005 + owner UI decisions D-022/D-023): the projection still emits `title_zh`, `mode`,
 `dither_seed` and `reading.{mode,reason}` unchanged — the contract did not shrink. What changed is what a reader sees:
 on the shipped config every published story is `mode: 'full'`, the article page shows no Chinese subtitle, no mode

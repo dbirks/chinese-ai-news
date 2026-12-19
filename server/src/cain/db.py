@@ -13,18 +13,22 @@ from __future__ import annotations
 import atexit
 import contextlib
 import pathlib
+import threading
 from collections.abc import Iterator
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolClosed
 
+from cain import log
 from cain.config import settings
 
 MIGRATIONS_DIR = pathlib.Path(__file__).resolve().parents[2] / "migrations"
 
 _pool: ConnectionPool | None = None
+_pool_lock = threading.Lock()
+logger = log.get("db")
 
 __all__ = ["Jsonb", "conn", "migrate", "reset_pool", "statement_timeout_ms"]
 
@@ -53,23 +57,62 @@ def _conn_kwargs() -> dict:
     return kwargs
 
 
+def _close_pool(pool: ConnectionPool) -> None:
+    """Best-effort close for a pool which has already been replaced."""
+    try:
+        pool.close()
+    except Exception:  # noqa: BLE001, S110 — the replacement pool must still be usable
+        pass
+
+
+def _on_reconnect_failed(pool: ConnectionPool) -> None:
+    """Forget a pool which exhausted its reconnect budget.
+
+    psycopg calls this from one of its own maintenance threads.  Closing the pool synchronously
+    there would make ``close()`` wait for that same thread, so close it from a short-lived daemon
+    thread instead.  The identity check prevents an old pool's callback from discarding a newer
+    pool installed by a concurrent request.
+    """
+    global _pool
+    with _pool_lock:
+        if _pool is not pool:
+            return
+        _pool = None
+    logger.warning("database pool exhausted reconnect attempts; replacing it on next use")
+    threading.Thread(
+        target=_close_pool, args=(pool,), name="cain-db-pool-close", daemon=True,
+    ).start()
+
+
 def _get_pool() -> ConnectionPool:
     global _pool
-    if _pool is None:
-        s = settings()
-        _pool = ConnectionPool(
-            s.database_url,
-            min_size=1,
-            max_size=s.db_pool_size,
-            kwargs=_conn_kwargs(),
-            # Fail fast when the pool is drained (psycopg waits 30 s by default) and refuse to
-            # queue more waiters than there are connections.
-            timeout=s.db_pool_timeout_s,
-            max_waiting=s.db_pool_max_waiting,
-            max_idle=s.db_pool_max_idle_s,
-            open=True,
-        )
-    return _pool
+    with _pool_lock:
+        if _pool is None or _pool.closed:
+            s = settings()
+            # Assign the pool before opening it: a very short reconnect timeout can invoke the
+            # callback immediately, and the callback must be able to identify this pool.
+            pool = ConnectionPool(
+                s.database_url,
+                min_size=1,
+                max_size=s.db_pool_size,
+                kwargs=_conn_kwargs(),
+                # Fail fast when the pool is drained (psycopg waits 30 s by default) and refuse to
+                # queue more waiters than there are connections.
+                timeout=s.db_pool_timeout_s,
+                max_waiting=s.db_pool_max_waiting,
+                max_idle=s.db_pool_max_idle_s,
+                reconnect_failed=_on_reconnect_failed,
+                open=False,
+            )
+            _pool = pool
+            try:
+                pool.open()
+            except BaseException:
+                if _pool is pool:
+                    _pool = None
+                _close_pool(pool)
+                raise
+        return _pool
 
 
 def _close_at_exit() -> None:
@@ -83,11 +126,16 @@ atexit.register(_close_at_exit)
 
 
 def reset_pool() -> None:
-    """Close the pool (tests switch databases between sessions)."""
+    """Close and forget the current pool; the next connection opens a fresh one.
+
+    Tests switch databases between sessions.  The identity swap is locked because reconnect
+    callbacks run on psycopg's maintenance threads.
+    """
     global _pool
-    if _pool is not None:
-        _pool.close()
-        _pool = None
+    with _pool_lock:
+        pool, _pool = _pool, None
+    if pool is not None:
+        pool.close()
 
 
 @contextlib.contextmanager
@@ -98,7 +146,15 @@ def conn() -> Iterator[psycopg.Connection]:
     ``CAIN_DB_POOL_TIMEOUT_S``) and :class:`psycopg.errors.QueryCanceled` when a statement runs
     past ``CAIN_DB_STATEMENT_TIMEOUT_MS``; the API turns both into a 503.
     """
-    with _get_pool().connection() as c:
+    # Only retry acquisition, never an exception raised by the caller's SQL: a write must not be
+    # repeated after its connection context has already been entered.
+    with contextlib.ExitStack() as stack:
+        pool = _get_pool()
+        try:
+            c = stack.enter_context(pool.connection())
+        except PoolClosed:
+            # The reconnect callback may have replaced and closed the pool after _get_pool returned.
+            c = stack.enter_context(_get_pool().connection())
         yield c  # pool commits on clean exit, rolls back on exception
 
 
