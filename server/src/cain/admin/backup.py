@@ -109,10 +109,11 @@ def _public_tables(c: psycopg.Connection) -> list[str]:
 
 
 def _columns(c: psycopg.Connection, table: str) -> list[str]:
+    # Generated columns (publication_snapshots.card) are derived on load and cannot be COPYed.
     rows = c.execute(
         """
         SELECT attname FROM pg_attribute
-        WHERE attrelid = %s::regclass AND attnum > 0 AND NOT attisdropped
+        WHERE attrelid = %s::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = ''
         ORDER BY attnum
         """,
         (table,),

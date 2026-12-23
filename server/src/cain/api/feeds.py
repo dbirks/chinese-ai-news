@@ -42,8 +42,8 @@ VOICE_SOURCE_TYPE = "independent_blog"
 
 def _voices_clause(negate: bool = False) -> tuple[str, list[Any]]:
     """WHERE fragment selecting (or excluding) the Voices set; use with the ``src`` join."""
-    personal_writing = ("(s.public_doc->>'section' = 'voices' OR s.public_doc->'forms' ? 'opinion' "
-                        "OR s.public_doc->'forms' ? 'interview')")
+    personal_writing = ("(s.card->>'section' = 'voices' OR s.card->'forms' ? 'opinion' "
+                        "OR s.card->'forms' ? 'interview')")
     inner = f"src.source_type = %s AND {personal_writing}"
     return (f" AND NOT ({inner})" if negate else f" AND {inner}", [VOICE_SOURCE_TYPE])
 
@@ -51,8 +51,8 @@ def _voices_clause(negate: bool = False) -> tuple[str, list[Any]]:
 # Front-page lead (D-034): the day's AI-development story. A doc "carries a development topic" when
 # any of its topic tags is in [ranking].top_pick_topics; its topic list is read defensively because
 # older snapshots may hold anything in that key.
-_TOPICS_JSON = ("CASE WHEN jsonb_typeof(s.public_doc->'topics') = 'array' "
-                "THEN s.public_doc->'topics' ELSE '[]'::jsonb END")
+_TOPICS_JSON = ("CASE WHEN jsonb_typeof(s.card->'topics') = 'array' "
+                "THEN s.card->'topics' ELSE '[]'::jsonb END")
 _HAS_TOPIC_N = (f"(SELECT count(*) FROM jsonb_array_elements_text({_TOPICS_JSON}) AS tp(v) "
                 f"WHERE tp.v = ANY(%s)) > 0")
 _NO_TOPICS = f"jsonb_array_length({_TOPICS_JSON}) = 0"
@@ -64,7 +64,7 @@ _CURRENT_FROM = """
     JOIN sources src ON src.id = a.source_id
     WHERE s.withdrawn_at IS NULL AND NOT a.suppressed
 """
-_SORT_TS = "COALESCE((s.public_doc->>'published_at')::timestamptz, a.discovered_at)"
+_SORT_TS = "COALESCE((s.card->>'published_at')::timestamptz, a.discovered_at)"
 _PINNED = "(a.pinned_until IS NOT NULL AND a.pinned_until > now())"
 
 
@@ -131,10 +131,10 @@ def _filter_clause(*, form: str | None, topic: str | None, source: str | None,
                    section: str | None) -> tuple[str, list[Any]]:
     sql, params = "", []
     if form:
-        sql += " AND s.public_doc->'forms' ? %s"
+        sql += " AND s.card->'forms' ? %s"
         params.append(form)
     if topic:
-        sql += " AND s.public_doc->'topics' ? %s"
+        sql += " AND s.card->'topics' ? %s"
         params.append(topic)
     if source:
         sql += " AND src.id = %s"
@@ -145,14 +145,14 @@ def _filter_clause(*, form: str | None, topic: str | None, source: str | None,
         sql += clause
         params += clause_params
     elif section:
-        sql += " AND s.public_doc->>'section' = %s"
+        sql += " AND s.card->>'section' = %s"
         params.append(section)
     return sql, params
 
 
 def _select_rows() -> str:
-    return (f"SELECT s.public_doc AS doc, s.id AS snap_id, {_SORT_TS} AS sort_ts, "
-            f"{_PINNED} AS pinned, (s.public_doc->>'score')::double precision AS score")
+    return (f"SELECT s.card AS doc, s.id AS snap_id, {_SORT_TS} AS sort_ts, "
+            f"{_PINNED} AS pinned, (s.card->>'score')::double precision AS score")
 
 
 # ─────────────── paged feeds ───────────────
@@ -260,9 +260,9 @@ def _public_articles(c: Any, article_ids: list[str]) -> list[dict[str, Any]]:
         return []
     rows = c.execute(
         """
-        SELECT a.id, COALESCE(s.public_doc->>'title_en', a.original_title) AS title_en,
-               COALESCE(s.public_doc->'source'->>'name', src.name) AS source,
-               s.public_doc->>'published_at' AS published_at
+        SELECT a.id, COALESCE(s.card->>'title_en', a.original_title) AS title_en,
+               COALESCE(s.card->'source'->>'name', src.name) AS source,
+               s.card->>'published_at' AS published_at
         FROM articles a
         JOIN publication_snapshots s ON s.id = a.current_snapshot_id AND s.withdrawn_at IS NULL
         JOIN sources src ON src.id = a.source_id
@@ -377,7 +377,7 @@ def _top_pick_clause(tier: str = "section") -> tuple[str, list[Any]]:
         if not sections:
             return sql + " AND false", params
         params.append(sections)
-        return sql + " AND s.public_doc->>'section' = ANY(%s)", params
+        return sql + " AND s.card->>'section' = ANY(%s)", params
     if not topics:
         return sql + " AND false", params
     sql += " AND " + _HAS_TOPIC_N
@@ -406,30 +406,30 @@ def _ranked_docs(*, section: str | None, hours: int, exclude_id: str | None, lim
         where += clause
         params += clause_params
     elif section:
-        where += " AND s.public_doc->>'section' = %s"
+        where += " AND s.card->>'section' = %s"
         params.append(section)
     if require_summary:
-        where += " AND s.public_doc->>'mode' <> 'link_only'"
+        where += " AND s.card->>'mode' <> 'link_only'"
     if top_pick_tier:
         clause, clause_params = _top_pick_clause(top_pick_tier)
         where += clause
         params += clause_params
     if exclude_id:
-        where += " AND s.public_doc->>'id' <> %s"
+        where += " AND s.card->>'id' <> %s"
         params.append(exclude_id)
     if lead:
         # D-036: a lead is a story a non-specialist would want, and a whole article (not a brief/teaser).
         min_appeal, min_chars = _lead_floors()
-        where += (" AND (s.public_doc->>'lead_appeal')::double precision >= %s"
-                  " AND (s.public_doc->>'body_chars')::int >= %s")
+        where += (" AND (s.card->>'lead_appeal')::double precision >= %s"
+                  " AND (s.card->>'body_chars')::int >= %s")
         params += [min_appeal, min_chars]
     # The stored score is fixed at publish time, so the front page decays it by age: a strong story from
     # yesterday still beats a weak one from today, but a backlog batch cannot hold the front page for a week.
     half_life = float(pipeline_config().get("ranking", {}).get("home_half_life_hours", 24) or 24)
-    decayed = (f"(s.public_doc->>'score')::double precision * "
+    decayed = (f"(s.card->>'score')::double precision * "
                f"power(0.5, GREATEST(extract(epoch FROM now() - {_SORT_TS}), 0) / 3600.0 / %s)")
     if lead:
-        decayed += " * (s.public_doc->>'lead_appeal')::double precision"
+        decayed += " * (s.card->>'lead_appeal')::double precision"
     sql = (f"{_select_rows()} {_CURRENT_FROM}{where} "
            f"ORDER BY {_PINNED} DESC, {decayed} DESC NULLS LAST, {_SORT_TS} DESC, s.id DESC LIMIT %s")
     params += [half_life, limit]
@@ -452,7 +452,7 @@ def _featured_word(day: date | None = None) -> schemas.FeaturedWord | None:
         with db.conn() as c:
             row = c.execute(
                 """
-                SELECT a.id, COALESCE(s.public_doc->>'title_en', a.original_title) AS title_en
+                SELECT a.id, COALESCE(s.card->>'title_en', a.original_title) AS title_en
                 FROM articles a
                 LEFT JOIN publication_snapshots s ON s.id = a.current_snapshot_id
                 WHERE a.id = %s
@@ -676,7 +676,7 @@ def latest_counts(*, days: int = 7) -> schemas.FeedCounts:
     where, params = _filter_clause(form=None, topic=None, source=None, section=None)
     where += f" AND {_SORT_TS} >= now() - make_interval(days => %s)"
     params.append(days)
-    sql = (f"SELECT s.public_doc->>'section' AS section, s.public_doc->'forms' AS forms, "
+    sql = (f"SELECT s.card->>'section' AS section, s.card->'forms' AS forms, "
            f"count(*) AS n {_CURRENT_FROM}{where} GROUP BY 1, 2")
     with db.conn() as c:
         rows = c.execute(sql, params).fetchall()
@@ -711,7 +711,7 @@ _PERSON_IN_PUBLIC = (
 )
 
 _PERSON_LAST_SEEN = (
-    "(SELECT max(COALESCE((s.public_doc->>'published_at')::timestamptz, a.discovered_at)) "
+    "(SELECT max(COALESCE((s.card->>'published_at')::timestamptz, a.discovered_at)) "
     "FROM publication_snapshots s JOIN articles a ON a.current_snapshot_id = s.id "
     "WHERE s.withdrawn_at IS NULL AND NOT a.suppressed "
     "AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(s.public_doc->'entities', "

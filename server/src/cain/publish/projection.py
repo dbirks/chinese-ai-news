@@ -559,7 +559,7 @@ def _related(c: psycopg.Connection, article_id: str, section: str | None) -> lis
     """Up to 4 current StoryCards: same event cluster, or same section within 7 days."""
     rows = c.execute(
         """
-        SELECT s.public_doc AS doc
+        SELECT s.card AS doc
           FROM publication_snapshots s
           JOIN articles a ON a.current_snapshot_id = s.id
          WHERE s.withdrawn_at IS NULL AND NOT a.suppressed AND a.id <> %s
@@ -568,10 +568,10 @@ def _related(c: psycopg.Connection, article_id: str, section: str | None) -> lis
                     JOIN cluster_memberships m2 ON m2.cluster_id = m1.cluster_id
                    WHERE m1.article_id = %s AND m2.article_id = a.id
                      AND m1.relation <> 'excluded' AND m2.relation <> 'excluded')
-                OR (%s::text IS NOT NULL AND s.public_doc->>'section' = %s::text
-                    AND COALESCE(NULLIF(s.public_doc->>'published_at', '')::timestamptz,
+                OR (%s::text IS NOT NULL AND s.card->>'section' = %s::text
+                    AND COALESCE(NULLIF(s.card->>'published_at', '')::timestamptz,
                                  a.discovered_at) >= now() - make_interval(days => %s)))
-         ORDER BY COALESCE(NULLIF(s.public_doc->>'published_at', '')::timestamptz, a.discovered_at) DESC,
+         ORDER BY COALESCE(NULLIF(s.card->>'published_at', '')::timestamptz, a.discovered_at) DESC,
                   s.id DESC
          LIMIT %s
         """,
