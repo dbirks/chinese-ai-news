@@ -756,6 +756,7 @@
     grid-row: 1 / span 2;
     align-self: center;
     justify-self: center;
+    margin: 0;
   }
 
   /* list strip (D-036 §6.1 phone): still first, tighter, and the pill/pinyin/meaning stack in the

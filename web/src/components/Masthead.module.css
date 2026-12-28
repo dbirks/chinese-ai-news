@@ -81,7 +81,7 @@
     flex-wrap: wrap;
     height: auto;
     row-gap: 0;
-    padding: 0 var(--gutter);
+    padding: 0;
   }
 
   /* The two row-1 items set the row height themselves; align-self:stretch would span both wrapped rows. */
@@ -92,12 +92,23 @@
     align-items: center;
   }
 
+  .title {
+    margin-left: var(--gutter);
+  }
+
+  .searchSlot {
+    margin-right: var(--gutter);
+  }
+
   .nav {
     order: 3;
     flex: 1 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: 40px;
     border-top: 1px solid var(--bar-rule);
-    margin: 0 calc(-1 * var(--gutter));
+    margin: 0;
     padding: 0 var(--gutter);
   }
 }
@@ -106,18 +117,22 @@
 @media (max-width: 699px) {
   .bar {
     position: relative;
-    padding: 0 16px;
+    padding: 0;
+    column-gap: 0;
   }
 
   .title {
+    margin-left: 16px;
     font-size: 19px;
   }
 
   .nav {
     height: 40px;
     gap: 20px;
+    padding: 0 16px;
     font-size: 14px;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
@@ -130,15 +145,16 @@
     white-space: nowrap;
   }
 
-  /* InlineSearch fills this box: closed = 32px icon at the right end, open = the field covers the whole box (and
-     therefore the title). The box itself lets taps through to the title; InlineSearch's field and dropdown take
-     them back. */
+  /* InlineSearch fills this box: closed = 44px tap target holding the 32px pill at the right end (6px inset for the
+     44px button = 12px inset for the 32px pill), open = fixed full-screen sheet. The box itself lets taps through to
+     the title; InlineSearch's button and sheet take them back. */
   .searchSlot {
     position: absolute;
     left: 12px;
-    right: 12px;
-    top: 8px;
-    height: 32px;
+    right: 6px;
+    top: 2px;
+    height: 44px;
+    margin-right: 0;
     pointer-events: none;
   }
 }

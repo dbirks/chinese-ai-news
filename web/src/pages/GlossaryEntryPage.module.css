@@ -46,7 +46,8 @@
   font-size: 124px;
   line-height: 1;
   color: var(--on-bar);
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .bandText {
@@ -658,6 +659,10 @@
     font-size: 76px;
   }
 
+  .zhLong {
+    font-size: clamp(44px, 9vw, 64px);
+  }
+
   .bandControls {
     margin-left: auto;
   }
@@ -718,6 +723,13 @@
     font-size: 88px;
   }
 
+  /* Four or more CJK characters (e.g. 大语言模型) at 88px exceed a 390px phone viewport; step down so
+     the headword fits cleanly without horizontal overflow. */
+  .zhLong {
+    font-size: clamp(40px, 14vw, 60px);
+    line-height: 1.1;
+  }
+
   .bandText {
     gap: 4px;
     padding-bottom: 0;
@@ -733,6 +745,7 @@
 
   .bandControls {
     align-items: flex-start;
+    margin-left: 0;
     padding-bottom: 0;
   }
 

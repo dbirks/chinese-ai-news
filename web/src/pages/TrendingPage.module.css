@@ -245,6 +245,10 @@
     padding: 12px var(--gutter) 28px;
   }
 
+  .status {
+    white-space: normal;
+  }
+
   .list,
   .skeletonList {
     border-top: 0;

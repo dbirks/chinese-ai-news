@@ -109,7 +109,10 @@ export function CoverageTimeline({ articles, testId }: { articles: TrendItem['ar
       </div>
       <div className={styles.dayLabels} aria-hidden="true">
         {coverage.days.map((day, i) => (
-          <span key={`l${i}-${day.label}`} style={{ left: `${day.pct}%` }}>
+          <span
+            key={`l${i}-${day.label}`}
+            style={day.pct > 85 ? { right: `${Math.max(0, 100 - day.pct)}%`, transform: 'none' } : { left: `${day.pct}%` }}
+          >
             {day.label}
           </span>
         ))}

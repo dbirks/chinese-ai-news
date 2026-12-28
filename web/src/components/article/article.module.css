@@ -130,7 +130,8 @@
   outline-offset: 2px;
 }
 
-/* The small paper card above the word (210px, arrow pointing down). */
+/* The small paper card above the word (210px, arrow pointing down). `--zh-card-shift` is set by TitleGloss to
+   clamp the card inside the viewport when a word sits near the right or left edge on narrow screens. */
 .zhCard {
   position: absolute;
   left: -18px;
@@ -138,6 +139,7 @@
   padding-bottom: 10px;
   z-index: 30;
   display: flex;
+  transform: translateX(var(--zh-card-shift, 0px));
 }
 
 .zhCardPanel {
@@ -154,7 +156,7 @@
 
 .zhCardArrow {
   position: absolute;
-  left: 24px;
+  left: var(--zh-card-arrow-left, 24px);
   bottom: -5px;
   width: 10px;
   height: 10px;
@@ -303,6 +305,7 @@
   flex-direction: column;
   gap: var(--s4);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The toolbar row above the text: "Original Chinese" + the reader switches (D-033). */
@@ -883,8 +886,10 @@
   }
 }
 
-/* D-036: full-bleed band and stacked summary. */
-.band { margin-inline: calc(50% - 50vw); }
+/* D-036: full-bleed band (only needed above --maxw) and stacked summary. */
+@media (min-width: 1281px) {
+  .band { margin-inline: calc(50% - 50vw); }
+}
 .bandInner { display: block; padding: 36px 40px 0; }
 .headMain { max-width: 1000px; gap: 14px; }
 .metaCjk { font-family: var(--font-zh-sans); font-size: 12.5px; }

@@ -168,7 +168,7 @@
   color: var(--on-bar);
   padding: 16px 22px;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 20px;
   align-items: center;
   cursor: pointer;
@@ -469,8 +469,8 @@
 
   /* closed: just the magnifier button, ≥44px hit area */
   .icon {
-    align-self: center; /* centred on the 32px slot so the pill lines up with the title */
-    margin: -6px -6px -6px 0; /* the 44px tap target overhangs the 32px pill evenly: the pill keeps the 12px inset */
+    align-self: center;
+    margin: 0;
     width: 44px;
     height: 44px;
     display: flex;
@@ -567,6 +567,7 @@
   .sheetScroll {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .sheetEmpty {
@@ -624,6 +625,8 @@
 
   .sheet .exactHanzi {
     font-size: 40px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .sheet .exactLabel {
@@ -652,7 +655,7 @@
   /* phone terms rows */
   .sheet .tabList .term {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
     align-items: center;
     min-height: 56px;

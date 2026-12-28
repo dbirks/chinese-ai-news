@@ -5,7 +5,7 @@
 // string, and a card only ever shows the fields that word actually has. The card carries the word,
 // its pinyin and its meaning and nothing else — which model made the split is provenance, not
 // something a reader needs in a tooltip (D-034).
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { TitleGloss as TitleGlossData, TitleWord } from '../../api/types'
 import styles from './article.module.css'
 
@@ -25,11 +25,36 @@ export function TitleGloss({ gloss, titleZh }: TitleGlossProps) {
   const words = gloss?.words ?? []
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const cardRef = useRef<HTMLSpanElement | null>(null)
 
   const close = useCallback(() => setOpenIndex(null), [])
   // Opening on focus and on click are the same gesture for a pointer (pointerdown focuses first),
   // so the click that follows a focus-open must not toggle the card straight shut again.
   const focusOpened = useRef(false)
+
+  // Clamp the open tooltip horizontally so tapping a word near the screen edge never widens the page.
+  useLayoutEffect(() => {
+    if (openIndex === null) return
+    const clamp = () => {
+      const el = cardRef.current
+      if (!el) return
+      const margin = 12
+      const vw = document.documentElement.clientWidth
+      // Measure unshifted position by clearing any prior shift inline first.
+      el.style.setProperty('--zh-card-shift', '0px')
+      const rect = el.getBoundingClientRect()
+      let shift = 0
+      if (rect.right > vw - margin) shift = vw - margin - rect.right
+      if (rect.left + shift < margin) shift = margin - rect.left
+      const roundedShift = Math.round(shift)
+      const arrowLeft = Math.max(14, Math.min(Math.max(14, rect.width - 24), Math.round(24 - roundedShift)))
+      el.style.setProperty('--zh-card-shift', `${roundedShift}px`)
+      el.style.setProperty('--zh-card-arrow-left', `${arrowLeft}px`)
+    }
+    clamp()
+    window.addEventListener('resize', clamp)
+    return () => window.removeEventListener('resize', clamp)
+  }, [openIndex])
 
   // Escape closes the card; a pointer down anywhere else in the page does too (ANN-06).
   useEffect(() => {
@@ -103,7 +128,13 @@ export function TitleGloss({ gloss, titleZh }: TitleGlossProps) {
               {word.zh}
             </button>
             {open && (
-              <span className={styles.zhCard} role="tooltip" id={cardId} data-testid={`title-card-${index}`}>
+              <span
+                ref={cardRef}
+                className={styles.zhCard}
+                role="tooltip"
+                id={cardId}
+                data-testid={`title-card-${index}`}
+              >
                 <span className={styles.zhCardPanel}>
                   <span className={styles.zhCardArrow} aria-hidden="true" />
                   <span className={styles.zhCardHead}>

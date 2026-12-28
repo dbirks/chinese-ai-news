@@ -3,7 +3,7 @@
 // bullets in full with no "Summary" label; the four section columns follow. Phones get one column
 // (top pick → trending → tall word box) and must not scroll sideways.
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { BASE_URL } from '../global-setup'
+import { BASE_URL, demoLabArticles, showChineseHighlights } from '../global-setup'
 
 const SECTION_KEYS = ['models_research', 'voices', 'open_source', 'industry_society']
 
@@ -242,34 +242,148 @@ test.describe('phone width (390x844)', () => {
     await expect(page.getByTestId('glossary-entry')).toBeVisible()
   })
 
-  test('the front page does not scroll sideways', async ({ page }) => {
+  // Asserts that no element overflows the viewport horizontally, even without html/body overflow-x: clip.
+  async function expectNoHorizontalOverflow(page: Page, context: string): Promise<void> {
+    const result = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth
+      const htmlSW = document.documentElement.scrollWidth
+      const bodySW = document.body.scrollWidth
+
+      const prevHtmlOX = document.documentElement.style.overflowX
+      const prevBodyOX = document.body.style.overflowX
+      document.documentElement.style.overflowX = 'visible'
+      document.body.style.overflowX = 'visible'
+      const htmlSWUnclipped = document.documentElement.scrollWidth
+      const bodySWUnclipped = document.body.scrollWidth
+      document.documentElement.style.overflowX = prevHtmlOX
+      document.body.style.overflowX = prevBodyOX
+
+      const isClippedByAncestor = (el: Element): boolean => {
+        let p = el.parentElement
+        while (p && p !== document.documentElement && p !== document.body) {
+          const cs = getComputedStyle(p)
+          if (['hidden', 'clip', 'auto', 'scroll'].includes(cs.overflowX)) {
+            const pr = p.getBoundingClientRect()
+            if (pr.right <= cw + 0.5 && pr.left >= -0.5) return true
+          }
+          p = p.parentElement
+        }
+        return false
+      }
+
+      const offenders: string[] = []
+      for (const el of document.querySelectorAll('*')) {
+        const cs = getComputedStyle(el)
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 && r.height === 0) continue
+        if (r.right < 0 && cs.position === 'fixed') continue
+        if (el.classList.contains('visually-hidden')) continue
+        if ((r.right > cw + 0.5 || r.left < -0.5) && !isClippedByAncestor(el)) {
+          const tid = el.getAttribute('data-testid') ? `[data-testid=${el.getAttribute('data-testid')}]` : ''
+          offenders.push(`${el.tagName.toLowerCase()}${tid} L=${Math.round(r.left)} R=${Math.round(r.right)} (cw=${cw})`)
+        }
+      }
+
+      return { cw, iw: window.innerWidth, htmlSW, bodySW, htmlSWUnclipped, bodySWUnclipped, offenders: offenders.slice(0, 10) }
+    })
+
+    expect(result.htmlSW, `${context}: documentElement.scrollWidth`).toBeLessThanOrEqual(result.cw)
+    expect(result.bodySW, `${context}: body.scrollWidth`).toBeLessThanOrEqual(result.cw)
+    expect(result.iw, `${context}: window.innerWidth`).toBeLessThanOrEqual(result.cw)
+    expect(result.htmlSWUnclipped, `${context}: unclipped html.scrollWidth`).toBeLessThanOrEqual(result.cw)
+    expect(result.bodySWUnclipped, `${context}: unclipped body.scrollWidth`).toBeLessThanOrEqual(result.cw)
+    expect(result.offenders, `${context}: overflowing elements`).toEqual([])
+  }
+
+  test('the front page does not scroll sideways and the masthead stays sticky', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByTestId('home-loading')).toBeHidden()
-    const widths = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }))
-    expect(widths.scrollWidth).toBeLessThanOrEqual(widths.innerWidth)
+    await expectNoHorizontalOverflow(page, 'home')
+
+    // Scrolling down keeps the sticky masthead pinned at y = 0.
+    await page.evaluate(() => window.scrollTo(0, 400))
+    const top = await page.getByTestId('masthead').evaluate((el) => el.getBoundingClientRect().top)
+    expect(Math.abs(top), 'sticky masthead stays pinned to top').toBeLessThanOrEqual(1)
   })
 
   test('the top stories feed does not scroll sideways', async ({ page }) => {
     await page.goto('/top')
     await expect(page.getByTestId('top-page')).toBeVisible()
-    const widths = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }))
-    expect(widths.scrollWidth).toBeLessThanOrEqual(widths.innerWidth)
+    await expectNoHorizontalOverflow(page, 'top')
   })
 
   test('the latest feed does not scroll sideways', async ({ page }) => {
     await page.goto('/latest')
     await expect(page.getByTestId('latest-page')).toBeVisible()
-    const widths = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }))
-    expect(widths.scrollWidth).toBeLessThanOrEqual(widths.innerWidth)
+    await expectNoHorizontalOverflow(page, 'latest')
+  })
+
+  test('article, search, glossary and masthead search panel have no horizontal overflow at 390px', async ({ page }) => {
+    const labs = await demoLabArticles(page.request)
+    const labId = labs[0].id
+
+    // Article page: inject an unbroken long URL into a segment to guard against live URL overflow.
+    await page.route(`**/api/articles/${labId}`, async (route) => {
+      const response = await route.fetch()
+      const doc = await response.json()
+      if (Array.isArray(doc.segments) && doc.segments.length > 0) {
+        doc.segments[0].text_en = `${doc.segments[0].text_en ?? ''} https://example.test/very/long/unbroken/path/with/many/segments/2137276318526148657`
+      }
+      await route.fulfill({ response, json: doc })
+    })
+    await page.goto(`/a/${labId}`)
+    await expect(page.getByTestId('article-page')).toBeVisible()
+    await showChineseHighlights(page)
+    await expectNoHorizontalOverflow(page, 'article')
+
+    // Tap the rightmost Chinese title gloss word (if present) and confirm the tooltip clamps inside 390px.
+    const titleWords = page.locator('[data-testid^="title-word-"]')
+    const wordCount = await titleWords.count()
+    if (wordCount > 0) {
+      let rightmostIdx = 0
+      let rightmostX = -1
+      for (let i = 0; i < wordCount; i++) {
+        const box = await titleWords.nth(i).boundingBox()
+        if (box && box.x + box.width > rightmostX) {
+          rightmostX = box.x + box.width
+          rightmostIdx = i
+        }
+      }
+      await titleWords.nth(rightmostIdx).click()
+      await expectNoHorizontalOverflow(page, 'article title gloss popover')
+    }
+
+    // Search results page.
+    await page.goto(`/search?q=${encodeURIComponent('算力')}`)
+    await expect(page.getByTestId('search-results')).toBeVisible()
+    await expectNoHorizontalOverflow(page, 'search')
+
+    // Glossary cards, list, and a 5-character entry headword (guards against nowrap 88px overflow).
+    await page.goto('/glossary')
+    await expect(page.getByTestId('glossary-page')).toBeVisible()
+    await expectNoHorizontalOverflow(page, 'glossary cards')
+    await page.getByTestId('glossary-view-list').click()
+    await expect(page.getByTestId('glossary-list')).toBeVisible()
+    await expectNoHorizontalOverflow(page, 'glossary list')
+
+    const glossRes = await page.request.get('/api/glossary?limit=100')
+    const glossItems = ((await glossRes.json()).items ?? []) as { id: string; simplified: string }[]
+    const longEntry = glossItems.find((g) => Array.from(g.simplified).length >= 4) ?? glossItems[0]
+    expect(longEntry, 'seeded glossary has entries').toBeTruthy()
+    await page.goto(`/glossary/${longEntry.id}`)
+    await expect(page.getByTestId('glossary-entry')).toBeVisible()
+    await expectNoHorizontalOverflow(page, `glossary entry (${longEntry.simplified})`)
+
+    // Masthead search panel (empty query + active results).
+    await page.goto('/')
+    await expect(page.getByTestId('home-loading')).toBeHidden()
+    await page.getByTestId('inline-search-icon').click()
+    await expect(page.getByTestId('inline-search-dropdown')).toBeVisible()
+    await expectNoHorizontalOverflow(page, 'masthead search panel (empty)')
+    await page.getByTestId('inline-search-input').fill('算力')
+    await expect(page.getByTestId('inline-search-tabs')).toBeVisible()
+    await expectNoHorizontalOverflow(page, 'masthead search panel (query)')
   })
 })
 

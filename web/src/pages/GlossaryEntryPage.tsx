@@ -235,7 +235,11 @@ export function GlossaryEntryPage() {
             ← Glossary
           </Link>
           <div className={styles.bandMain}>
-            <h1 className={styles.zh} id="entry-heading" lang="zh-Hans">
+            <h1
+              className={`${styles.zh} ${Array.from(entry.simplified).length >= 4 ? styles.zhLong : ''}`}
+              id="entry-heading"
+              lang="zh-Hans"
+            >
               {entry.simplified}
             </h1>
             <div className={styles.bandText}>

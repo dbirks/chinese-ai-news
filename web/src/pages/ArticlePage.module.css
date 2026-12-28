@@ -71,7 +71,12 @@
 .bandSkeleton {
   background: var(--bar);
   color: var(--on-bar);
-  margin-inline: calc(50% - 50vw);
+}
+
+@media (min-width: 1281px) {
+  .bandSkeleton {
+    margin-inline: calc(50% - 50vw);
+  }
 }
 
 .bandInnerSkeleton {
